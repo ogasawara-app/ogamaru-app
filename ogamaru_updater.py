@@ -20,6 +20,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
@@ -357,32 +358,69 @@ def merge_persisted_overrides(existing, new_override, today_str):
 # An undated or ambiguous report is NOT classified as expired or confirmed.
 CHANGE_RE = r"欠航|運休|変更|遅延|繰り上げ|繰り下げ|未定|条件付|延発|抜港|中止|代船|臨時"
 
+# A closed date range has a calendar endpoint, unlike a sailing time range.
+RANGE_END_RE = re.compile(r"\s*(?:[〜～~–—−-]|から)\s*(?:(?:(\d{4})年\s*)?(\d{1,2})[/月]\s*)?(\d{1,2})(?:日)?(?![\d:時分/])(?:\s*[（(][^）)]{1,4}[）)])?")
+SHIP_RE = r"おがさわら丸|おが丸|ははじま丸|はは丸|父島|母島|東京|出港|入港|出発|到着|発便|着便|運航|便"
+
+def notice_target_dates(clause, anchor, published):
+    clause = unicodedata.normalize("NFKC", clause)
+    dates, uncertain = set(), False
+    pos = 0
+    while (m := re.search(DATE_RE, clause[pos:])) is not None:
+        end = pos + m.end()
+        first = resolve_date(*m.groups(), anchor) if m.group(1) or published else None
+        if not first:
+            uncertain = True
+        suffix = clause[end:]
+        r = RANGE_END_RE.match(suffix)
+        if r:
+            end += r.end()
+            if first:
+                a = datetime.fromisoformat(first).date()
+                y, mo, day = r.groups()
+                try:
+                    month = int(mo) if mo else a.month
+                    year = int(y) if y else a.year + int(month < a.month)
+                    b = datetime(year, month, int(day)).date()
+                    # A bare end day smaller than the start day is ambiguous.
+                    if not 0 <= (b-a).days <= 62:
+                        raise ValueError('ambiguous range')
+                    dates.update((a+timedelta(days=i)).isoformat() for i in range((b-a).days+1))
+                except ValueError:
+                    uncertain = True
+                    dates.add(first)
+        else:
+            if first: dates.add(first)
+            if re.match(r"\s*(?:[〜～~–—−-]|から|以降|まで)", suffix): uncertain = True
+        pos = end
+    # Do not consider 07:30～09:30 an open date range.
+    if re.search(r"以降|当面|しばらく|無期限|期間未定|期間不明|終了日未定|までの間", clause): uncertain = True
+    return dates, uncertain
+
 def classify_notices(items, now_jst):
     today = now_jst.date().isoformat()
     active, unresolved, past = [], [], []
     for item in items:
         if not item.get("is_alert"): continue
         item = dict(item)
-        published = item.get("published_date")
+        published = notice_date(item.get("published_date"))
         anchor = datetime.fromisoformat(published).replace(tzinfo=JST) if published else now_jst
         dates = set()
         ambiguous = False
-        for clause in re.split(r"[。！？\n]", item.get("title", "") + "。" + item.get("body", "")):
-            if not re.search(CHANGE_RE, clause): continue
-            if not re.search(r"父島|母島|東京|出港|入港|出発|到着|発便|着便|運航|便", clause): continue
-            if re.search(r"以降|当面|までの間|しばらく|期間|から.*まで|[〜～]", clause): ambiguous = True
-            for match in re.finditer(DATE_RE, clause):
-                # Month/day without a publication year is not reliable for an old report.
-                if not match.group(1) and not published:
-                    ambiguous = True
-                    continue
-                date = resolve_date(*match.groups(), anchor)
-                if date: dates.add(date)
+        title = item.get("title") or ""
+        # A dated sailing headline provides context even if it says only "について".
+        title_context = bool(re.search(SHIP_RE, title))
+        for i, clause in enumerate(re.split(r"[。！？\n]", title + "。" + (item.get("body") or ""))):
+            if not ((i == 0 and title_context) or (re.search(CHANGE_RE, clause) and (title_context or re.search(SHIP_RE, clause)))):
+                continue
+            found, uncertain = notice_target_dates(clause, anchor, published)
+            dates.update(found)
+            ambiguous |= uncertain
         item["target_dates"] = sorted(dates)
         if dates and not ambiguous and max(dates) < today:
             item["notice_state"] = "past_target"
             past.append(item)
-        elif dates and not ambiguous and min(dates) >= today:
+        elif dates and not ambiguous:
             item["notice_state"] = "current_candidate"
             active.append(item)
         else:
