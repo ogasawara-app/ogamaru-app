@@ -2,7 +2,7 @@ name: Update Ogasawara Schedule
 
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '2-57/5 * * * *'
   workflow_dispatch:
   pull_request:
     branches: [main]
