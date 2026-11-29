@@ -330,20 +330,32 @@ def parse_hahajima_operator(html, now):
     return list(records.values())
 
 def summarize_hahajima(operator_rows, metro, metro_current, previous, now):
-    today=now.date().isoformat()
-    alerts=[r for r in operator_rows if r["is_alert"]]
+    today = now.date().isoformat()
+    rows = [r for r in operator_rows if r.get("target_date") == today]
+    published = max((r.get("published_at") or "" for r in rows), default="")
+    alerts = [r for r in rows if r["is_alert"]]
+    primary = {"target_date": today, "source_url": SOURCES["hahajima_operator"], "published_at": published or None}
     if alerts:
-        parts=[("父島発" if r["direction"]=="out" else "母島発")+" "+("欠航・運休" if r["cancelled"] else (r["departure"]+"（変更情報あり）" if r["departure"] else "変更情報あり")) for r in alerts]
-        return {"status":"／".join(parts),"is_alert":"true","source_url":SOURCES["hahajima_operator"],"target_date":today,"published_at":max(r["published_at"] for r in alerts)}
-    if metro_current and metro.get("is_alert")=="true":
-        return {**metro,"target_date":today}
-    if not operator_rows and previous.get("target_date")==today and previous.get("is_alert")=="true":
-        return {**previous,"status":"前回の変更情報あり（最新未確認）","stale":True}
-    if operator_rows and all(r["departure"] for r in operator_rows) and metro_current and metro.get("status")=="通常運航":
-        return {"status":"通常運航","is_alert":"false","target_date":today,"source_url":SOURCES["hahajima_operator"]}
-    if metro_current and metro.get("status")=="運航なし" and not operator_rows:
-        return {**metro,"target_date":today}
-    return {"status":"確認不能","is_alert":"false","target_date":today,"source_url":SOURCES["hahajima_operator"]}
+        parts = [("父島発" if r["direction"] == "out" else "母島発") + " " + ("欠航・運休" if r["cancelled"] else (r["departure"] + "（変更情報あり）" if r["departure"] else "変更情報あり")) for r in alerts]
+        return {**primary, "status": "／".join(parts), "is_alert": "true"}
+    # An incomplete or older primary report cannot clear an existing alert.
+    prior_alert = previous.get("target_date") == today and previous.get("is_alert") == "true"
+    complete = {r["direction"] for r in rows if r.get("departure")} == {"out", "back"}
+    if prior_alert and (not complete or (previous.get("published_at") and published <= previous["published_at"])):
+        return {**previous, "status": "前回の変更情報あり（最新未確認）", "stale": True}
+    # The primary operator's complete current report does not depend on a
+    # second source being available. If they disagree, expose the conflict.
+    if complete:
+        if metro_current and metro.get("is_alert") == "true":
+            return {**primary, "status": "東海汽船と補助情報に相違あり（要確認）", "is_alert": "true",
+                    "secondary_status": metro.get("status")}
+        return {**primary, "status": "通常運航", "is_alert": "false"}
+    # A supplementary source can flag a change, but cannot establish normal service.
+    if metro_current and metro.get("is_alert") == "true":
+        return {**metro, "target_date": today}
+    if metro_current and metro.get("status") == "運航なし" and not rows:
+        return {**metro, "target_date": today}
+    return {**primary, "status": "確認不能", "is_alert": "false"}
 
 # Only accept dates, ports and times in the same clause. Do not guess a voyage
 # from a blog headline, a Tokyo time, or a multi-date free-form notice.

@@ -6,6 +6,11 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - 'ogamaru_updater.py'
+      - '.github/workflows/update.yml'
 
 permissions:
   contents: write
@@ -41,6 +46,21 @@ jobs:
           python -m unittest -v test_regressions.py
           node test_frontend.cjs
           node --check sw.js
+
+      - name: Probe official Hahajima source (read-only)
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: |
+          python - <<'PY'
+          import json
+          from datetime import datetime
+          from ogamaru_updater import JST, SOURCES, fetch_html, parse_hahajima_operator
+          now = datetime.now(JST)
+          rows = parse_hahajima_operator(fetch_html(SOURCES["hahajima_operator"]), now)
+          print(json.dumps({"checked_at": now.isoformat(), "rows": rows}, ensure_ascii=False, indent=2))
+          if not rows:
+              raise SystemExit("No current dated Hahajima rows confirmed")
+          PY
 
       - name: Fetch latest official schedule
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
