@@ -109,4 +109,36 @@ class RangeTests(unittest.TestCase):
         self.assertEqual(a+u, [])
         self.assertEqual(p[0]['target_dates'], ['2026-11-03','2026-11-04'])
 
+
+class HahajimaOperatorTests(unittest.TestCase):
+    now = datetime(2026,11,30,8,26,tzinfo=JST)
+    def fixture(self, day=30, time='11:00', status='就航', remarks='海上不良に伴い運航時刻が変更になります'):
+        return f'<h3>母島行き</h3><p>2026年11月{day}日（月）6:38 現在 運航状況</p><table><tr><td>{time}</td><td>父島発</td><td>客船 ははじま丸</td><td>沖港</td><td>{status}</td><td>{remarks}</td></tr></table>'
+    def test_changed_even_when_operating(self):
+        rows=parse_hahajima_operator(self.fixture(),self.now)
+        self.assertEqual(len(rows),1)
+        self.assertTrue(rows[0]['is_alert'])
+        self.assertEqual(rows[0]['departure'],'11:00')
+        self.assertEqual(rows[0]['direction'],'out')
+        h=summarize_hahajima(rows,{'status':'通常運航','is_alert':'false'},True,{},self.now)
+        self.assertEqual(h['is_alert'],'true')
+        self.assertIn('11:00',h['status'])
+    def test_old_page_not_current(self):
+        self.assertEqual(parse_hahajima_operator(self.fixture(day=29),self.now),[])
+        self.assertEqual(summarize_hahajima([],{'status':'通常運航'},False,{},self.now)['status'],'確認不能')
+    def test_cancel_and_unknown(self):
+        rows=parse_hahajima_operator(self.fixture(status='欠航',remarks='海上不良'),self.now)
+        self.assertTrue(rows[0]['cancelled'])
+        self.assertIsNone(rows[0]['departure'])
+        self.assertEqual(parse_hahajima_operator(self.fixture(status='---',remarks=''),self.now),[])
+    def test_return_direction_and_other_ship(self):
+        html=self.fixture().replace('父島発','父島行')
+        self.assertEqual(parse_hahajima_operator(html,self.now)[0]['direction'],'back')
+        self.assertEqual(parse_hahajima_operator(html.replace('ははじま丸','あおがしま丸'),self.now),[])
+    def test_old_alert_preserved_only_today(self):
+        old={'status':'時刻変更','target_date':'2026-11-30','is_alert':'true'}
+        self.assertTrue(summarize_hahajima([],{},False,old,self.now)['stale'])
+        old['target_date']='2026-11-29'
+        self.assertEqual(summarize_hahajima([],{},False,old,self.now)['status'],'確認不能')
+
 if __name__ == '__main__': unittest.main()
