@@ -1058,7 +1058,7 @@
       document.getElementById('touristTokyoDep').textContent = `${fmtDateShort(v.tokyoDep)}${fmtWeekday(v.tokyoDep)} 11:00`;
       document.getElementById('touristStayNights').textContent = `${v.stayDates.length + 1}泊${v.stayDates.length + 2}日`;
       const arrHaha = getDayInfo(v.chichiArr).haha;
-      document.getElementById('touristHahajimaConn').textContent = arrHaha.out ? `${fmtDateShort(v.chichiArr)} ${arrHaha.out.split(' ')[0]}発（予定）` : (arrHaha.status === 'unknown' ? '未収録' : '便なし（予定）');
+      document.getElementById('touristHahajimaConn').textContent = arrHaha.liveChanged ? fmtDateShort(v.chichiArr)+' '+(arrHaha.out || '要確認') : arrHaha.out ? `${fmtDateShort(v.chichiArr)} ${arrHaha.out.split(' ')[0]}発（予定）` : (arrHaha.status === 'unknown' ? '未収録' : '便なし（予定）');
 
       renderOperationStatus();
 
@@ -1285,7 +1285,7 @@
         }
       } else {
         html += `
-          <div class="rounded-2xl ${ogaNeedsCheck() || !sourceOK('hahajima_status') ? "bg-amber-50 border-amber-200" : "bg-emerald-50/70 border-emerald-200"} border p-4 flex items-center gap-3">
+          <div class="rounded-2xl ${ogaNeedsCheck() || !hahaLiveStatus() || hahaLiveStatus().status === '確認不能' ? "bg-amber-50 border-amber-200" : "bg-emerald-50/70 border-emerald-200"} border p-4 flex items-center gap-3">
             <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600 shrink-0"></i>
             <div class="text-xs text-emerald-900">
               <div class="font-bold">${!ogaNeedsCheck() && hahaLiveStatus() && hahaLiveStatus().status !== '確認不能' && !pendingNoticeCount() ? "現在、変更情報なし（取得範囲内）" : "未確認の情報があります"}</div>
