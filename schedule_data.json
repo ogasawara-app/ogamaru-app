@@ -73,10 +73,27 @@
       "notice_state": "past_target"
     }
   ],
-  "updated_at": "2026-11-29 08:14 JST",
-  "updated_iso": "2026-11-29T08:14:51.275313+09:00",
+  "updated_at": "2026-11-29 09:02 JST",
+  "updated_iso": "2026-11-29T09:02:04.662802+09:00",
   "next_summary": "次のおがさわら丸の運航は、11/27(金) 東京 11時00分発、12/1(火) 父島 15時00分発 の予定です。ご乗船をお待ちしております。",
-  "alerts": [],
+  "alerts": [
+    {
+      "title": "11月29日(日)ははじま丸の母島発時刻変更について",
+      "url": "http://blog.livedoor.jp/ogasawarakaiun/archives/1083867016.html",
+      "body": "11月29日(日)のははじま丸は、午後からの海上不良が見込まれるため、母島発14時00分を12時00分に早めて運航いたします。（父島着：14時00分）母島12：00発→父島14：00着　2時間の早発お乗り遅れのにご注意ください。ご不便をおかけいたしますが、よろしくお願いいたします。...",
+      "published_date": "2026-11-29",
+      "modified_date": "2026-11-29",
+      "source": "official_blog",
+      "is_alert": true,
+      "matched_keywords": [
+        "変更"
+      ],
+      "target_dates": [
+        "2026-11-29"
+      ],
+      "notice_state": "current_candidate"
+    }
+  ],
   "recent_info": [
     {
       "title": "1便（2026.12.22発）限定プラン！謝恩ツアー小笠原５泊６日",
@@ -169,6 +186,18 @@
       "matched_keywords": []
     },
     {
+      "title": "11月29日(日)ははじま丸の母島発時刻変更について",
+      "url": "http://blog.livedoor.jp/ogasawarakaiun/archives/1083867016.html",
+      "body": "11月29日(日)のははじま丸は、午後からの海上不良が見込まれるため、母島発14時00分を12時00分に早めて運航いたします。（父島着：14時00分）母島12：00発→父島14：00着　2時間の早発お乗り遅れのにご注意ください。ご不便をおかけいたしますが、よろしくお願いいたします。...",
+      "published_date": "2026-11-29",
+      "modified_date": "2026-11-29",
+      "source": "official_blog",
+      "is_alert": true,
+      "matched_keywords": [
+        "変更"
+      ]
+    },
+    {
       "title": "11月24日～27日は休業となります（父島営業所）",
       "url": "http://blog.livedoor.jp/ogasawarakaiun/archives/1083864970.html",
       "body": "父島営業所は11月24日～27日までの間、予定通り休業とさせていただきます。ご不便をおかけいたしますが、何卒宜しくお願いいたします。休業明け28日（おがさわら丸入港日）は午前9時から営業いたします。",
@@ -216,18 +245,6 @@
         "変更",
         "台風"
       ]
-    },
-    {
-      "title": "10月29日ははじま丸の母島発時刻変更について",
-      "url": "http://blog.livedoor.jp/ogasawarakaiun/archives/1083857129.html",
-      "body": "10月29日(木)のははじま丸は、今後海上模様の悪化が見込まれるため、母島発を10時00分に早めて運航いたします（父島着：正午12時00分）※父島発　午前7時30分は変更ありません。お乗り遅れにご注意ください。ご不便をおかけいたしますがよろしくお願いいたします。",
-      "published_date": "2026-10-29",
-      "modified_date": "2026-10-29",
-      "source": "official_blog",
-      "is_alert": true,
-      "matched_keywords": [
-        "変更"
-      ]
     }
   ],
   "hahajima_status": {
@@ -259,5 +276,5 @@
     "hahajima_service": "https://www.ogasawarakaiun.co.jp/service/hahajima.html",
     "hahajima_status": "https://www.islandaccess.metro.tokyo.lg.jp/traffic/hahajima/"
   },
-  "fingerprint": "23ef726116580f8010ef26213810b4b28f7f20e1f6f9ec24d0e013f91f61d223"
+  "fingerprint": "ed835e18232c835cedb66237f323ea359d03a6010405fca86c349a6b1b04776a"
 }
