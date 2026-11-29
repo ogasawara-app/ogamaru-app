@@ -101,3 +101,17 @@ assert.ok(html.includes('data-haha-view="calendar"'));
 assert.ok(!html.includes('運航状況は公式確認が必要です'));
 assert.ok(html.includes('ogamaru_day_memos_v1'));
 console.log('14 ship-alert and calendar assertions passed');
+
+run(`state.liveData.updated_iso=new Date().toISOString();state.syncOK=true;state.liveData.source_status.hahajima_operator='ok';state.liveData.hahajima_status={target_date:getTodayStr(),status:'父島発 11:00（変更情報あり）',is_alert:'true'};state.liveData.hahajima_live_rows=[{target_date:getTodayStr(),direction:'out',departure:'11:00',is_alert:true,cancelled:false}]`);
+assert.equal(run("hahaLiveStatus().is_alert"),'true');
+assert.equal(run("applyHahaLive(getTodayStr(),{status:'regular',out:'7:30 → 9:30',back:'14:00 → 16:00'}).out"),'11:00発（着時刻未確認）');
+assert.equal(run("applyHahaLive(getTodayStr(),{status:'regular',out:'7:30 → 9:30',back:'14:00 → 16:00'}).back"),'14:00 → 16:00');
+assert.equal(run("applyHahaLive('2000-01-01',{out:'7:30 → 9:30'}).out"),'7:30 → 9:30');
+run("state.liveData.hahajima_live_rows[0].cancelled=true");
+assert.equal(run("applyHahaLive(getTodayStr(),{out:'7:30 → 9:30'}).out"),'欠航・運休');
+run("state.syncOK=false");
+assert.equal(run("hahaLiveStatus()"),null);
+assert.equal(run("hahaLiveRows(getTodayStr()).length"),0);
+run("state.syncOK=true;state.liveData.hahajima_status.target_date='2000-01-01'");
+assert.equal(run("hahaLiveStatus()"),null);
+console.log('8 operator live display assertions passed');

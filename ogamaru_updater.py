@@ -42,6 +42,7 @@ SOURCES = {
     "ogamaru_service": "https://www.ogasawarakaiun.co.jp/service/",
     "hahajima_service": "https://www.ogasawarakaiun.co.jp/service/hahajima.html",
     "hahajima_status": "https://www.islandaccess.metro.tokyo.lg.jp/traffic/hahajima/",
+    "hahajima_operator": "https://www.tokaikisen.co.jp/schedule/",
 }
 
 ALERT_KEYWORDS = [
@@ -55,7 +56,7 @@ USER_AGENT = "Mozilla/5.0 (compatible; OgamaruScheduleBot/1.6; +https://ogasawar
 
 
 def fetch_html(url: str, timeout: int = 15) -> str:
-    req = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
+    req = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*", "Cache-Control": "no-cache", "Pragma": "no-cache"})
     with urlopen(req, timeout=timeout) as resp:
         raw = resp.read()
         charset = resp.headers.get_content_charset() or "utf-8"
@@ -274,6 +275,76 @@ def parse_hahajima_status(html: str) -> Dict[str, str]:
     return {"status": "確認不能", "is_alert": "false", "source_url": SOURCES["hahajima_status"]}
 
 
+# The operator links to Tokaikisen's daily sailing table. Read individual rows,
+# their own publication timestamps, and remarks even when marked "就航".
+REPORT_RE = re.compile(r"(\d{4})年\s*(\d{1,2})月\s*(\d{1,2})日\s*(?:\([^)]*\))?\s*(\d{1,2}):(\d{2})\s*現在")
+HAHA_CHANGE_RE = re.compile(r"変更|早出|早発|繰り[上下]げ|繰[上下]げ|遅延|延発|抜港|条件付|臨時")
+HAHA_CANCEL_RE = re.compile(r"欠航|運休")
+def report_timestamp(text, now):
+    m = REPORT_RE.search(unicodedata.normalize("NFKC", text))
+    if not m: return None
+    try:
+        dt = datetime(*map(int,m.groups()),tzinfo=JST)
+        if dt.date() != now.date() or dt > now + timedelta(minutes=5): return None
+        return dt.isoformat()
+    except ValueError:
+        return None
+
+def parse_hahajima_operator(html, now):
+    soup = BeautifulSoup(html, "html.parser")
+    records = {}
+    for row in soup.select("tr"):
+        cells = [unicodedata.normalize("NFKC", x.get_text(" ",strip=True) + " " + " ".join(img.get("alt","") for img in x.select("img"))).strip() for x in row.find_all("td",recursive=False)]
+        if len(cells) < 5 or not re.search(r"ははじま丸",cells[2]): continue
+        direction = "out" if "父島発" in cells[1] and "沖港" in cells[3] else "back" if "父島行" in cells[1] and "沖港" in cells[3] else None
+        # Cancellation rows can omit destination; ship and direction still identify route.
+        if not direction and ("父島発" in cells[1] or "父島行" in cells[1]):
+            direction = "out" if "父島発" in cells[1] else "back"
+        if not direction: continue
+        published = None
+        for prev in row.find_all_previous(string=True,limit=350):
+            v = unicodedata.normalize("NFKC",str(prev))
+            if REPORT_RE.search(v):
+                published = report_timestamp(v,now)
+                break
+        if not published: continue
+        raw_status = cells[4]
+        remarks = " ".join(cells[5:]).strip()
+        cancelled = bool(HAHA_CANCEL_RE.search(raw_status))
+        changed = bool(HAHA_CHANGE_RE.search(raw_status+" "+remarks) or HAHA_CANCEL_RE.search(remarks))
+        normal = bool(re.fullmatch(r"(?:就航|運航|通常運航)(?:\s*\([^)]*\))?",raw_status))
+        # Keep an unknown row if it contains an actual alert; never infer a departure.
+        if not (normal or cancelled or changed): continue
+        m = re.fullmatch(r"(\d{1,2}):(\d{2})",cells[0])
+        departure = None
+        if m and int(m[1])<24 and int(m[2])<60 and normal and not cancelled:
+            departure = f"{int(m[1]):02d}:{m[2]}"
+        record = {"target_date":now.date().isoformat(),"direction":direction,"departure":departure,
+                  "cancelled":cancelled,"is_alert":cancelled or changed,"status":raw_status,
+                  "remarks":remarks[:500],"published_at":published,"source_url":SOURCES["hahajima_operator"]}
+        old=records.get(direction)
+        if not old or published>old["published_at"]: records[direction]=record
+        elif published==old["published_at"] and record!=old:
+            # Multiple or conflicting rows cannot be collapsed into a guessed sailing.
+            records[direction]={**record,"departure":None,"cancelled":False,"is_alert":True,"remarks":"同時刻の複数便・異なる情報あり。原文を確認"}
+    return list(records.values())
+
+def summarize_hahajima(operator_rows, metro, metro_current, previous, now):
+    today=now.date().isoformat()
+    alerts=[r for r in operator_rows if r["is_alert"]]
+    if alerts:
+        parts=[("父島発" if r["direction"]=="out" else "母島発")+" "+("欠航・運休" if r["cancelled"] else (r["departure"]+"（変更情報あり）" if r["departure"] else "変更情報あり")) for r in alerts]
+        return {"status":"／".join(parts),"is_alert":"true","source_url":SOURCES["hahajima_operator"],"target_date":today,"published_at":max(r["published_at"] for r in alerts)}
+    if metro_current and metro.get("is_alert")=="true":
+        return {**metro,"target_date":today}
+    if not operator_rows and previous.get("target_date")==today and previous.get("is_alert")=="true":
+        return {**previous,"status":"前回の変更情報あり（最新未確認）","stale":True}
+    if operator_rows and all(r["departure"] for r in operator_rows) and metro_current and metro.get("status")=="通常運航":
+        return {"status":"通常運航","is_alert":"false","target_date":today,"source_url":SOURCES["hahajima_operator"]}
+    if metro_current and metro.get("status")=="運航なし" and not operator_rows:
+        return {**metro,"target_date":today}
+    return {"status":"確認不能","is_alert":"false","target_date":today,"source_url":SOURCES["hahajima_operator"]}
+
 # Only accept dates, ports and times in the same clause. Do not guess a voyage
 # from a blog headline, a Tokyo time, or a multi-date free-form notice.
 DATE_RE = r"(?:(\d{4})年\s*)?(\d{1,2})[/月]\s*(\d{1,2})日?(?:\s*[（(][^）)]{1,4}[）)])?"
@@ -447,6 +518,7 @@ def compute_fingerprint(data: Dict[str, Any]) -> str:
         "unresolved_notices": data.get("unresolved_notices"),
         "notice_history": data.get("notice_history"),
         "hahajima_status": data.get("hahajima_status"),
+        "hahajima_live_rows": data.get("hahajima_live_rows"),
         "parsed_override": data.get("parsed_override"),
         "persisted_overrides": data.get("persisted_overrides"),
         "source_status": data.get("source_status"),
@@ -565,11 +637,13 @@ def main() -> int:
     existing_overrides: List[Dict[str, str]] = []
     existing_history = []
     existing_cancellations = []
+    previous_haha = {}
     if out_path.exists():
         try:
             prev_data = json.loads(out_path.read_text(encoding="utf-8"))
             prev_fingerprint = prev_data.get("fingerprint")
             existing_history = prev_data.get("notice_history") or []
+            previous_haha = prev_data.get("hahajima_status") or {}
             existing_cancellations = prev_data.get("cancellations") or []
             existing_overrides = (prev_data.get("persisted_overrides") or []) if prev_data.get("schema_version") == 2 else []
         except Exception:
@@ -593,14 +667,25 @@ def main() -> int:
             source_status[key] = f"error: {e}"
             print(f"[WARN] {key}: {e}", file=sys.stderr)
 
+    metro_current = False
     try:
         haha_html = fetch_html(SOURCES["hahajima_status"])
         haha_status = parse_hahajima_status(haha_html)
-        source_status["hahajima_status"] = "ok" if haha_status["status"] != "確認不能" else "parse_uncertain"
+        metro_text = BeautifulSoup(haha_html,"html.parser").get_text(" ",strip=True)
+        metro_current = bool(report_timestamp(metro_text, now_jst)) and haha_status["status"] != "確認不能"
+        source_status["hahajima_status"] = "ok" if metro_current else "stale_or_uncertain"
     except Exception as e:
         print(f"[WARN] ははじま丸運航ページの取得に失敗しました: {e}", file=sys.stderr)
         haha_status = {"status": "確認不能", "is_alert": "false", "reason": str(e), "source_url": SOURCES["hahajima_status"]}
         source_status["hahajima_status"] = f"error: {e}"
+
+    try:
+        operator_rows = parse_hahajima_operator(fetch_html(SOURCES["hahajima_operator"]),now_jst)
+        source_status["hahajima_operator"] = "ok" if operator_rows else "stale_or_uncertain"
+    except Exception as e:
+        operator_rows = []
+        source_status["hahajima_operator"] = f"error: {e}"
+    haha_status = summarize_hahajima(operator_rows,haha_status,metro_current,previous_haha,now_jst)
 
     blog_items: List[Dict[str, Any]] = []
     blog_debug = ""
@@ -644,6 +729,7 @@ def main() -> int:
         "alerts": alerts,
         "recent_info": info_items,
         "hahajima_status": haha_status,
+        "hahajima_live_rows": operator_rows,
         "parsed_override": parsed_override,
         "persisted_overrides": persisted_overrides,
         "source_status": source_status,
