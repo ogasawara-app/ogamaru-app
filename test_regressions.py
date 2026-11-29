@@ -141,4 +141,20 @@ class HahajimaOperatorTests(unittest.TestCase):
         old['target_date']='2026-11-29'
         self.assertEqual(summarize_hahajima([],{},False,old,self.now)['status'],'確認不能')
 
+
+    def test_operator_primary_without_metro(self):
+        html=self.fixture(remarks='')+self.fixture(time='14:00',remarks='').replace('父島発','父島行')
+        rows=parse_hahajima_operator(html,self.now)
+        self.assertEqual(len(rows),2)
+        self.assertEqual(summarize_hahajima(rows,{},False,{},self.now)['status'],'通常運航')
+        self.assertEqual(summarize_hahajima(rows,{'status':'時刻変更','is_alert':'true'},True,{},self.now)['is_alert'],'true')
+        self.assertEqual(summarize_hahajima(rows[:1],{},False,{},self.now)['status'],'確認不能')
+    def test_prior_alert_not_cleared_by_same_timestamp(self):
+        html=self.fixture(remarks='')+self.fixture(time='14:00',remarks='').replace('父島発','父島行')
+        rows=parse_hahajima_operator(html,self.now)
+        old={'target_date':'2026-11-30','is_alert':'true','published_at':rows[0]['published_at']}
+        self.assertTrue(summarize_hahajima(rows,{},False,old,self.now)['stale'])
+        old['published_at']='2026-11-30T06:00:00+09:00'
+        self.assertEqual(summarize_hahajima(rows,{},False,old,self.now)['status'],'通常運航')
+
 if __name__ == '__main__': unittest.main()
