@@ -103,4 +103,10 @@ class RangeTests(unittest.TestCase):
         a,u,p = classify_notices([self.item('11月10日から当面運航変更')],NOW)
         self.assertEqual(a+p,[]); self.assertEqual(len(u),1)
 
+    def test_real_hahajima_notice_november_30(self):
+        item = self.item("11/3-4のははじま丸の運航について", "ははじま丸は台風３１号の影響により、次のとおりスケジュール変更します。ただし、台風の動向、及びおがさわら丸の運航により再変更となる場合がありますのでご注意ください。11月3日　父島発 07：30　～　母島着 09：30　※変更なし　　　　  母島発 10：00　～　父島着 1...", '2026-11-01')
+        a,u,p = classify_notices([item], NOW.replace(day=30))
+        self.assertEqual(a+u, [])
+        self.assertEqual(p[0]['target_dates'], ['2026-11-03','2026-11-04'])
+
 if __name__ == '__main__': unittest.main()
