@@ -75,4 +75,32 @@ class NoticeTests(unittest.TestCase):
         past = classify_notices([self.item('11月10日の父島出港便は欠航です。')],NOW)[2]
         self.assertEqual(len(merge_notice_history(past,past,'2026-11-28')),1)
 
+class RangeTests(unittest.TestCase):
+    item = NoticeTests.item
+    # Regression: the real screenshot's abbreviated date range and sailing hours.
+    def test_abbreviated_range(self):
+        a,u,p = classify_notices([self.item('11/3-4のははじま丸の運航について','ははじま丸は台風３１号の影響により、次のとおりスケジュール変更します。11月3日 父島発 07：30 ～ 母島着 09：30 ※変更なし','2026-11-01')],NOW)
+        self.assertEqual(a+u,[]); self.assertEqual(p[0]['target_dates'],['2026-11-03','2026-11-04'])
+    def test_month_range(self):
+        a,u,p = classify_notices([self.item('11/29～12/2の運航変更')],NOW)
+        self.assertEqual(a[0]['target_dates'],['2026-11-29','2026-11-30','2026-12-01','2026-12-02'])
+    def test_year_range(self):
+        a,u,p = classify_notices([self.item('12月31日から1月2日までの運航変更',published='2026-12-01')],NOW)
+        self.assertEqual(a[0]['target_dates'],['2026-12-31','2027-01-01','2027-01-02'])
+    def test_range_crossing_today(self):
+        a,u,p = classify_notices([self.item('11月27日～30日の運航変更')],NOW)
+        self.assertEqual(a[0]['target_dates'],['2026-11-27','2026-11-28','2026-11-29','2026-11-30'])
+    def test_time_range(self):
+        a,u,p = classify_notices([self.item('11月3日 父島発 07:30 ～ 09:30 に変更')],NOW)
+        self.assertEqual(a+u,[]); self.assertEqual(p[0]['target_dates'],['2026-11-03'])
+    def test_invalid_range(self):
+        a,u,p = classify_notices([self.item('11/30-31の運航変更')],NOW)
+        self.assertEqual(a+p,[]); self.assertEqual(len(u),1)
+    def test_fullwidth_range(self):
+        a,u,p = classify_notices([self.item('１１／３－４の運航変更')],NOW)
+        self.assertEqual(a+u,[]); self.assertEqual(p[0]['target_dates'],['2026-11-03','2026-11-04'])
+    def test_unbounded_range(self):
+        a,u,p = classify_notices([self.item('11月10日から当面運航変更')],NOW)
+        self.assertEqual(a+p,[]); self.assertEqual(len(u),1)
+
 if __name__ == '__main__': unittest.main()
