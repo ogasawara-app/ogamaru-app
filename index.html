@@ -202,7 +202,7 @@
           </button>
         </div>
 
-        <p class="text-[11px] text-amber-800 mb-2">予定ダイヤ。欠航・日付変更は公式情報を確認してください。</p>
+
         <!-- Legend -->
         <div class="flex flex-wrap items-center justify-center gap-3 text-[11px] text-slate-600 mb-3">
           <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span>入港</span>
@@ -239,6 +239,7 @@
           <textarea id="dayMemo" rows="2" maxlength="1000" placeholder="タップして予定を入力（例：14:30 荷物受け取り）" class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-400 resize-y" style="box-sizing:border-box; min-height:3.5rem; font-size:16px"></textarea>
         </div>
       </div>
+      <p class="text-[10px] text-slate-500 text-right px-1">※予定表です。<a class="underline" href="https://www.ogasawarakaiun.co.jp/" target="_blank" rel="noopener noreferrer">最新は公式情報へ</a></p>
     </section>
 
     <!-- ==================== HAHAJIMA MARU VIEW ==================== -->
@@ -280,6 +281,14 @@
           <button type="button" data-haha-filter="cancel" class="haha-filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 shrink-0">運休日</button>
         </div>
 
+        <div class="flex items-center gap-2 mb-2 text-xs">
+          <button type="button" id="hahaTodayBtn" class="px-3 py-1.5 rounded-lg bg-teal-600 text-white font-bold">今日</button>
+          <div class="flex ml-auto rounded-lg border border-slate-200 p-0.5">
+            <button type="button" data-haha-view="list" class="px-3 py-1 rounded-md">一覧</button>
+            <button type="button" data-haha-view="calendar" class="px-3 py-1 rounded-md">カレンダー</button>
+          </div>
+        </div>
+        <div id="hahaCalendar" class="hidden"></div>
         <!-- Schedule List -->
         <div id="hahajimaList" class="divide-y divide-slate-100">
           <!-- Populated by JS -->
@@ -502,6 +511,8 @@
       selectedDate: INITIAL_TODAY,
       hahaMonth: ((initY === 2026 && initM >= 11) || (initY === 2027 && initM <= 4)) ? `${initY}-${String(initM).padStart(2, '0')}` : '2026-11',
       hahaFilter: 'all',
+      hahaView: 'list',
+      hahaSelected: null,
       liveData: null,
       syncOK: false
     };
@@ -616,6 +627,20 @@
     function unresolvedNotices(data = state.liveData) {
       return data?.notice_schema === 1 ? (data.unresolved_notices || []) : (data?.alerts || []);
     }
+    // Explicit ship in headline takes precedence over contextual references in body.
+    function noticeShip(n) {
+      const title = n?.title || '';
+      const body = n?.body || '';
+      const oga = /おがさわら丸|おが丸/;
+      const haha = /ははじま丸|はは丸/;
+      const tO = oga.test(title), tH = haha.test(title);
+      if (tO || tH) return tO && tH ? 'both' : tH ? 'haha' : 'oga';
+      const bO = oga.test(body), bH = haha.test(body);
+      return bO && bH ? 'both' : bH ? 'haha' : bO ? 'oga' : 'unknown';
+    }
+    function ogaNotices(items) { return items.filter(n => noticeShip(n) !== 'haha'); }
+    function hahaNotices(items) { return items.filter(n => ['haha','both'].includes(noticeShip(n))); }
+    function pendingNoticeCount() { return unresolvedNotices().length; }
     function nextSummaryWarning(data = state.liveData) {
       return /欠航|運休|変更|遅延|繰り上げ|繰り下げ|未定|条件付|延発|抜港/.test(data?.next_summary || '');
     }
@@ -623,8 +648,8 @@
       if (!ogaConfirmed()) return true;
       const d = state.liveData;
       if (d?.notice_schema !== 1) return true;
-      if (!date) return Boolean(currentNotices(d).length || unresolvedNotices(d).length || nextSummaryWarning(d));
-      return nextSummaryWarning(d) || currentNotices(d).some(n => n.target_dates.includes(date)) ||
+      if (!date) return Boolean(ogaNotices(currentNotices(d)).length || ogaNotices(unresolvedNotices(d)).length || nextSummaryWarning(d) || d.cancellations?.some(c => c.target_date >= getTodayStr()));
+      return nextSummaryWarning(d) || ogaNotices(currentNotices(d)).some(n => n.target_dates.includes(date)) ||
         Boolean(d.cancellations?.some(c => c.target_date === date));
     }
     function safeNoticeUrl(value) {
@@ -798,7 +823,7 @@
       const activeChange = SCENARIOS[state.scenario];
       const hasOgaAlert = Boolean(activeChange);
       const ogaUnknown = !ogaConfirmed() || state.liveData?.notice_schema !== 1;
-      const hasUnresolved = unresolvedNotices().length > 0;
+      const hasUnresolved = ogaNotices(unresolvedNotices()).length > 0;
 
       // Hahajima live status from JSON
       const hahaStatusObj = state.liveData && state.liveData.hahajima_status;
@@ -807,8 +832,10 @@
         hahaStatusStr = hahaStatusObj.status;
       }
 
+      if (hahaStatusStr === '通常運航' && hahaNotices(currentNotices()).length) hahaStatusStr = '運航変更のお知らせあり';
       const isHahaNormal = hahaStatusStr === '通常運航';
-      const isHahaAlert = (sourceOK('hahajima_status') && hahaStatusObj && hahaStatusObj.is_alert === 'true')
+      const hahaNoticeAlert = hahaNotices(currentNotices()).length > 0;
+      const isHahaAlert = hahaNoticeAlert || (sourceOK('hahajima_status') && hahaStatusObj && hahaStatusObj.is_alert === 'true')
         || /欠航|運休|変更|繰り上げ|繰り下げ|条件付|遅延|延発|抜港/.test(hahaStatusStr);
 
       if (hasOgaAlert || isHahaAlert) {
@@ -913,7 +940,7 @@
 
       // Today's Date & Ship Status Badge
       document.getElementById('homeTodayDate').textContent = `${fmtDateShort(today)}${fmtWeekday(today)}`;
-      document.getElementById('shipStatusText').textContent = ogaNeedsCheck() ? '運航状況は公式確認が必要です' : '予定上：' + getShipStatus(today);
+      document.getElementById('shipStatusText').textContent = '予定上：' + getShipStatus(today);
       document.getElementById('nextEventBox').classList.remove('opacity-60');
       document.getElementById('prevEventBox').classList.toggle('invisible', !prevEvt);
       document.getElementById('afterEventBox').classList.toggle('invisible', !afterEvt);
@@ -1011,9 +1038,9 @@
       const hahaObjHome = sourceOK('hahajima_status') && state.liveData.hahajima_status;
       const hasHahaAlertHome = Boolean(hahaObjHome && hahaObjHome.status && hahaObjHome.status !== '通常運航' && hahaObjHome.status !== '確認不能' && (hahaObjHome.is_alert === 'true' || /欠航|運休|変更|繰り上げ|繰り下げ|条件付|遅延|延発|抜港/.test(hahaObjHome.status)));
 
-      if (activeChange || hasHahaAlertHome || unresolvedNotices().length) {
-        navDot.classList.toggle('bg-rose-600', Boolean(activeChange || hasHahaAlertHome));
-        navDot.classList.toggle('bg-amber-500', !activeChange && !hasHahaAlertHome);
+      if (activeChange || hasHahaAlertHome || currentNotices().length || unresolvedNotices().length) {
+        navDot.classList.toggle('bg-rose-600', Boolean(activeChange || hasHahaAlertHome || currentNotices().length));
+        navDot.classList.toggle('bg-amber-500', !activeChange && !hasHahaAlertHome && !currentNotices().length);
         navDot.classList.remove('hidden');
       } else {
         navDot.classList.add('hidden');
@@ -1175,7 +1202,7 @@
         : '';
 
       let html = '';
-      if (activeChange || upcomingChanges.length > 0 || hahaAlertText) {
+      if (activeChange || upcomingChanges.length > 0 || hahaAlertText || currentNotices().length) {
         if (hahaAlertText) {
           html += `
             <div class="rounded-2xl bg-rose-50 border border-rose-300 p-4 flex items-center justify-between gap-2">
@@ -1230,26 +1257,55 @@
           <div class="rounded-2xl ${ogaNeedsCheck() || !sourceOK('hahajima_status') ? "bg-amber-50 border-amber-200" : "bg-emerald-50/70 border-emerald-200"} border p-4 flex items-center gap-3">
             <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600 shrink-0"></i>
             <div class="text-xs text-emerald-900">
-              <div class="font-bold">${!ogaNeedsCheck() && sourceOK('hahajima_status') ? "取得範囲内で変更情報なし" : "未確認の情報があります"}</div>
+              <div class="font-bold">${!ogaNeedsCheck() && sourceOK('hahajima_status') && !pendingNoticeCount() ? "現在、変更情報なし（取得範囲内）" : "未確認の情報があります"}</div>
               <div class="mt-0.5">実際の運航は公式サイトでご確認ください。</div>
             </div>
           </div>
         `;
       }
 
-      if (ogaNeedsCheck() || !sourceOK('hahajima_status')) {
+      if (activeChange || upcomingChanges.length || hahaAlertText || !ogaConfirmed() || !sourceOK('hahajima_status')) {
         html = '<p class="text-xs text-amber-800 bg-amber-50 p-3 rounded-xl">未確認または変更情報あり。欠航・日付変更は予定表に自動反映されない場合があります。公式情報をご確認ください。</p>' + html;
       }
-      const other = currentNotices().slice(1);
+      const other = currentNotices().filter(n => !activeChange || n.url !== activeChange.url || n.title !== activeChange.title);
       if (other.length) html += '<h3 class="font-bold text-sm">その他の対象日付きのお知らせ</h3>' + other.map(n => noticeCard(n)).join('');
       const pending = unresolvedNotices();
-      if (pending.length) html += '<h3 class="font-bold text-sm text-amber-800">対象日未判定のお知らせ（過去の告知を含む）</h3>' + pending.map(n => noticeCard(n)).join('');
+      if (pending.length) html += '<details class="space-y-2"><summary class="text-xs font-medium text-amber-800">対象日未判定のお知らせ（'+pending.length+'件）</summary>' + pending.map(n => noticeCard(n)).join('') + '</details>';
       const history = state.liveData?.notice_history || [];
       if (history.length) html += '<details class="space-y-2"><summary class="font-bold text-sm text-slate-600">過去の対象日のお知らせ（運航実績ではありません）</summary>' + history.map(n => noticeCard(n,true)).join('') + '</details>';
       feed.innerHTML = html;
       window.lucide?.createIcons();
     }
 
+    function hahaMatchesFilter(info) {
+      return state.hahaFilter === 'all' ||
+        (state.hahaFilter === 'ogamaru' && ['arr','dep'].includes(info.ogamaru.role)) ||
+        (state.hahaFilter === 'cancel' && info.haha.status === 'rest');
+    }
+    function hahaDateKey(y,m,d) { return y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'); }
+    function renderHahaCalendar(y,m,daysInMonth) {
+      const el = document.getElementById('hahaCalendar');
+      const first = new Date(y,m-1,1).getDay();
+      const month = hahaDateKey(y,m,1).slice(0,7);
+      if (!state.hahaSelected?.startsWith(month)) state.hahaSelected = state.simDate.startsWith(month) ? state.simDate : month+'-01';
+      let html = '<p class="text-[10px] text-slate-500 text-center mb-2">上段：父島発　下段：母島発（予定）</p><div class="grid grid-cols-7 gap-1 text-center">';
+      html += WEEKDAYS.map(w=>'<div class="text-[11px] text-slate-500 font-bold">'+w+'</div>').join('');
+      for (let i=0;i<first;i++) html += '<div></div>';
+      for(let day=1;day<=daysInMonth;day++) {
+        const date=hahaDateKey(y,m,day), info=getDayInfo(date), h=info.haha;
+        const today=date===state.simDate, selected=date===state.hahaSelected, match=hahaMatchesFilter(info);
+        html += '<button type="button" data-haha-day="'+date+'" aria-pressed="'+selected+'" class="min-w-0 rounded-lg border h-16 text-center '+(today?'border-2 border-teal-600 bg-teal-50 ':selected?'border-teal-500 bg-teal-50 ':'border-slate-100 ')+(match?'':'opacity-30')+'"><div class="font-bold text-xs '+(today?'text-teal-800':'text-slate-700')+'">'+day+(today?'・今日':'')+'</div>';
+        if(h.status==='rest'||h.status==='unknown') html+='<div class="text-[10px] text-slate-500 mt-1">'+(h.status==='rest'?'運休':'未収録')+'</div>';
+        else html+='<div class="text-[10px] leading-tight font-bold text-sky-800">'+escapeHtml(h.out?.split('→')[0].trim()||'—')+'</div><div class="text-[10px] leading-tight font-bold text-teal-800">'+escapeHtml(h.back?.split('→')[0].trim()||'—')+'</div>';
+        html+='</button>';
+      }
+      const info=getDayInfo(state.hahaSelected), h=info.haha;
+      html+='</div><div class="mt-3 border-t border-slate-200 pt-3 text-xs space-y-1"><div class="font-bold text-sm text-slate-800">'+fmtDateShort(state.hahaSelected)+fmtWeekday(state.hahaSelected)+'</div>';
+      html+=h.status==='rest'?'運休日':h.status==='unknown'?'ダイヤ未収録':'<div>父島発　'+escapeHtml(h.out||'なし')+'</div><div>母島発　'+escapeHtml(h.back||'なし')+'</div>';
+      html+='</div>';
+      el.innerHTML=html;
+      el.querySelectorAll('[data-haha-day]').forEach(btn=>btn.addEventListener('click',()=>{state.hahaSelected=btn.dataset.hahaDay;renderHahaCalendar(y,m,daysInMonth);}));
+    }
     function renderHahajima() {
       refreshCurrentDate();
       renderOperationStatus();
@@ -1268,6 +1324,15 @@
         }
       });
 
+      document.querySelectorAll('[data-haha-view]').forEach(btn=>{
+        const active=btn.dataset.hahaView===state.hahaView;
+        btn.className='px-3 py-1 rounded-md '+(active?'bg-teal-600 text-white font-bold':'text-slate-600');
+        btn.setAttribute('aria-pressed',String(active));
+      });
+      const calendar=document.getElementById('hahaCalendar');
+      calendar.classList.toggle('hidden',state.hahaView!=='calendar');
+      list.classList.toggle('hidden',state.hahaView==='calendar');
+      if(state.hahaView==='calendar'){renderHahaCalendar(y,m,daysInMonth);return;}
       let count = 0;
       for (let day = 1; day <= daysInMonth; day++) {
         const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
@@ -1280,7 +1345,7 @@
         const row = document.createElement('div');
         const isToday = dateStr === state.simDate;
         row.dataset.date = dateStr;
-        row.className = `py-2 px-2 flex items-center justify-between gap-2 text-xs ${isToday ? 'bg-teal-50/70 rounded-xl' : ''}`;
+        row.className = `py-2 px-2 flex items-center justify-between gap-2 text-xs ${isToday ? 'bg-teal-100 rounded-xl border-2 border-teal-600' : ''}`;
 
         let badge = '';
         if (ogamaru.role === 'arr') {
@@ -1308,7 +1373,7 @@
 
         row.innerHTML = `
           <div class="flex items-center gap-2 min-w-0">
-            <span class="font-bold text-slate-800 w-16 shrink-0">${m}/${day}${fmtWeekday(dateStr)}</span>
+            <span class="font-bold text-slate-800 w-16 shrink-0">${m}/${day}${fmtWeekday(dateStr)}${isToday ? '<span class="block text-[10px] font-extrabold text-teal-800">今日</span>' : ''}</span>
             ${badge}
           </div>
           ${timeHtml}
@@ -1340,7 +1405,7 @@
       if (tabName === 'calendar') renderCalendar();
       if (tabName === 'hahajima') {
         renderHahajima();
-        if (state.hahaMonth === state.simDate.slice(0,7)) {
+        if (state.hahaView === 'list' && state.hahaMonth === state.simDate.slice(0,7)) {
           requestAnimationFrame(() => {
             if (state.tab !== 'hahajima' || state.hahaMonth !== state.simDate.slice(0,7)) return;
             const todayRow = document.querySelector(`#hahajimaList [data-date="${state.simDate}"]`);
@@ -1440,7 +1505,7 @@
         }
 
         const ov = data.schema_version === 2 && data.parsed_override?.target_date >= getTodayStr() ? data.parsed_override : null;
-        const topAlert = currentNotices(data)[0] || null;
+        const topAlert = ogaNotices(currentNotices(data))[0] || null;
         if (topAlert || ov || nextSummaryWarning(data)) {
           SCENARIOS.live = {
             id: 'live',
@@ -1487,6 +1552,12 @@
       renderCalendar();
     });
 
+    document.querySelectorAll('[data-haha-view]').forEach(btn=>btn.addEventListener('click',()=>{state.hahaView=btn.dataset.hahaView;renderHahajima();}));
+    document.getElementById('hahaTodayBtn').addEventListener('click',()=>{
+      const month=state.simDate.slice(0,7);
+      if (![...document.getElementById('hahaMonthSelect').options].some(o=>o.value===month)) return;
+      state.hahaMonth=month;state.hahaSelected=state.simDate;state.hahaFilter='all';switchTab('hahajima');
+    });
     document.getElementById('hahaMonthSelect').addEventListener('change', (e) => {
       state.hahaMonth = e.target.value;
       renderHahajima();
