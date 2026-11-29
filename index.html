@@ -271,7 +271,7 @@
             <span class="font-bold text-teal-950">運航状況：</span>
             <span id="hahaBannerText" class="font-extrabold text-amber-900">確認中</span>
           </div>
-          <a href="https://www.islandaccess.metro.tokyo.lg.jp/traffic/hahajima/" target="_blank" rel="noopener noreferrer" class="text-[11px] text-teal-700 underline shrink-0">公式確認</a>
+          <a href="https://www.tokaikisen.co.jp/schedule/" target="_blank" rel="noopener noreferrer" class="text-[11px] text-teal-700 underline shrink-0">公式確認</a>
         </div>
 
         <!-- Quick Filter -->
@@ -616,6 +616,35 @@
     function sourceOK(key) {
       return dataFresh() && state.liveData.source_status?.[key] === 'ok';
     }
+    function hahaLiveStatus() {
+      const h=state.liveData?.hahajima_status;
+      if (!dataFresh() || h?.target_date !== getTodayStr()) return null;
+      return h;
+    }
+    function hahaLiveRows(date) {
+      if (date!==getTodayStr() || !dataFresh() || !sourceOK('hahajima_operator')) return [];
+      return (state.liveData?.hahajima_live_rows || []).filter(r=>r.target_date===date && ['out','back'].includes(r.direction));
+    }
+    function applyHahaLive(date,haha) {
+      const rows=hahaLiveRows(date), status=hahaLiveStatus();
+      if(!rows.length && !(date===getTodayStr() && status?.is_alert==='true')) return haha;
+      const result={...haha};
+      for(const row of rows){
+        const direction=row.direction;
+        if(row.cancelled){result[direction]='欠航・運休';result.liveChanged=true;continue;}
+        if(row.departure && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(row.departure)){
+          const original=(result[direction]||'').split('→')[0].trim();
+          const normalized=original.replace(/^(\d):/,'0$1:');
+          if(row.is_alert || normalized!==row.departure){
+            result[direction]=row.departure+'発（着時刻未確認）';
+            result.liveChanged=true;
+          }
+        }else if(row.is_alert){result[direction]='変更あり・時刻要確認';result.liveChanged=true;}
+      }
+      if(status?.is_alert==='true') result.liveChanged=true;
+      if(result.liveChanged){result.status='special';result.note='運航変更情報あり';}
+      return result;
+    }
     function ogaConfirmed() {
       return sourceOK('ogamaru_next') && sourceOK('ogamaru_info') &&
         /^ogamaru_blog_feed(?:_http)?: ok \(\d+ items\)$/.test(state.liveData.source_status?.ogamaru_blog_feed || '');
@@ -776,6 +805,7 @@
         }
       }
 
+      haha = applyHahaLive(dateStr,haha);
       ogamaru.cancelled = explicitCancellation(dateStr, ogamaru.role);
       return { ogamaru, haha };
     }
@@ -826,16 +856,16 @@
       const hasUnresolved = ogaNotices(unresolvedNotices()).length > 0;
 
       // Hahajima live status from JSON
-      const hahaStatusObj = state.liveData && state.liveData.hahajima_status;
+      const hahaStatusObj = hahaLiveStatus();
       let hahaStatusStr = '確認不能';
-      if (sourceOK('hahajima_status') && hahaStatusObj && hahaStatusObj.status) {
+      if (hahaStatusObj && hahaStatusObj.status) {
         hahaStatusStr = hahaStatusObj.status;
       }
 
       if (hahaStatusStr === '通常運航' && hahaNotices(currentNotices()).length) hahaStatusStr = '運航変更のお知らせあり';
       const isHahaNormal = hahaStatusStr === '通常運航';
       const hahaNoticeAlert = hahaNotices(currentNotices()).length > 0;
-      const isHahaAlert = hahaNoticeAlert || (sourceOK('hahajima_status') && hahaStatusObj && hahaStatusObj.is_alert === 'true')
+      const isHahaAlert = hahaNoticeAlert || (hahaStatusObj && hahaStatusObj.is_alert === 'true')
         || /欠航|運休|変更|繰り上げ|繰り下げ|条件付|遅延|延発|抜港/.test(hahaStatusStr);
 
       if (hasOgaAlert || isHahaAlert) {
@@ -1035,7 +1065,7 @@
       // Bottom nav dot indicator
       const activeChange = SCENARIOS[state.scenario];
       const navDot = document.getElementById('navChangeDot');
-      const hahaObjHome = sourceOK('hahajima_status') && state.liveData.hahajima_status;
+      const hahaObjHome = hahaLiveStatus();
       const hasHahaAlertHome = Boolean(hahaObjHome && hahaObjHome.status && hahaObjHome.status !== '通常運航' && hahaObjHome.status !== '確認不能' && (hahaObjHome.is_alert === 'true' || /欠航|運休|変更|繰り上げ|繰り下げ|条件付|遅延|延発|抜港/.test(hahaObjHome.status)));
 
       if (activeChange || hasHahaAlertHome || currentNotices().length || unresolvedNotices().length) {
@@ -1169,6 +1199,7 @@
         haHtml = `<span class="text-slate-800 font-semibold">${parts.join(' ／ ')}</span>`;
       }
 
+      if (ha.liveChanged) haHtml += '<div class="text-xs font-bold text-rose-700 mt-1">運航変更情報あり・公式確認</div>';
       detailEl.innerHTML = `
         <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
           <h3 class="text-sm sm:text-base font-bold text-slate-900">${fmtDateShort(state.selectedDate)} ${fmtWeekday(state.selectedDate)}</h3>
@@ -1196,7 +1227,7 @@
 
       // Upcoming changed events & Hahajima concise alert
       const upcomingChanges = getEventsList().filter(ev => (ev.isChanged || ev.cancelled) && ev.date >= today);
-      const hahaObj = sourceOK('hahajima_status') && state.liveData.hahajima_status;
+      const hahaObj = hahaLiveStatus();
       const hahaAlertText = (hahaObj && hahaObj.status && hahaObj.status !== '通常運航' && hahaObj.status !== '確認不能' && (hahaObj.is_alert === 'true' || /欠航|運休|変更|繰り上げ|繰り下げ|条件付|遅延|延発|抜港/.test(hahaObj.status)))
         ? hahaObj.status
         : '';
@@ -1210,7 +1241,7 @@
                 <div class="text-[11px] font-extrabold text-rose-700">ははじま丸</div>
                 <div class="text-sm font-extrabold text-rose-950">${escapeHtml(hahaAlertText)}</div>
               </div>
-              <a href="https://www.islandaccess.metro.tokyo.lg.jp/traffic/hahajima/" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-rose-700 underline shrink-0">公式確認</a>
+              <a href="${escapeHtml(safeNoticeUrl(hahaObj?.source_url) || 'https://www.tokaikisen.co.jp/schedule/')}" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-rose-700 underline shrink-0">公式確認</a>
             </div>
           `;
         }
@@ -1257,16 +1288,18 @@
           <div class="rounded-2xl ${ogaNeedsCheck() || !sourceOK('hahajima_status') ? "bg-amber-50 border-amber-200" : "bg-emerald-50/70 border-emerald-200"} border p-4 flex items-center gap-3">
             <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600 shrink-0"></i>
             <div class="text-xs text-emerald-900">
-              <div class="font-bold">${!ogaNeedsCheck() && sourceOK('hahajima_status') && !pendingNoticeCount() ? "現在、変更情報なし（取得範囲内）" : "未確認の情報があります"}</div>
+              <div class="font-bold">${!ogaNeedsCheck() && hahaLiveStatus() && hahaLiveStatus().status !== '確認不能' && !pendingNoticeCount() ? "現在、変更情報なし（取得範囲内）" : "未確認の情報があります"}</div>
               <div class="mt-0.5">実際の運航は公式サイトでご確認ください。</div>
             </div>
           </div>
         `;
       }
 
-      if (activeChange || upcomingChanges.length || hahaAlertText || !ogaConfirmed() || !sourceOK('hahajima_status')) {
+      if (activeChange || upcomingChanges.length || hahaAlertText || !ogaConfirmed() || !hahaLiveStatus() || hahaLiveStatus().status === '確認不能') {
         html = '<p class="text-xs text-amber-800 bg-amber-50 p-3 rounded-xl">未確認または変更情報あり。欠航・日付変更は予定表に自動反映されない場合があります。公式情報をご確認ください。</p>' + html;
       }
+      const liveRows = hahaLiveRows(today).filter(r=>r.is_alert || r.cancelled);
+      if(liveRows.length) html += liveRows.map(r=>`<div class="rounded-xl border border-rose-200 p-3 text-xs space-y-1"><div class="font-bold text-rose-800">${r.direction==='out'?'父島発':'母島発'} ${escapeHtml(r.cancelled?'欠航・運休':r.departure||'時刻未確認')}</div><div>${escapeHtml(r.remarks||r.status)}</div><div class="text-slate-500">発表：${escapeHtml((r.published_at||'').slice(0,16).replace('T',' '))} JST</div><a class="underline text-sky-700" href="https://www.tokaikisen.co.jp/schedule/" target="_blank" rel="noopener noreferrer">運航情報の原文</a></div>`).join('');
       const other = currentNotices().filter(n => !activeChange || n.url !== activeChange.url || n.title !== activeChange.title);
       if (other.length) html += '<h3 class="font-bold text-sm">その他の対象日付きのお知らせ</h3>' + other.map(n => noticeCard(n)).join('');
       const pending = unresolvedNotices();
@@ -1294,9 +1327,9 @@
       for(let day=1;day<=daysInMonth;day++) {
         const date=hahaDateKey(y,m,day), info=getDayInfo(date), h=info.haha;
         const today=date===state.simDate, selected=date===state.hahaSelected, match=hahaMatchesFilter(info);
-        html += '<button type="button" data-haha-day="'+date+'" aria-pressed="'+selected+'" class="min-w-0 rounded-lg border h-16 text-center '+(today?'border-2 border-teal-600 bg-teal-50 ':selected?'border-teal-500 bg-teal-50 ':'border-slate-100 ')+(match?'':'opacity-30')+'"><div class="font-bold text-xs '+(today?'text-teal-800':'text-slate-700')+'">'+day+(today?'・今日':'')+'</div>';
+        html += '<button type="button" data-haha-day="'+date+'" aria-pressed="'+selected+'" class="min-w-0 rounded-lg border h-16 text-center '+(h.liveChanged?'border-2 border-rose-500 bg-rose-50 ':today?'border-2 border-teal-600 bg-teal-50 ':selected?'border-teal-500 bg-teal-50 ':'border-slate-100 ')+(match?'':'opacity-30')+'"><div class="font-bold text-xs '+(today?'text-teal-800':'text-slate-700')+'">'+day+(today?'・今日':'')+'</div>';
         if(h.status==='rest'||h.status==='unknown') html+='<div class="text-[10px] text-slate-500 mt-1">'+(h.status==='rest'?'運休':'未収録')+'</div>';
-        else html+='<div class="text-[10px] leading-tight font-bold text-sky-800">'+escapeHtml(h.out?.split('→')[0].trim()||'—')+'</div><div class="text-[10px] leading-tight font-bold text-teal-800">'+escapeHtml(h.back?.split('→')[0].trim()||'—')+'</div>';
+        else html+='<div class="text-[10px] leading-tight font-bold text-sky-800">'+escapeHtml(h.out?.match(/^\d{1,2}:\d{2}/)?.[0] || (h.out?'要確認':'—'))+'</div><div class="text-[10px] leading-tight font-bold text-teal-800">'+escapeHtml(h.back?.match(/^\d{1,2}:\d{2}/)?.[0] || (h.back?'要確認':'—'))+'</div>';
         html+='</button>';
       }
       const info=getDayInfo(state.hahaSelected), h=info.haha;
@@ -1345,7 +1378,7 @@
         const row = document.createElement('div');
         const isToday = dateStr === state.simDate;
         row.dataset.date = dateStr;
-        row.className = `py-2 px-2 flex items-center justify-between gap-2 text-xs ${isToday ? 'bg-teal-100 rounded-xl border-2 border-teal-600' : ''}`;
+        row.className = `py-2 px-2 flex items-center justify-between gap-2 text-xs ${haha.liveChanged ? 'bg-rose-50 rounded-xl border border-rose-400' : isToday ? 'bg-teal-100 rounded-xl border-2 border-teal-600' : ''}`;
 
         let badge = '';
         if (ogamaru.role === 'arr') {
@@ -1375,6 +1408,7 @@
           <div class="flex items-center gap-2 min-w-0">
             <span class="font-bold text-slate-800 w-16 shrink-0">${m}/${day}${fmtWeekday(dateStr)}${isToday ? '<span class="block text-[10px] font-extrabold text-teal-800">今日</span>' : ''}</span>
             ${badge}
+            ${haha.liveChanged ? '<span class="text-[10px] font-bold text-rose-700">変更</span>' : ''}
           </div>
           ${timeHtml}
         `;
@@ -1501,7 +1535,7 @@
         state.syncOK = resp.headers.get('X-Ogamaru-Offline') !== '1';
         if (warnEl) {
           warnEl.textContent = `※最新情報を確認できません（最終取得: ${data.updated_at || '不明'}）`;
-          warnEl.classList.toggle('hidden', ogaConfirmed() && sourceOK('hahajima_status'));
+          warnEl.classList.toggle('hidden', ogaConfirmed() && hahaLiveStatus() && hahaLiveStatus().status !== '確認不能');
         }
 
         const ov = data.schema_version === 2 && data.parsed_override?.target_date >= getTodayStr() ? data.parsed_override : null;
@@ -1675,7 +1709,8 @@
       else if (state.tab === 'changes') renderChanges();
       else if (state.tab === 'hahajima') renderOperationStatus();
     }, 60 * 1000);
-    setInterval(syncScheduleData, 10 * 60 * 1000);
+    setInterval(syncScheduleData, 2 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) syncScheduleData(); });
 
     // Register Service Worker for offline support & Google Play TWA compliance
     if ('serviceWorker' in navigator) {
