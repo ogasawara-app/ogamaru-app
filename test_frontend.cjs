@@ -36,3 +36,47 @@ assert.equal(run('unresolvedNotices().length'),1);
 run(`state.liveData.unresolved_notices=[];`);
 assert.equal(run('ogaNeedsCheck()'),false);
 console.log('16 frontend assertions passed');
+// Date memo regressions, using a browser-storage test double.
+const storage = new Map();
+context.localStorage = {
+  getItem: key => storage.has(key) ? storage.get(key) : null,
+  setItem: (key, value) => storage.set(key, value)
+};
+assert.equal(run(`getMemo('2026-11-28')`), '');
+assert.equal(run(`saveMemo('2026-11-28',${JSON.stringify('14:30 荷物\n18:00 電話')})`),true);
+assert.equal(run(`getMemo('2026-11-28')`),'14:30 荷物\n18:00 電話');
+assert.equal(run(`getMemo('2026-11-29')`),'');
+assert.equal(run(`memoPreview(getMemo('2026-11-28'))`),'14:30 荷物');
+assert.equal(run(`saveMemo('2026-11-29','<img onerror=alert(1)>')`),true);
+assert.equal(run(`getMemo('2026-11-29')`),'<img onerror=alert(1)>');
+assert.equal(run(`saveMemo('2026-11-28','変更')`),true);
+assert.equal(run(`getMemo('2026-11-28')`),'変更');
+assert.equal(run(`saveMemo('2026-11-28','  ')`),true);
+assert.equal(run(`getMemo('2026-11-28')`),'');
+assert.equal(run(`getMemo('2026-11-29')`),'<img onerror=alert(1)>');
+assert.equal(run(`saveMemo('bad','x')`),false);
+assert.equal(run(`saveMemo('2026-12-01','a'.repeat(1100))`),true);
+assert.equal(run(`getMemo('2026-12-01').length`),1000);
+const originalSet = context.localStorage.setItem;
+context.localStorage.setItem=()=>{throw new Error('quota')};
+assert.equal(run(`saveMemo('2026-11-29','未保存の下書き')`),false);
+assert.equal(run(`getMemo('2026-11-29')`),'未保存の下書き');
+context.localStorage.setItem=originalSet;
+assert.equal(run(`saveMemo('2026-11-29',getMemo('2026-11-29'))`),true);
+assert.equal(run(`getMemo('2026-11-29')`),'未保存の下書き');
+console.log('19 memo assertions passed');
+// The editor is not replaced when a schedule refresh rerenders the same day.
+const field = {value:'', id:'dayMemo'};
+const status = {textContent:'',classList:{toggle(){}}};
+context.document.getElementById = id => id === 'dayMemo' ? field : status;
+context.document.activeElement = field;
+run(`state.tab='calendar';state.selectedDate='2026-11-29';renderMemoEditor()`);
+assert.equal(field.value,'未保存の下書き');
+field.value='入力中';
+run('renderMemoEditor()');
+assert.equal(field.value,'入力中');
+run(`state.selectedDate='2026-11-28';renderMemoEditor()`);
+assert.equal(field.value,'');
+run(`state.simDate='2000-01-01';state.selectedDate='2000-01-01';refreshCurrentDate()`);
+assert.equal(run('state.selectedDate'),'2000-01-01');
+console.log('4 editor refresh assertions passed');
