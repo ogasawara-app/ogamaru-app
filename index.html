@@ -229,8 +229,15 @@
       </div>
 
       <!-- Selected Day Detail Card -->
-      <div id="calDetailCard" class="bg-white rounded-3xl shadow-sm border border-sky-100/80 p-4 sm:p-5">
-        <!-- Populated by JS -->
+      <div class="bg-white rounded-3xl shadow-sm border border-sky-100/80 p-4 sm:p-5">
+        <div id="calDetailCard"></div>
+        <div class="mt-3 pt-3 border-t border-slate-100">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <label for="dayMemo" class="text-xs sm:text-sm font-bold text-slate-700">予定メモ</label>
+            <span id="memoStatus" role="status" aria-live="polite" class="text-[10px] text-slate-500">この端末に保存</span>
+          </div>
+          <textarea id="dayMemo" rows="2" maxlength="1000" placeholder="タップして予定を入力（例：14:30 荷物受け取り）" class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-400 resize-y" style="box-sizing:border-box; min-height:3.5rem; font-size:16px"></textarea>
+        </div>
       </div>
     </section>
 
@@ -499,12 +506,66 @@
       syncOK: false
     };
 
+    const MEMO_KEY = 'ogamaru_day_memos_v1';
+    let memoDate = null;
+    let memoStorageProblem = false;
+    const memoDrafts = Object.create(null);
+    function readMemos() {
+      try {
+        const raw = localStorage.getItem(MEMO_KEY);
+        const saved = raw === null ? {} : JSON.parse(raw);
+        if (!saved || typeof saved !== 'object' || Array.isArray(saved)) throw new Error('invalid_memos');
+        return saved;
+      } catch (_) { return null; }
+    }
+    function getMemo(date) {
+      if (Object.prototype.hasOwnProperty.call(memoDrafts,date)) return memoDrafts[date];
+      const saved = readMemos();
+      return typeof saved?.[date] === 'string' ? saved[date] : '';
+    }
+    function saveMemo(date, value) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return false;
+      value = String(value).slice(0,1000);
+      memoDrafts[date] = value;
+      const saved = readMemos();
+      try {
+        if (!saved) throw new Error('storage_unavailable');
+        if (value.trim()) saved[date] = value;
+        else delete saved[date];
+        localStorage.setItem(MEMO_KEY, JSON.stringify(saved));
+        delete memoDrafts[date];
+        return true;
+      } catch (_) { return false; }
+    }
+    function memoPreview(value) {
+      return String(value || '').trim().split(/\r?\n/)[0].trim();
+    }
+    function updateMemoPreview(date) {
+      const cell = document.querySelector(`#calendarGrid [data-memo-date="${date}"]`);
+      if (!cell) return;
+      const preview = memoPreview(getMemo(date));
+      cell.textContent = preview ? '▪ ' + preview : '';
+      cell.title = preview;
+    }
+    function renderMemoEditor() {
+      const field = document.getElementById('dayMemo');
+      const status = document.getElementById('memoStatus');
+      if (!field || !status) return;
+      if (memoDate !== state.selectedDate) {
+        memoDate = state.selectedDate;
+        field.value = getMemo(memoDate);
+      }
+      memoStorageProblem = readMemos() === null || Object.prototype.hasOwnProperty.call(memoDrafts,memoDate);
+      status.textContent = memoStorageProblem ? '未保存・端末の保存設定を確認' : 'この端末に自動保存';
+      status.classList.toggle('text-rose-700', memoStorageProblem);
+    }
+
     function refreshCurrentDate() {
       const freshToday = getTodayStr();
       if (state.simDate !== freshToday) {
         const wasOnToday = state.selectedDate === state.simDate;
         state.simDate = freshToday;
-        if (wasOnToday) {
+        if (wasOnToday && !(state.tab === "calendar" && (document.activeElement?.id === "dayMemo" || Object.prototype.hasOwnProperty.call(memoDrafts, state.selectedDate)))) {
           state.selectedDate = freshToday;
         }
       }
@@ -988,7 +1049,9 @@
         if (isSelected) bgClass += ' ring-2 ring-sky-600';
         if (isOutsideMonth) bgClass += ' opacity-40';
 
-        btn.className = `h-12 rounded-xl border flex flex-col items-center justify-start pt-1 px-0.5 transition relative ${bgClass}`;
+        btn.className = `h-14 min-w-0 rounded-xl border flex flex-col items-center justify-start pt-1 px-0.5 transition relative overflow-hidden ${bgClass}`;
+        btn.dataset.date = dateStr;
+        btn.setAttribute('aria-pressed', String(isSelected));
 
         const dow = cellDate.getDay();
         let numColor = 'text-slate-700';
@@ -1011,7 +1074,12 @@
           ${todayDot}
           <span class="text-xs font-bold leading-none ${numColor}">${cd}</span>
           ${tagHtml}
+          <span data-memo-date="${dateStr}" class="mt-auto mb-0.5 w-full text-center truncate text-[9px] leading-tight text-slate-600" style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%"></span>
         `;
+        const previewEl = btn.querySelector('[data-memo-date]');
+        const preview = memoPreview(getMemo(dateStr));
+        previewEl.textContent = preview ? '▪ ' + preview : '';
+        previewEl.title = preview;
         btn.addEventListener('click', () => {
           state.selectedDate = dateStr;
           if (isOutsideMonth && dateStr >= '2026-11-01' && dateStr <= '2027-04-30') {
@@ -1090,6 +1158,7 @@
           </div>
         </div>
       `;
+      renderMemoEditor();
     }
 
     function renderChanges() {
@@ -1184,6 +1253,8 @@
     function renderHahajima() {
       refreshCurrentDate();
       renderOperationStatus();
+      const monthSelect = document.getElementById('hahaMonthSelect');
+      if (monthSelect.value !== state.hahaMonth) monthSelect.value = state.hahaMonth;
       const [y, m] = state.hahaMonth.split('-').map(Number);
       const daysInMonth = new Date(y, m, 0).getDate();
       const list = document.getElementById('hahajimaList');
@@ -1270,8 +1341,11 @@
       if (tabName === 'hahajima') {
         renderHahajima();
         if (state.hahaMonth === state.simDate.slice(0,7)) {
-          const todayRow = document.querySelector(`#hahajimaList [data-date="${state.simDate}"]`);
-          if (todayRow) mainEl.scrollTop = Math.max(0, todayRow.getBoundingClientRect().top - mainEl.getBoundingClientRect().top - 36);
+          requestAnimationFrame(() => {
+            if (state.tab !== 'hahajima' || state.hahaMonth !== state.simDate.slice(0,7)) return;
+            const todayRow = document.querySelector(`#hahajimaList [data-date="${state.simDate}"]`);
+            if (todayRow) mainEl.scrollTop = Math.max(0, mainEl.scrollTop + todayRow.getBoundingClientRect().top - mainEl.getBoundingClientRect().top - 36);
+          });
         }
       }
       if (tabName === 'changes') renderChanges();
@@ -1280,14 +1354,16 @@
     // Horizontal swipe navigation between tabs
     let touchStartX = 0;
     let touchStartY = 0;
+    let ignoreSwipe = false;
     document.addEventListener('touchstart', (e) => {
-      if (e.touches.length !== 1) return;
+      ignoreSwipe = Boolean(e.target.closest('textarea,input,select,#infoModal'));
+      if (ignoreSwipe || e.touches.length !== 1) return;
       touchStartX = e.touches[0].clientX;
       touchStartY = e.touches[0].clientY;
     }, { passive: true });
 
     document.addEventListener('touchend', (e) => {
-      if (e.changedTouches.length !== 1) return;
+      if (ignoreSwipe || e.changedTouches.length !== 1) return;
       const dx = e.changedTouches[0].clientX - touchStartX;
       const dy = e.changedTouches[0].clientY - touchStartY;
       if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
@@ -1324,6 +1400,22 @@
     // =========================================================================
     // 5. Event Listeners & Init
     // =========================================================================
+    document.getElementById('dayMemo').addEventListener('input', e => {
+      if (!memoDate) return;
+      const saved = saveMemo(memoDate, e.target.value);
+      updateMemoPreview(memoDate);
+      const status = document.getElementById('memoStatus');
+      status.textContent = saved ? '自動保存済み' : '未保存・端末の保存設定を確認';
+      status.classList.toggle('text-rose-700', !saved);
+    });
+    window.addEventListener('storage', e => {
+      if (e.key !== MEMO_KEY && e.key !== null) return;
+      if (state.tab === 'calendar') {
+        const field = document.getElementById('dayMemo');
+        if (document.activeElement !== field && !Object.prototype.hasOwnProperty.call(memoDrafts, memoDate)) memoDate = null;
+        renderCalendar();
+      }
+    });
     document.querySelectorAll('.nav-btn').forEach(btn => {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
@@ -1381,6 +1473,8 @@
       if (state.calYear * 12 + state.calMonth <= 2026 * 12 + 11) return;
       state.calMonth--;
       if (state.calMonth < 1) { state.calMonth = 12; state.calYear--; }
+      const monthPrefix = `${state.calYear}-${String(state.calMonth).padStart(2,'0')}`;
+      state.selectedDate = state.simDate.startsWith(monthPrefix) ? state.simDate : `${monthPrefix}-01`;
       renderCalendar();
     });
 
@@ -1388,6 +1482,8 @@
       if (state.calYear * 12 + state.calMonth >= 2027 * 12 + 4) return;
       state.calMonth++;
       if (state.calMonth > 12) { state.calMonth = 1; state.calYear++; }
+      const monthPrefix = `${state.calYear}-${String(state.calMonth).padStart(2,'0')}`;
+      state.selectedDate = state.simDate.startsWith(monthPrefix) ? state.simDate : `${monthPrefix}-01`;
       renderCalendar();
     });
 
