@@ -52,7 +52,10 @@ const {chromium}=require('playwright');
         const preview=page.locator('#view-'+tab+' [data-memo-date="'+memoDate+'"]');
         assert.equal(await preview.textContent(),'荷物を受け…');
         assert.ok(await preview.evaluate(el=>{const a=el.getBoundingClientRect(),b=el.closest('button').getBoundingClientRect();return a.bottom<=b.bottom+1&&a.height>0;}));
-        assert.ok(await page.locator('#mainScroll').evaluate(el=>el.scrollHeight<=el.clientHeight+2));
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+        const memoLayout=await page.locator('#mainScroll').evaluate(el=>({height:el.clientHeight,scroll:el.scrollHeight,children:[...document.querySelector('#view-'+state.tab).children].map(c=>({height:c.getBoundingClientRect().height,scroll:c.scrollHeight})),field:document.querySelector('#view-'+state.tab+' textarea').getBoundingClientRect().height}));
+        console.log('After memo edit',width,height,tab,JSON.stringify(memoLayout));
+        assert.ok(memoLayout.scroll<=memoLayout.height+2,JSON.stringify(memoLayout));
       }
       await page.evaluate(()=>{state.hahaView='list';renderHahajima();});
       assert.equal(await page.locator('#mainScroll').getAttribute('data-calendar-layout'),null);
