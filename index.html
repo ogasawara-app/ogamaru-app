@@ -183,12 +183,12 @@
       <p id="syncWarningNote" class="hidden text-center text-[11px] text-amber-700 font-medium pt-0.5">
         ※最新情報の取得を確認できていません（予定ダイヤを表示中）
       </p>
-      <div id="homeStartupSettings" class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px] text-slate-500 pt-1" role="group" aria-label="起動時の初期表示画面">
+      <div id="homeStartupSettings" class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs font-semibold text-slate-600 pt-1" role="group" aria-label="起動時の初期表示画面">
         <span>起動時の初期表示画面：</span>
         <div class="inline-flex flex-wrap justify-center gap-1">
-          <button type="button" data-start-tab="home" data-start-style="compact" class="start-tab-btn px-2 py-1.5 rounded-md border text-[11px]">ホーム</button>
-          <button type="button" data-start-tab="calendar" data-start-style="compact" class="start-tab-btn px-2 py-1.5 rounded-md border text-[11px]">カレンダー</button>
-          <button type="button" data-start-tab="hahajima" data-start-style="compact" class="start-tab-btn px-2 py-1.5 rounded-md border text-[11px]">はは丸</button>
+          <button type="button" data-start-tab="home" data-start-style="compact" class="start-tab-btn px-2 py-1.5 rounded-md border text-xs font-semibold">ホーム</button>
+          <button type="button" data-start-tab="calendar" data-start-style="compact" class="start-tab-btn px-2 py-1.5 rounded-md border text-xs font-semibold">カレンダー</button>
+          <button type="button" data-start-tab="hahajima" data-start-style="compact" class="start-tab-btn px-2 py-1.5 rounded-md border text-xs font-semibold">はは丸</button>
         </div>
       </div>
       <p class="text-center text-xs text-slate-500 pt-0.5">
@@ -1577,7 +1577,7 @@
         const selected = btn.dataset.startTab === currentStart;
         btn.setAttribute('aria-pressed',String(selected));
         if (btn.dataset.startStyle === 'compact') {
-          btn.className = 'start-tab-btn px-2 py-1.5 rounded-md border text-[11px] transition ' + (selected ? 'font-semibold border-slate-400 bg-slate-100 text-slate-700' : 'border-slate-200 text-slate-500 hover:bg-slate-100');
+          btn.className = 'start-tab-btn px-2 py-1.5 rounded-md border text-xs transition ' + (selected ? 'font-bold border-slate-400 bg-slate-100 text-slate-800' : 'font-semibold border-slate-200 text-slate-600 hover:bg-slate-100');
         } else {
           btn.className = selected
             ? 'start-tab-btn px-2 py-2 rounded-xl text-xs font-extrabold border-2 border-sky-600 bg-sky-600 text-white transition text-center shadow-xs'
