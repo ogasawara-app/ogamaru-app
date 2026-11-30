@@ -493,7 +493,7 @@ console.log('App release marker, identity and safe reload assertions passed');
 
 const canonical='https://ogasawara-app.github.io/ogamaru-app/';
 assert.ok(html.includes('<link rel="canonical" href="'+canonical+'" />'));
-assert.ok(html.includes('<title>おがカレ｜おがさわら丸・ははじま丸 入出港カレンダー（非公式）</title>'));
+assert.ok(html.includes('<title>おがカレ</title>'));
 assert.ok(html.includes('<meta name="description" content="小笠原諸島'));
 assert.ok(html.includes('<meta name="robots" content="index, follow" />'));
 assert.ok(html.includes('<meta property="og:url" content="'+canonical+'" />'));
@@ -589,3 +589,7 @@ assert.ok(html.includes('#homeTimelineCard { padding-top: clamp('));
 console.log('Simplified home labels, history heading and responsive spacing assertions passed');
 
 assert.ok(!html.includes('収録済みの過去の予定ダイヤです。'));
+
+assert.match(html,/<h1\b[^>]*>おがカレ<\/h1>/);
+assert.ok(html.includes('<meta property="og:title" content="おがカレ" />'));
+assert.ok(html.includes('>非公式</span>'));
