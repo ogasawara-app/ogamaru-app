@@ -8,6 +8,17 @@
   <meta name="theme-color" content="#0369a1" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=12" />
   <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png?v=12" />
+  <script>
+    // Capture the browser's installation offer even before the UI is ready.
+    window.ogamaruInstallOffer = null;
+    window.addEventListener('beforeinstallprompt', event => {
+      event.preventDefault();
+      window.ogamaruInstallOffer = event;
+    });
+    window.addEventListener('appinstalled', () => {
+      window.ogamaruInstallOffer = null;
+    });
+  </script>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -196,12 +207,9 @@
           <i data-lucide="smartphone" class="w-4 h-4"></i> ホーム画面にアプリとして追加
         </button>
         <div id="homeInstallGuide" class="hidden mt-2 rounded-xl bg-white border border-slate-200 p-3 text-left text-xs text-slate-600 space-y-2">
-          <p class="font-bold">ホーム画面に追加してアプリのように使う</p>
-          <p>追加画面が出ない場合は、下記の手順で確認してください。アイコンの有無はこのページから確認できません。</p>
-          <p>iPhone・iPad：Safariの共有メニュー →「ホーム画面に追加」→「追加」（表示される場合は「Webアプリとして開く」をオン）。</p>
-          <p>Android：まずアプリ一覧で「おが丸・はは丸」を検索してください。見つかれば長押ししてホーム画面へ移動できます。見つからなければ、Chromeを直接開き、下のURLを開いてメニュー（⋮）→「ホーム画面に追加」→「インストール」を選択してください。「ショートカットを作成」ではChromeのマークが付くことがあります。</p>
-          <p class="break-all select-all">https://ogasawara-app.github.io/ogamaru-app/</p>
-          <p>PC：対応ブラウザのアドレスバーやメニューにあるインストールを選択。</p>
+          <p id="homeInstallInstruction" class="font-semibold leading-relaxed" aria-live="polite">ブラウザのメニューからホーム画面に追加してください。</p>
+          <p id="homeInstallExtra" class="text-[11px] text-slate-500 leading-relaxed"></p>
+          <button type="button" id="closeHomeInstallGuide" class="text-xs font-semibold text-slate-500 underline">閉じる</button>
         </div>
       </div>
       <p class="text-center text-xs text-slate-500 pt-0.5">
@@ -1674,28 +1682,43 @@
       });
     }
 
-    let deferredInstallPrompt = null;
+    function installInstructions(ua, platform, touchPoints, standalone) {
+      if (/iPhone|iPad|iPod/i.test(ua) || (platform === 'MacIntel' && touchPoints > 1)) {
+        return {main:'共有（□↑）→「ホーム画面に追加」→「追加」',extra:'Safariで開いてください。'};
+      }
+      if (/Android/i.test(ua)) {
+        return {main:'Chromeの ⋮ →「インストールとショートカット作成」または「ホーム画面に追加」→「追加」',extra:standalone?'ブラウザのChromeでこのサイトを開いて操作してください。':'「インストール」を優先。ない場合は「ショートカットを作成」でもすぐ開けます。既に追加済みならアプリ一覧からホームへ移動できます。'};
+      }
+      return {main:'ブラウザのアドレスバーまたはメニューから「インストール」',extra:'スマホで開く場合はブラウザのホーム画面追加機能を使用してください。'};
+    }
     function updateInstallPanel() {
       document.getElementById('homeInstallPanel').classList.remove('hidden');
     }
     function setInstallGuide(open) {
+      if (open) {
+        const standalone = window.matchMedia?.('(display-mode: standalone)')?.matches || navigator.standalone === true;
+        const guide = installInstructions(navigator.userAgent || '',navigator.platform || '',navigator.maxTouchPoints || 0,standalone);
+        document.getElementById('homeInstallInstruction').textContent=guide.main;
+        document.getElementById('homeInstallExtra').textContent=guide.extra;
+      }
       document.getElementById('homeInstallGuide').classList.toggle('hidden',!open);
       document.getElementById('homeInstallBtn').setAttribute('aria-expanded',String(open));
     }
     async function handleHomeInstall() {
-      if (!deferredInstallPrompt) {
+      if (!window.ogamaruInstallOffer) {
         setInstallGuide(true);
         return;
       }
-      const event = deferredInstallPrompt;
-      deferredInstallPrompt = null;
+      const event = window.ogamaruInstallOffer;
+      window.ogamaruInstallOffer = null;
       setInstallGuide(false);
       const button = document.getElementById('homeInstallBtn');
       button.disabled = true;
       try {
         await event.prompt();
         const choice = await event.userChoice;
-        if (choice?.outcome === 'accepted') showToast('インストールが承認されました');
+        if (choice?.outcome === 'accepted') showToast('追加操作を受け付けました');
+        else setInstallGuide(true);
       } catch (_) {
         setInstallGuide(true);
       } finally {
@@ -1707,16 +1730,12 @@
     // =========================================================================
     // 5. Event Listeners & Init
     // =========================================================================
-    window.addEventListener('beforeinstallprompt', e=>{
-      e.preventDefault();
-      deferredInstallPrompt=e;
-      updateInstallPanel();
-    });
     window.addEventListener('appinstalled', ()=>{
-      deferredInstallPrompt=null;
       setInstallGuide(false);
       updateInstallPanel();
+      showToast('追加が完了しました。ホーム画面またはアプリ一覧をご確認ください');
     });
+    document.getElementById('closeHomeInstallGuide').addEventListener('click',()=>setInstallGuide(false));
     document.getElementById('homeInstallBtn').addEventListener('click',handleHomeInstall);
     updateInstallPanel();
     document.getElementById('dayMemo').addEventListener('input',e=>handleMemoInput('oga',e.target.value));
@@ -1910,9 +1929,7 @@
 
     // Register Service Worker for offline support & Google Play TWA compliance
     if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      });
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
   </script>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "94dbcfccfff8472db558f47fd0a95aea"}'></script><!-- End Cloudflare Web Analytics -->
