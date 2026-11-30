@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>おが丸・はは丸 入出港カレンダー（非公式）</title>
-  <link rel="manifest" href="./manifest.json" />
+  <link rel="manifest" href="./manifest.json?v=12" />
   <meta name="theme-color" content="#0369a1" />
-  <link rel="icon" type="image/jpeg" href="./icon.jpg" />
-  <link rel="apple-touch-icon" href="./icon.jpg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=12" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png?v=12" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -193,12 +193,12 @@
       </div>
       <div id="homeInstallPanel" class="text-center">
         <button type="button" id="homeInstallBtn" aria-controls="homeInstallGuide" aria-expanded="false" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 transition">
-          <i data-lucide="smartphone" class="w-4 h-4"></i> ホーム画面に追加
+          <i data-lucide="smartphone" class="w-4 h-4"></i> ホーム画面にアプリを追加
         </button>
         <div id="homeInstallGuide" class="hidden mt-2 rounded-xl bg-white border border-slate-200 p-3 text-left text-xs text-slate-600 space-y-2">
           <p class="font-bold">ホーム画面に追加してアプリのように使う</p>
           <p>iPhone・iPad：Safariの共有メニュー →「ホーム画面に追加」→「追加」（表示される場合は「Webアプリとして開く」をオン）。</p>
-          <p>Android：Chromeのメニュー（⋮）→「ホーム画面に追加」または「アプリをインストール」。</p>
+          <p>Android：Chromeのメニュー（⋮）→「ホーム画面に追加」→「インストール」（または「アプリをインストール」）。「ショートカットを作成」ではChromeのマークが付くことがあります。</p>
           <p>PC：対応ブラウザのアドレスバーやメニューにあるインストールを選択。</p>
         </div>
       </div>
@@ -1290,6 +1290,63 @@
       renderMemoEditor();
     }
 
+    // Concise notices preserve original source links and do not infer
+    // times when the notice only announces a possible change.
+    function compactNoticeTitle(n) {
+      return String(n.title || '運航変更のお知らせ').normalize('NFKC')
+        .replace(/^\s*(?:\d{4}年)?\d{1,2}(?:月|\/)\d{1,2}日?(?:\s*[-~〜～]\s*(?:\d{1,2}(?:月|\/))?\d{1,2}日?)?(?:\s*\([日月火水木金土]\))?\s*/,'')
+        .replace(/について[。.]?$/,'').trim() || '運航変更のお知らせ';
+    }
+    function compactNoticeChange(n) {
+      const title=compactNoticeTitle(n);
+      const body=String(n.body||'').normalize('NFKC');
+      const direction=title.match(/(父島|母島)発(?:時刻)?変更/);
+      if(noticeShip(n)==='haha' && direction && (n.target_dates||[]).length===1) {
+        const port=direction[1];
+        const time='(?:(午前|午後)\\s*)?(\\d{1,2})(?::|時)\\s*(\\d{2})分?';
+        const format=(amp,h,m)=>{
+          let hour=Number(h), minute=Number(m);
+          if(amp && (hour<1||hour>12))return null;
+          if(amp==='午前')hour%=12;
+          if(amp==='午後')hour=hour%12+12;
+          return hour<24&&minute<60?hour+':'+String(minute).padStart(2,'0'):null;
+        };
+        const oldNew=body.match(new RegExp(port+'発\\s*'+time+'\\s*(?:を|から)\\s*'+time+'\\s*(?:に|へ)'));
+        if(oldNew){
+          const old=format(...oldNew.slice(1,4)), next=format(...oldNew.slice(4,7));
+          if(old&&next)return 'ははじま丸 '+port+'発 '+old+' → '+next;
+        }
+        const nextOnly=body.match(new RegExp(port+'発(?:時刻)?\\s*を\\s*'+time+'\\s*(?:に|へ)'));
+        if(nextOnly){
+          const next=format(...nextOnly.slice(1,4));
+          if(next)return 'ははじま丸 '+port+'発 '+next+'に変更';
+        }
+      }
+      return title;
+    }
+    function compactNoticeRows(items) {
+      return items.map(n=>{
+        const dates=(n.target_dates||[]).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+        return {date:dates.join(' / ')||'対象日未判定', sortDate:dates.at(-1)||'', change:compactNoticeChange(n), url:safeNoticeUrl(n.url)};
+      }).sort((a,b)=>b.sortDate.localeCompare(a.sortDate));
+    }
+    function compactNoticeRow(row) {
+      return '<div class="py-2 border-b border-slate-100 last:border-b-0 flex items-start gap-2 text-xs"><div class="min-w-0 flex-1"><div class="text-[11px] text-slate-500">'+escapeHtml(row.date)+'</div><div class="font-semibold text-slate-700">'+escapeHtml(row.change)+'</div></div>'+(row.url?'<a class="text-[11px] text-sky-700 underline shrink-0" href="'+escapeHtml(row.url)+'" target="_blank" rel="noopener noreferrer">公式</a>':'')+'</div>';
+    }
+    function coveredHahaNotice(n,hahaObj,today) {
+      if(!hahaObj || hahaObj.is_alert!=='true' || noticeShip(n)!=='haha')return false;
+      const dates=n.target_dates||[];
+      if(dates.length!==1||dates[0]!==today)return false;
+      const direction=String(n.title||'').match(/(父島|母島)発(?:時刻)?変更/);
+      if(!direction)return false;
+      const rows=hahaLiveRows(today).filter(r=>r.is_alert && r.direction===(direction[1]==='父島'?'out':'back'));
+      // Suppress only a matching direction AND departure time, not a
+      // different cancellation, a future notice, or a conflicting update.
+      const summary=compactNoticeChange(n);
+      const times=[...summary.matchAll(/(\d{1,2}):(\d{2})/g)];
+      const last=times.at(-1);
+      return Boolean(last && rows.some(r=>!r.cancelled&&r.departure===last[1].padStart(2,'0')+':'+last[2]));
+    }
     function renderChanges() {
       const feed = document.getElementById('changesFeed');
       const activeChange = SCENARIOS[state.scenario];
@@ -1370,12 +1427,12 @@
         html = '<p class="text-xs text-amber-800 bg-amber-50 p-3 rounded-xl">未確認または変更情報あり。欠航・日付変更は予定表に自動反映されない場合があります。公式情報をご確認ください。</p>' + html;
       }
       // The top official-source summary already links to these rows; do not repeat a second card.
-      const other = currentNotices().filter(n => !activeChange || n.url !== activeChange.url || n.title !== activeChange.title);
-      if (other.length) html += other.map(n => noticeCard(n)).join('');
+      const other = currentNotices().filter(n => (!activeChange || n.url !== activeChange.url || n.title !== activeChange.title) && !coveredHahaNotice(n,hahaObj,today));
+      if (other.length) html += '<div class="divide-y divide-slate-100">'+compactNoticeRows(other).map(compactNoticeRow).join('')+'</div>';
       const pending = unresolvedNotices();
-      if (pending.length) html += '<details class="space-y-2"><summary class="text-xs font-medium text-amber-800">対象日未判定のお知らせ（'+pending.length+'件）</summary>' + pending.map(n => noticeCard(n)).join('') + '</details>';
+      if (pending.length) html += '<details class="space-y-2"><summary class="text-xs font-medium text-amber-800">対象日未判定のお知らせ（'+pending.length+'件）</summary>' + compactNoticeRows(pending).map(compactNoticeRow).join('') + '</details>';
       const history = state.liveData?.notice_history || [];
-      if (history.length) html += '<details class="space-y-2"><summary class="font-bold text-sm text-slate-600">過去の対象日のお知らせ（運航実績ではありません）</summary>' + history.map(n => noticeCard(n,true)).join('') + '</details>';
+      if (history.length) html += '<details class="space-y-1 pt-2 border-t border-slate-100"><summary class="font-bold text-xs text-slate-600">過去の変更</summary><p class="text-[10px] text-slate-500">公式発表の記録（運航実績ではありません）</p>'+compactNoticeRows(history).map(compactNoticeRow).join('')+'</details>';
       feed.innerHTML = html;
       window.lucide?.createIcons();
     }
