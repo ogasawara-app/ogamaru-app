@@ -48,6 +48,13 @@ jobs:
           node test_frontend.cjs
           node --check sw.js
 
+      - name: Test calendar layout in Chrome
+        if: github.event_name == 'pull_request'
+        run: |
+          npm install --no-save --no-package-lock playwright
+          python -m http.server 8765 >/tmp/ogamaru-layout-server.log 2>&1 &
+          node test_calendar_layout.cjs
+
       - name: Probe official Hahajima source (read-only)
         if: github.event_name == 'pull_request'
         continue-on-error: true
