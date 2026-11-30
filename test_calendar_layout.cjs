@@ -67,6 +67,14 @@ const {chromium}=require('playwright');
       }
       await page.evaluate(()=>{state.hahaView='list';renderHahajima();});
       assert.equal(await page.locator('#mainScroll').getAttribute('data-calendar-layout'),null);
+      await page.locator('#openInfoModalBtn').click();
+      const qr=page.locator('#shareQrCode');
+      await qr.scrollIntoViewIfNeeded();
+      await page.waitForFunction(()=>{const im=document.getElementById('shareQrCode');return im.complete&&im.naturalWidth===164;});
+      assert.ok(await qr.isVisible());
+      const qrBox=await qr.boundingBox();
+      assert.ok(qrBox.width>=160 && qrBox.height>=160);
+      await page.locator('#closeInfoModalBtn').click();
       const cdp=await page.context().newCDPSession(page);
       async function swipe(selector,dx,dy=0){
         const bounds=await page.locator(selector).boundingBox();
