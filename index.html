@@ -1661,13 +1661,18 @@
     }
 
     function installInstructions(ua, platform, touchPoints, standalone) {
-      if (/iPhone|iPad|iPod/i.test(ua) || (platform === 'MacIntel' && touchPoints > 1)) {
-        return {main:'共有（□↑）→「ホーム画面に追加」→「追加」',extra:'Safariで開いてください。'};
+      const android = /Android/i.test(ua);
+      const ios = /iPhone|iPad|iPod/i.test(ua) || (platform === 'MacIntel' && touchPoints > 1);
+      if (standalone) {
+        return {main:'アプリとして起動中です。再追加は不要です。',extra:android?'アイコンが見当たらない場合は、アプリ一覧からホーム画面へ移動してください。':'ホーム画面のアイコンをご確認ください。'};
       }
-      if (/Android/i.test(ua)) {
-        return {main:'Chromeの ⋮ →「インストールとショートカット作成」または「ホーム画面に追加」→「追加」',extra:standalone?'ブラウザのChromeでこのサイトを開いて操作してください。':'「インストール」を優先。ない場合は「ショートカットを作成」でもすぐ開けます。既に追加済みならアプリ一覧からホームへ移動できます。'};
+      if (ios) {
+        return {main:'共有（□↑）→「ホーム画面に追加」→「追加」',extra:'追加済みなら、ホーム画面のアイコンをご確認ください。'};
       }
-      return {main:'ブラウザのアドレスバーまたはメニューから「インストール」',extra:'スマホで開く場合はブラウザのホーム画面追加機能を使用してください。'};
+      if (android) {
+        return {main:'追加済みの場合は、アプリ一覧をご確認ください。',extra:'未追加の場合はChromeの ⋮ →「ホーム画面に追加」→「インストール」または「ショートカットを作成」。'};
+      }
+      return {main:'ブラウザのアドレスバーまたはメニューから「インストール」',extra:'追加済みの場合は、アプリ一覧をご確認ください。'};
     }
     function updateInstallPanel() {
       document.getElementById('homeInstallPanel').classList.remove('hidden');
