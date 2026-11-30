@@ -142,8 +142,9 @@ assert.ok(run("hahaTimeHtml('11:00発（着時刻未確認）')").includes('titl
 const hahaField={value:'',id:'hahaDayMemo'};
 const hahaStatus={textContent:'',classList:{toggle(){}}};
 const hahaCalendar={innerHTML:'',querySelectorAll(){return []}};
+const hahaDetailCard={innerHTML:''};
 const previews=[{textContent:'',title:''},{textContent:'',title:''}];
-context.document.getElementById=id=>({dayMemo:field,memoStatus:status,hahaDayMemo:hahaField,hahaMemoStatus:hahaStatus,hahaCalendar})[id];
+context.document.getElementById=id=>({dayMemo:field,memoStatus:status,hahaDayMemo:hahaField,hahaMemoStatus:hahaStatus,hahaCalendar,hahaDetailCard})[id];
 context.document.querySelectorAll=()=>previews;
 context.document.activeElement=hahaField;
 run("state.hahaSelected='2026-11-29';renderMemoEditor('haha')");
@@ -359,3 +360,10 @@ vm.runInContext(refreshSource,refreshContext);
   assert.equal(refreshContext.state.liveData.updated_iso,refreshFixture.updated_iso);
   console.log('Automatic refresh and last-update display assertions passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+assert.ok(html.indexOf('id="calendarGrid"') < html.indexOf('id="dayMemo"'));
+assert.ok(html.indexOf('id="dayMemo"') < html.indexOf('id="calDetailCard"'));
+assert.ok(html.indexOf('id="hahaCalendar"') < html.indexOf('id="hahaDayMemo"'));
+assert.ok(html.indexOf('id="hahaDayMemo"') < html.indexOf('id="hahaDetailCard"'));
+assert.ok(hahaDetailCard.innerHTML.includes('11月30日') || hahaDetailCard.innerHTML.includes('11月29日'));
+assert.ok(!hahaCalendar.innerHTML.includes('font-bold text-sm text-slate-800'));
