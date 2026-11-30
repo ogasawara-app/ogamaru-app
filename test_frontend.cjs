@@ -172,7 +172,7 @@ assert.ok(hahaCalendar.innerHTML.includes('&lt;img onerror=alert(1)&gt;'));
 assert.ok(!hahaCalendar.innerHTML.includes('<img onerror=alert(1)>'));
 assert.ok(!html.includes('予約不要・当日窓口購入'));
 assert.ok(!html.includes('以下は予定ダイヤです。'));
-assert.ok(html.includes('実際の運行は公式情報をご確認ください。'));
+assert.ok(!html.includes('実際の運行は公式情報をご確認ください。'));
 assert.ok(!html.includes('>前回予定</span>'));
 assert.ok(!html.includes('>その次予定</span>'));
 assert.ok(!html.includes('その他の対象日付きのお知らせ'));
