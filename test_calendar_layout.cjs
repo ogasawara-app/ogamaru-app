@@ -146,8 +146,12 @@ const {chromium}=require('playwright');
       // Older app versions may save the stale previous month on automatic reload.
       await page.evaluate(()=>{
         const view={tab:'hahajima',calYear:2026,calMonth:11,selectedDate:'2026-12-01',hahaMonth:'2026-11',hahaSelected:'2026-11-30',hahaView:'calendar'};
-        sessionStorage.setItem(APP_RESUME_KEY,JSON.stringify({at:Date.now(),release:currentAppRelease(),view}));
-        switchTab(restoreUpdateView());
+        const originalNow=Date.now;
+        Date.now=()=>Date.parse('2026-12-01T04:00:00+09:00');
+        try {
+          sessionStorage.setItem(APP_RESUME_KEY,JSON.stringify({at:Date.now(),release:currentAppRelease(),view}));
+          switchTab(restoreUpdateView());
+        } finally {Date.now=originalNow;}
       });
       assert.equal(await page.locator('#hahaMonthSelect').inputValue(),'2026-12');
       assert.equal(await page.locator('[data-haha-day="2026-12-01"]').getAttribute('aria-pressed'),'true');
