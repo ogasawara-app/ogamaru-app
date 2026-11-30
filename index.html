@@ -905,14 +905,16 @@
     function operationDateLabel(dates,today=getTodayStr()) {
       const valid=[...new Set((Array.isArray(dates)?dates:[]).filter(validOperationDate))].sort();
       if(!valid.length)return '対象日未判定';
+      // Omit a date only when this notice applies solely to today.
+      // For a multi-date notice keep every date to avoid losing a target.
+      if(valid.length===1 && valid[0]===today)return '';
       return valid.map(date=>{
-        const delta=Math.round((Date.parse(date+'T00:00:00Z')-Date.parse(today+'T00:00:00Z'))/86400000);
         const [y,m,d]=date.split('-').map(Number);
-        const short=(date.slice(0,4)!==today.slice(0,4)?y+'/':'')+m+'/'+d;
-        if(delta===0)return '今日';
-        if(delta===1)return '明日';
-        return short+fmtWeekday(date);
+        return (date.slice(0,4)!==today.slice(0,4)?y+'/':'')+m+'/'+d;
       }).join('・');
+    }
+    function withOperationDate(dates,today,summary) {
+      return [operationDateLabel(dates,today),summary].filter(Boolean).join(' ');
     }
     function alertStatus(h) {
       return Boolean(h?.status && h.status!=='通常運航' && h.status!=='確認不能' && (h.is_alert==='true'||/欠航|運休|変更|繰り上げ|繰り下げ|条件付|遅延|延発|抜港/.test(h.status)));
@@ -921,7 +923,7 @@
       const summary=String(h?.status||'')
         .replace(/(父島発|母島発)\s+(\d{1,2}:\d{2})（変更情報あり）/g,'$1$2に変更')
         .replace(/（変更情報あり）/g,'（変更あり）');
-      return alertStatus(h)?operationDateLabel([h.target_date],today)+' '+summary:'';
+      return alertStatus(h)?withOperationDate([h.target_date],today,summary):'';
     }
     function hahaChangeLines(h,today=getTodayStr(),notices=hahaNotices(currentNotices())) {
       const lines=[];
@@ -930,7 +932,7 @@
         const dates=(n.target_dates||[]).filter(d=>validOperationDate(d)&&d>=today).sort();
         if(!dates.length||coveredHahaNotice(n,h,today))continue;
         const change=compactNoticeChange(n).replace(/^ははじま丸\s+/,'').replace(/(父島発|母島発)\s+(?=\d{1,2}:\d{2})/g,'$1');
-        lines.push({date:dates[0],text:operationDateLabel(dates,today)+' '+change});
+        lines.push({date:dates[0],text:withOperationDate(dates,today,change)});
       }
       return [...new Set(lines.sort((a,b)=>a.date.localeCompare(b.date)).map(x=>x.text))];
     }
@@ -944,18 +946,18 @@
         if(change&&n.title===change.title&&safeNoticeUrl(n.url)===change.url)continue;
         const dates=(n.target_dates||[]).filter(d=>validOperationDate(d)&&d>=today).sort();
         if(!dates.length)continue;
-        lines.push({date:dates[0],text:operationDateLabel(dates,today)+' '+compactNoticeChange(n)});
+        lines.push({date:dates[0],text:withOperationDate(dates,today,compactNoticeChange(n))});
       }
       if(change){
         const dates=activeOgaDates(change).filter(d=>validOperationDate(d)&&d>=today).sort();
         // An expired dated notice must not be presented as a new unknown-date notice.
         if(dates.length||!activeOgaDates(change).some(validOperationDate)){
-            lines.push({date:dates[0]||'9999',text:operationDateLabel(dates,today)+' '+(change.title||'運航変更あり')});
+            lines.push({date:dates[0]||'9999',text:withOperationDate(dates,today,dates.length?compactNoticeTitle(change):(change.title||'運航変更あり'))});
         }
       }
       for(const ev of events){
         if(!validOperationDate(ev.date)||ev.date<today||!(ev.isChanged||ev.cancelled) )continue;
-        lines.push({date:ev.date,text:operationDateLabel([ev.date],today)+' 父島'+ev.label+' '+(ev.cancelled?'欠航情報':ev.time+'に変更')});
+        lines.push({date:ev.date,text:withOperationDate([ev.date],today,'父島'+ev.label+' '+(ev.cancelled?'欠航情報':ev.time+'に変更'))});
       }
       return [...new Set(lines.sort((a,b)=>a.date.localeCompare(b.date)).map(x=>x.text))];
     }
@@ -1377,7 +1379,8 @@
       }).sort((a,b)=>b.sortDate.localeCompare(a.sortDate));
     }
     function compactNoticeRow(row,today=null) {
-      return '<div class="py-2 border-b border-slate-100 last:border-b-0 flex items-start gap-2 text-xs"><div class="min-w-0 flex-1"><div class="text-[11px] text-slate-500">'+escapeHtml(typeof today==='string'?operationDateLabel(row.dates,today):row.date)+'</div><div class="font-semibold text-slate-700">'+escapeHtml(row.change)+'</div></div>'+(row.url?'<a class="text-[11px] text-sky-700 underline shrink-0" href="'+escapeHtml(row.url)+'" target="_blank" rel="noopener noreferrer">公式</a>':'')+'</div>';
+      const dateLabel=typeof today==='string'?operationDateLabel(row.dates,today):row.date;
+      return '<div class="py-2 border-b border-slate-100 last:border-b-0 flex items-start gap-2 text-xs"><div class="min-w-0 flex-1">'+(dateLabel?'<div class="text-[11px] text-slate-500">'+escapeHtml(dateLabel)+'</div>':'')+'<div class="font-semibold text-slate-700">'+escapeHtml(row.change)+'</div></div>'+(row.url?'<a class="text-[11px] text-sky-700 underline shrink-0" href="'+escapeHtml(row.url)+'" target="_blank" rel="noopener noreferrer">公式</a>':'')+'</div>';
     }
     function coveredHahaNotice(n,hahaObj,today) {
       if(!hahaObj || hahaObj.is_alert!=='true' || noticeShip(n)!=='haha')return false;
@@ -1423,7 +1426,7 @@
             return `
               <div class="flex items-center justify-between py-2 border-b border-rose-200/70 last:border-b-0 text-xs sm:text-sm">
                 <div class="flex items-center gap-2">
-                  <span class="font-extrabold text-rose-950">${escapeHtml(operationDateLabel([ev.date],today))}</span>
+                  ${operationDateLabel([ev.date],today)?`<span class="font-extrabold text-rose-950">${escapeHtml(operationDateLabel([ev.date],today))}</span>`:""}
                   <span class="px-2 py-0.5 rounded bg-rose-600 text-white text-[11px] font-bold">父島${ev.label}</span>
                 </div>
                 <div class="font-extrabold text-rose-700">
@@ -1448,8 +1451,8 @@
                 <span>${activeChange.publishedDate ? "発表日" : "情報確認日時"}</span>
                 <span>${escapeHtml(activeChange.publishedDate || activeChange.updatedAt)}</span>
               </div>
-              <div class="text-sm font-bold text-rose-950">${escapeHtml(activeChange.title)}</div>
-              <p class="text-xs font-bold text-rose-800">対象日：${escapeHtml(operationDateLabel(activeOgaDates(activeChange),today))}</p>
+              <div class="text-sm font-bold text-rose-950">${escapeHtml(activeOgaDates(activeChange).some(validOperationDate)?compactNoticeTitle(activeChange):activeChange.title)}</div>
+              ${operationDateLabel(activeOgaDates(activeChange),today)?`<p class="text-xs font-bold text-rose-800">対象日：${escapeHtml(operationDateLabel(activeOgaDates(activeChange),today))}</p>`:""}
               <p class="text-xs text-rose-900 mt-1 leading-relaxed">${escapeHtml(activeChange.desc)}</p>
               ${activeChange.url ? `<a class="text-xs text-sky-700 underline" href="${escapeHtml(activeChange.url)}" target="_blank" rel="noopener noreferrer">元の記事を確認</a>` : ''}
             </div>
