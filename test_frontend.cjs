@@ -477,3 +477,21 @@ assert.equal(run('adjacentCalendarMonth(2027,1,-1)'),'2026-12');
 assert.ok(!html.includes('Horizontal swipe navigation between tabs'));
 assert.ok(html.includes('touch-action: pan-y pinch-zoom'));
 console.log('Calendar swipe direction assertions passed');
+
+const release=run('parseAppRelease('+JSON.stringify(html)+')');
+assert.ok(release>0);
+const swSource=fs.readFileSync('sw.js','utf8');
+assert.equal(Number(swSource.match(/CACHE_NAME = 'ogamaru-app-v(\d+)'/)[1]),release,'Bump HTML release and service worker cache together');
+assert.equal(run("parseAppRelease('<meta name=\"ogacale-release\" content=\"32\" />')"),32);
+assert.equal(run("parseAppRelease('offline')"),0);
+const reloadSafe={visible:true,online:true,memoOpen:false,drafts:false,settingsOpen:false,touchActive:false,idle:true};
+assert.equal(run("updateReloadAllowed("+JSON.stringify(reloadSafe)+")"),true);
+for(const [k,v] of Object.entries(reloadSafe)){
+  assert.equal(run("updateReloadAllowed("+JSON.stringify({...reloadSafe,[k]:!v})+")"),false,k);
+}
+assert.ok(html.includes("updateViaCache:'none'"));
+assert.ok(html.includes('manifest.json?v=13'));
+assert.equal(manifest.id,'./index.html');
+assert.equal(manifest.name,'おがカレ');
+assert.ok(swSource.includes("url.searchParams.get('app-update-check') === '1'"));
+console.log('App release marker, identity and safe reload assertions passed');
