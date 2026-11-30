@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="37" />
+  <meta name="ogacale-release" content="38" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -543,6 +543,10 @@
           <h3 class="font-bold text-slate-900">アプリを共有</h3>
           <div class="flex items-center gap-3">
             <img id="shareQrCode" src="./share-qr.svg" width="164" height="164" alt="おがカレを開くQRコード" class="w-[164px] h-[164px] shrink-0 bg-white" />
+            <button id="shareAppBtn" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-xs font-bold text-sky-800 whitespace-nowrap">
+              <i data-lucide="share-2" class="w-4 h-4 shrink-0"></i>
+              <span>共有する</span>
+            </button>
           </div>
         </div>
 
@@ -2407,6 +2411,25 @@
     window.addEventListener('storage', e => {
       if (e.key === 'ogamaru_start_tab' || e.key === null) updateStartTabButtons();
     });
+
+    async function shareApp() {
+      const url = 'https://ogasawara-app.github.io/ogamaru-app/';
+      if (typeof navigator.share === 'function') {
+        try {
+          await navigator.share({title:'おがカレ',url});
+          return;
+        } catch (error) {
+          if (error?.name === 'AbortError') return;
+        }
+      }
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast('URLをコピーしました');
+      } catch {
+        window.prompt('共有用URL',url);
+      }
+    }
+    document.getElementById('shareAppBtn').addEventListener('click',shareApp);
 
     document.getElementById('openInfoModalBtn').addEventListener('click', () => {
       updateStartTabButtons();
