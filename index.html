@@ -1211,7 +1211,7 @@
       return [operationDateLabel(dates,today),summary].filter(Boolean).join(' ');
     }
     function alertStatus(h) {
-      return Boolean(h?.status && h.status!=='通常運航' && h.status!=='確認不能' && (h.is_alert==='true'||/欠航|運休|変更|繰り上げ|繰り下げ|条件付|遅延|延発|抜港/.test(h.status)));
+      return Boolean(h?.status && h.status!=='通常運航' && h.status!=='変更情報なし' && h.status!=='確認不能' && (h.is_alert==='true'||/欠航|運休|変更|繰り上げ|繰り下げ|条件付|遅延|延発|抜港/.test(h.status)));
     }
     function datedHahaAlert(h,today=getTodayStr()) {
       const summary=String(h?.status||'')
