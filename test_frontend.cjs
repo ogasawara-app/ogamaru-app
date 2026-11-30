@@ -327,44 +327,35 @@ assert.ok(html.includes('<nav class="shrink-0'));
 assert.equal(run("updateTimestampText({updated_iso:'2026-11-30T01:27:00Z'})"),'最終更新：11/30 10:27');
 assert.equal(run("updateTimestampText({updated_iso:'2026-11-30T16:01:00Z'})"),'最終更新：12/1 01:01');
 assert.equal(run("updateTimestampText(null)"),'最終更新：—');
-assert.equal(run("refreshResultText('a','b',true)"),'更新データを取得しました');
-assert.equal(run("refreshResultText('a','a',true)"),'新しい更新データはありません');
-assert.equal(run("refreshResultText('a','a',false)"),'更新できませんでした');
 assert.ok(!html.includes('<!-- Home Screen Install Guide -->'));
 assert.ok(!html.includes('data-haha-filter='));
 assert.ok(!html.includes('この端末に自動保存'));
 assert.ok(!html.includes('自動保存済み'));
 assert.ok(html.includes('未保存・端末の保存設定を確認'));
-assert.ok(html.includes('id="manualRefreshBtn"'));
+assert.ok(!html.includes('manualRefreshBtn'));
+assert.ok(html.includes('id="syncWarningNote"'));
+assert.ok(html.includes('setInterval(syncScheduleData, 2 * 60 * 1000)'));
 assert.ok(html.includes('id="homeInstallBtn"'));
 assert.ok(html.includes("cache: 'no-store'"));
 const refreshSource=app.slice(app.indexOf('    let scheduleSyncPromise=null;'),app.indexOf("    document.getElementById('calPrevMonth').addEventListener"));
-assert.ok(refreshSource.includes('manualRefreshBtn'));
-const refreshBtn={disabled:false,addEventListener(_name,fn){this.click=fn}};
-const refreshLabel={textContent:'更新'};
+assert.ok(!refreshSource.includes('manualRefreshBtn'));
 const refreshFixture={updated_iso:'2026-11-30T01:27:00Z',source_status:{},alerts:[]};
+let fetchCount=0;
 const refreshContext=vm.createContext({
   state:{liveData:{updated_iso:'2026-11-30T00:17:00Z'},syncOK:false},SCENARIOS:{},
   refreshCurrentDate(){},getTodayStr(){return '2026-11-30'},ogaNotices(){return []},currentNotices(){return []},nextSummaryWarning(){return false},applyCurrentScenario(){},
-  document:{getElementById:id=>id==='manualRefreshBtn'?refreshBtn:refreshLabel},
-  refreshResultText:(before,after,ok)=>!ok?'failed':before===after?'same':'new',
-  showToast(msg){refreshContext.result=msg},
-  fetch:async()=>({ok:true,json:async()=>refreshFixture,headers:{get(){return null}}})
+  fetch:async()=>{fetchCount++;return {ok:true,json:async()=>refreshFixture,headers:{get(){return null}}}}
 });
 vm.runInContext(refreshSource,refreshContext);
 (async()=>{
-  const first=refreshBtn.click();
-  assert.equal(refreshBtn.disabled,true);
-  assert.equal(refreshLabel.textContent,'更新中…');
-  await first;
-  assert.equal(refreshContext.result,'new');
-  assert.equal(refreshBtn.disabled,false);
-  assert.equal(refreshLabel.textContent,'更新');
-  await refreshBtn.click();
-  assert.equal(refreshContext.result,'same');
-  refreshContext.fetch=async()=>{throw Error('offline')};
-  await refreshBtn.click();
-  assert.equal(refreshContext.result,'failed');
+  const first=vm.runInContext('syncScheduleData()',refreshContext);
+  const second=vm.runInContext('syncScheduleData()',refreshContext);
+  assert.equal(first,second);
+  assert.equal(await first,true);
+  assert.equal(fetchCount,1);
   assert.equal(refreshContext.state.liveData.updated_iso,refreshFixture.updated_iso);
-  console.log('Manual refresh and last-update display assertions passed');
+  refreshContext.fetch=async()=>{throw Error('offline')};
+  assert.equal(await vm.runInContext('syncScheduleData()',refreshContext),false);
+  assert.equal(refreshContext.state.liveData.updated_iso,refreshFixture.updated_iso);
+  console.log('Automatic refresh and last-update display assertions passed');
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -179,7 +179,6 @@
 
       <div class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px]">
         <span id="syncWarningNote" class="text-slate-500" role="status" aria-live="polite">最終更新：—</span>
-        <button type="button" id="manualRefreshBtn" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-600 disabled:opacity-50" aria-label="運航情報を手動更新"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i><span id="manualRefreshLabel">更新</span></button>
       </div>
       <div id="homeStartupSettings" class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs font-semibold text-slate-600 pt-1" role="group" aria-label="起動時の初期表示画面">
         <span>起動時の初期表示画面：</span>
@@ -1632,11 +1631,6 @@
       el.className='text-[11px] '+(warning?'text-amber-700 font-medium':'text-slate-500');
       el.title=warning?'最終取得したデータの日時です。公式情報をご確認ください。':'公式情報の最終取得日時（日本時間）';
     }
-    function refreshResultText(before,after,ok) {
-      if(!ok)return '更新できませんでした';
-      if(!after || before===after)return '新しい更新データはありません';
-      return '更新データを取得しました';
-    }
     function getStartTab() {
       try {
         const value = localStorage.getItem('ogamaru_start_tab');
@@ -1783,21 +1777,6 @@
         return false;
       }
     }
-    document.getElementById('manualRefreshBtn').addEventListener('click',async()=>{
-      const btn=document.getElementById('manualRefreshBtn');
-      const label=document.getElementById('manualRefreshLabel');
-      const before=state.liveData?.updated_iso;
-      btn.disabled=true;
-      label.textContent='更新中…';
-      try {
-        const ok=await syncScheduleData();
-        showToast(refreshResultText(before,state.liveData?.updated_iso,ok));
-      } finally {
-        btn.disabled=false;
-        label.textContent='更新';
-      }
-    });
-
     document.getElementById('calPrevMonth').addEventListener('click', () => {
       if (state.calYear * 12 + state.calMonth <= 2026 * 12 + 11) return;
       state.calMonth--;
