@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="38" />
+  <meta name="ogacale-release" content="39" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -457,7 +457,6 @@
             <span class="font-bold text-teal-950">運航状況：</span>
             <span id="hahaBannerText" style="white-space:pre-line;overflow-wrap:anywhere" class="font-extrabold text-amber-900">確認中</span>
           </div>
-          <a href="https://www.tokaikisen.co.jp/schedule/" target="_blank" rel="noopener noreferrer" class="text-[11px] text-teal-700 underline shrink-0">公式確認</a>
         </div>
 
         <div class="flex items-center gap-2 mb-2 text-xs">
@@ -1833,7 +1832,7 @@
       const month = hahaDateKey(y,m,1).slice(0,7);
       const cells = hahaMonthCells(y,m);
       if (!cells.some(cell=>cell.date===state.hahaSelected)) state.hahaSelected = state.simDate.startsWith(month) ? state.simDate : month+'-01';
-      let html = '<p class="text-[10px] text-slate-500 text-center mb-2"><span class="font-semibold text-sky-800">父＝父島発</span>　<span class="font-semibold text-teal-800">母＝母島発</span>　時刻順</p><div class="haha-calendar-grid grid grid-cols-7 gap-1 text-center">';
+      let html = '<p class="text-[10px] text-slate-500 text-center mb-2"><span class="font-semibold text-sky-800">父＝父島発</span>　<span class="font-semibold text-teal-800">母＝母島発</span></p><div class="haha-calendar-grid grid grid-cols-7 gap-1 text-center">';
       html += WEEKDAYS.map((w,i)=>'<div class="text-[11px] font-bold '+(i===0?'text-rose-500':i===6?'text-sky-600':'text-slate-500')+'">'+w+'</div>').join('');
       for(const cell of cells) {
         const {date,day,outside}=cell, info=getDayInfo(date), h=info.haha;
