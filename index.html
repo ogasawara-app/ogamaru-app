@@ -2078,6 +2078,7 @@
     // Bump the release marker together with CACHE_NAME in sw.js for each release.
     const APP_RESUME_KEY='ogacale_update_resume_v1';
     let pendingAppRelease=0;
+    let pendingAppVerifiedAt=0;
     let appCheckPromise=null;
     let lastAppCheck=0;
     let lastAppInteraction=0;
@@ -2126,6 +2127,7 @@
     function tryApplyAppUpdate() {
       if(appReloading||pendingAppRelease<=currentAppRelease()||!pendingAppRelease)return false;
       const now=Date.now();
+      if(now-pendingAppVerifiedAt>5*60*1000)return false;
       if(lastAppReloadAttempt?.release===pendingAppRelease&&now-lastAppReloadAttempt.at<2*60*1000)return false;
       if(!updateReloadAllowed({
         visible:!document.hidden,online:navigator.onLine!==false,
@@ -2159,6 +2161,7 @@
           const release=parseAppRelease(await res.text());
           if(release>currentAppRelease()){
             pendingAppRelease=release;
+            pendingAppVerifiedAt=Date.now();
             tryApplyAppUpdate();
             return true;
           }
