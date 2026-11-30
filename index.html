@@ -134,14 +134,17 @@
       margin-top: 5px;
       padding-top: 5px;
     }
-    #mainScroll[data-calendar-layout] textarea {
+    .memo-tap-field {
       display: block;
       height: 36px;
-      min-height: 36px !important;
+      min-height: 36px;
       padding: 4px 8px;
-      resize: none;
       line-height: 24px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
+    .memo-tap-field[data-empty="true"] { color: #94a3b8; }
     #mainScroll[data-calendar-layout="oga"] #calDetailCard > div:first-child {
       padding-bottom: 5px;
     }
@@ -169,7 +172,7 @@
     #mainScroll[data-calendar-layout="oga"] #view-calendar:not(.hidden) { gap: 4px; }
     #mainScroll[data-calendar-layout="oga"] #view-calendar > div { padding-top: 7px; padding-bottom: 7px; }
     #mainScroll[data-calendar-layout="oga"] .calendar-memo-panel > div:first-child { margin-bottom: 2px; }
-    #mainScroll[data-calendar-layout] textarea { min-width: 0; max-width: 100%; overflow-y: auto; }
+    .memo-tap-field { min-width: 0; max-width: 100%; }
     #mainScroll[data-calendar-layout="haha"] #view-hahajima:not(.hidden) { gap: 4px; }
     #mainScroll[data-calendar-layout="haha"] #view-hahajima > div:first-child { padding-top: 7px; padding-bottom: 7px; }
     #mainScroll[data-calendar-layout="haha"] #hahaMemoPanel > div:first-child { margin-bottom: 2px; }
@@ -395,14 +398,10 @@
         </div>
         <div class="calendar-memo-panel mt-3 pt-3 border-t border-slate-100">
           <div class="flex items-center justify-between gap-2 mb-1.5">
-            <label for="dayMemo" class="text-xs sm:text-sm font-bold text-slate-700">予定メモ</label>
-            <div class="flex items-center gap-2 min-w-0">
-              <span id="memoStatus" role="status" aria-live="polite" class="text-[10px] text-slate-500"></span>
-              <button type="button" data-memo-expand="oga" class="text-[11px] font-semibold text-sky-700 underline whitespace-nowrap">全文・編集</button>
-              <button type="button" data-memo-done="oga" class="rounded-md bg-sky-700 text-white text-[11px] font-bold px-2.5 py-1 whitespace-nowrap">完了</button>
-            </div>
+            <span class="text-xs sm:text-sm font-bold text-slate-700">予定メモ</span>
+            <span id="memoStatus" role="status" aria-live="polite" class="text-[10px] text-slate-500"></span>
           </div>
-          <textarea id="dayMemo" rows="2" maxlength="1000" aria-label="選択日の予定メモ"  class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-400 resize-y" style="box-sizing:border-box; min-height:3.5rem; font-size:16px"></textarea>
+          <button type="button" id="dayMemo" data-memo-open="oga" aria-haspopup="dialog" aria-label="選択日の予定メモを編集" class="memo-tap-field w-full rounded-xl bg-slate-50 border border-slate-200 text-left text-sm text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400">タップして入力</button>
         </div>
       </div>
       <!-- Selected Day Detail Card -->
@@ -454,14 +453,10 @@
         <div id="hahaCalendar" class="hidden"></div>
         <div id="hahaMemoPanel" class="hidden mt-3 pt-3 border-t border-slate-100">
           <div class="flex items-center justify-between gap-2 mb-1.5">
-            <label for="hahaDayMemo" class="text-xs sm:text-sm font-bold text-slate-700">予定メモ</label>
-            <div class="flex items-center gap-2 min-w-0">
-              <span id="hahaMemoStatus" role="status" aria-live="polite" class="text-[10px] text-slate-500"></span>
-              <button type="button" data-memo-expand="haha" class="text-[11px] font-semibold text-teal-700 underline whitespace-nowrap">全文・編集</button>
-              <button type="button" data-memo-done="haha" class="rounded-md bg-teal-700 text-white text-[11px] font-bold px-2.5 py-1 whitespace-nowrap">完了</button>
-            </div>
+            <span class="text-xs sm:text-sm font-bold text-slate-700">予定メモ</span>
+            <span id="hahaMemoStatus" role="status" aria-live="polite" class="text-[10px] text-slate-500"></span>
           </div>
-          <textarea id="hahaDayMemo" rows="2" maxlength="1000" aria-label="選択日の予定メモ" class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-400 resize-y" style="box-sizing:border-box; min-height:3.5rem; font-size:16px"></textarea>
+          <button type="button" id="hahaDayMemo" data-memo-open="haha" aria-haspopup="dialog" aria-label="選択日の予定メモを編集" class="memo-tap-field w-full rounded-xl bg-slate-50 border border-slate-200 text-left text-sm text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400">タップして入力</button>
         </div>
         <div id="hahaDetailCard" class="hidden mt-3 border-t border-slate-200 pt-3 text-xs space-y-1"></div>
         <!-- Schedule List -->
@@ -495,7 +490,7 @@
         <h2 id="memoFullTitle" class="font-bold text-sm">予定メモ</h2>
         <button type="button" id="memoFullDone" class="bg-sky-700 text-white font-bold rounded-lg px-4 py-2 text-sm">完了</button>
       </div>
-      <textarea id="memoFullText" aria-label="予定メモの全文" maxlength="1000" class="w-full flex-1 min-h-0 rounded-xl border border-slate-300 bg-slate-50 p-3 text-base resize-none" ></textarea>
+      <textarea id="memoFullText" autofocus placeholder="予定を入力" aria-label="予定メモの全文" maxlength="1000" class="w-full flex-1 min-h-0 rounded-xl border border-slate-300 bg-slate-50 p-3 text-base resize-none" ></textarea>
       <div class="flex items-center justify-between text-[11px] text-slate-500">
         <span id="memoFullStatus" role="status" aria-live="polite"></span><span id="memoFullCount">0 / 1000</span>
       </div>
@@ -751,8 +746,10 @@
       const status = document.getElementById(isHaha?'hahaMemoStatus':'memoStatus');
       const date = isHaha ? state.hahaSelected : state.selectedDate;
       if (!field || !status || !date) return;
-      const previous = isHaha ? hahaMemoDate : memoDate;
-      if (previous !== date || document.activeElement !== field) field.value = getMemo(date);
+      const value=getMemo(date);
+      field.textContent=value.trim()?value.replace(/\r?\n/g,' '):'タップして入力';
+      field.dataset.empty=String(!value.trim());
+      field.title=value;
       if (isHaha) hahaMemoDate = date;
       else memoDate = date;
       const problem = readMemos() === null || Object.prototype.hasOwnProperty.call(memoDrafts,date);
@@ -760,32 +757,14 @@
       status.textContent = problem ? '未保存・端末の保存設定を確認' : '';
       status.classList.toggle('text-rose-700', problem);
     }
-    function handleMemoInput(kind, value) {
-      const date = kind === 'haha' ? hahaMemoDate : memoDate;
-      if (!date) return false;
-      const saved = saveMemo(date,value);
-      updateMemoPreview(date);
-      const status = document.getElementById(kind==='haha'?'hahaMemoStatus':'memoStatus');
-      status.textContent = saved ? '' : '未保存・端末の保存設定を確認';
-      status.classList.toggle('text-rose-700', !saved);
-      return saved;
-    }
-    function finishInlineMemo(kind) {
-      const field=document.getElementById(kind==='haha'?'hahaDayMemo':'dayMemo');
-      if(!field)return;
-      field.blur();
-      handleMemoInput(kind,field.value);
-    }
     let fullMemoDate=null;
     function updateFullMemoViewport() {
       const dialog=document.getElementById('memoFullDialog');
       if(dialog?.open)dialog.style.setProperty('--memo-visible-height',(window.visualViewport?.height||window.innerHeight)+'px');
     }
     function openFullMemo(kind) {
-      const field=document.getElementById(kind==='haha'?'hahaDayMemo':'dayMemo');
       const date=kind==='haha'?hahaMemoDate:memoDate;
       if(!date)return;
-      field.blur();
       fullMemoDate=date;
       const dialog=document.getElementById('memoFullDialog');
       const full=document.getElementById('memoFullText');
@@ -811,7 +790,10 @@
     }
     function finishFullMemo() {
       document.getElementById('memoFullText').blur();
-      if(saveFullMemo())document.getElementById('memoFullDialog').close();
+      if(saveFullMemo()){
+        fullMemoDate=null;
+        document.getElementById('memoFullDialog').close();
+      }
     }
     // Keep the unconfirmed arrival state in the underlying data. Compact UI
     // shows just the known departure; never invent an arrival time.
@@ -856,7 +838,7 @@
       if (state.simDate !== freshToday) {
         const wasOnToday = state.selectedDate === state.simDate;
         state.simDate = freshToday;
-        if (wasOnToday && !(state.tab === "calendar" && (document.activeElement?.id === "dayMemo" || Object.prototype.hasOwnProperty.call(memoDrafts, state.selectedDate)))) {
+        if (wasOnToday && !(state.tab === "calendar" && (fullMemoDate === state.selectedDate || Object.prototype.hasOwnProperty.call(memoDrafts, state.selectedDate)))) {
           state.selectedDate = freshToday;
         }
       }
@@ -2055,14 +2037,11 @@
     document.getElementById('closeHomeInstallGuide').addEventListener('click',()=>setInstallGuide(false));
     document.getElementById('homeInstallBtn').addEventListener('click',handleHomeInstall);
     updateInstallPanel();
-    document.getElementById('dayMemo').addEventListener('input',e=>handleMemoInput('oga',e.target.value));
-    document.getElementById('hahaDayMemo').addEventListener('input',e=>handleMemoInput('haha',e.target.value));
-    document.querySelectorAll('[data-memo-done]').forEach(btn=>btn.addEventListener('click',()=>finishInlineMemo(btn.dataset.memoDone)));
-    document.querySelectorAll('[data-memo-expand]').forEach(btn=>btn.addEventListener('click',()=>openFullMemo(btn.dataset.memoExpand)));
+    document.querySelectorAll('[data-memo-open]').forEach(btn=>btn.addEventListener('click',()=>openFullMemo(btn.dataset.memoOpen)));
     document.getElementById('memoFullText').addEventListener('input',saveFullMemo);
     document.getElementById('memoFullDone').addEventListener('click',finishFullMemo);
     document.getElementById('memoFullDialog').addEventListener('cancel',e=>{e.preventDefault();finishFullMemo();});
-    document.getElementById('memoFullDialog').addEventListener('close',()=>{fullMemoDate=null;});
+    document.getElementById('memoFullDialog').addEventListener('close',()=>{if(!document.getElementById('memoFullDialog').open)fullMemoDate=null;});
     window.visualViewport?.addEventListener('resize',updateFullMemoViewport);
     window.addEventListener('storage', e => {
       if (e.key !== MEMO_KEY && e.key !== null) return;
