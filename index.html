@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="41" />
+  <meta name="ogacale-release" content="42" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -63,6 +63,31 @@
     .no-scrollbar {
       -ms-overflow-style: none;
       scrollbar-width: none;
+    }
+    /* Give the home timeline a little more room without affecting calendars. */
+    #view-home:not(.hidden) { display: flex; flex-direction: column; gap: clamp(16px, 2.5dvh, 24px); }
+    #view-home > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+    #homeTimelineCard { padding-top: clamp(20px, 4dvh, 36px); padding-bottom: clamp(24px, 4.5dvh, 42px); }
+    #homeTodayGroup { gap: 12px; margin-bottom: clamp(24px, 4dvh, 36px); }
+    #homeTodayReset { font-size: clamp(18px, 5vw, 22px); line-height: 1.4; }
+    #shipStatusBadge { font-size: clamp(14px, 4.1vw, 17px); padding-top: 9px; padding-bottom: 9px; }
+    #prevEventBox, #afterEventBox { min-height: clamp(112px, 20dvh, 168px); padding-top: 12px; padding-bottom: 12px; }
+    #nextEventBox { min-height: clamp(156px, 27dvh, 232px); padding: 20px 5px; }
+    #nextDate { font-size: clamp(34px, 10.8vw, 54px); }
+    #nextWeekday { font-size: clamp(19px, 5.5vw, 25px); }
+    #nextCountdown { font-size: clamp(13px, 4.2vw, 18px); margin-bottom: 12px; line-height: 1.4; }
+    #prevDate, #afterDate { font-size: clamp(14px, 4.3vw, 20px); white-space: nowrap; }
+    #prevTypeBadge, #afterTypeBadge { padding-left: 6px; padding-right: 6px; }
+    #prevTime, #afterTimeNormal { font-size: 15px; }
+    #syncWarningNote { font-size: 12px; }
+    #homeStartupSettings { font-size: 13px; gap: 8px; }
+    #homeStartupSettings .start-tab-btn { font-size: 13px; min-height: 36px; padding: 6px 10px; }
+    #homeInstallBtn { font-size: 13px; min-height: 44px; padding: 10px 16px; }
+    #view-home #operationStatusBox { padding-top: 14px; padding-bottom: 14px; }
+    @media (max-width: 360px) {
+      #homeTimelineCard { padding-left: 8px; padding-right: 8px; }
+      #nextDate { font-size: clamp(28px, 10.5vw, 38px); }
+      #homeStartupSettings .start-tab-btn { padding-left: 7px; padding-right: 7px; }
     }
     /* Calendar mode fits the available viewport; retain overflow only when
        minimum readable content cannot fit (keyboard, zoom, very small screens). */
@@ -255,12 +280,12 @@
     <!-- ==================== HOME VIEW ==================== -->
     <section id="view-home" class="space-y-4">
       <!-- 3-point Timeline Hero -->
-      <div class="bg-white rounded-3xl shadow-sm border border-sky-100/80 px-3 py-4 sm:px-6 sm:py-6">
+      <div id="homeTimelineCard" class="bg-white rounded-3xl shadow-sm border border-sky-100/80 px-3 py-4 sm:px-6 sm:py-6">
         <!-- Today's Date & Ship Status Pill -->
-        <div class="flex flex-col items-center justify-center gap-2 mb-4">
-          <div class="text-base sm:text-lg font-bold text-slate-500 tracking-wide">
+        <div id="homeTodayGroup" class="flex flex-col items-center justify-center gap-2 mb-4">
+          <button id="homeTodayReset" type="button" title="現在の次回入出港予定を表示" aria-label="今日の日付・現在の次回入出港予定を表示" class="text-base sm:text-lg font-bold text-slate-500 tracking-wide rounded-lg focus-visible:ring-2 focus-visible:ring-sky-600">
             今日：<span id="homeTodayDate" class="text-slate-900 font-extrabold">11月28日(土)</span>
-          </div>
+          </button>
           <span id="shipStatusBadge" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm sm:text-base font-bold bg-sky-50 text-sky-800 border border-sky-200/70">
             <span class="w-2 h-2 rounded-full bg-sky-500 animate-pulse"></span>
             <span id="shipStatusText">航海中（東京 → 父島）</span>
@@ -281,8 +306,6 @@
 
           <!-- Center: Next Event (MAIN FOCUS) -->
           <div id="nextEventBox" class="col-span-6 flex flex-col items-center justify-center px-2 py-4 rounded-2xl bg-gradient-to-b from-sky-50/70 to-white border-2 border-sky-200 shadow-sm relative">
-            <span id="homeTimelineLabel" class="text-xs font-semibold text-slate-500 mb-1">次回予定</span>
-            <button id="homeReturnNext" type="button" class="hidden text-xs font-bold text-sky-700 underline mb-1">次回予定へ戻る</button>
             <span id="nextCountdown" class="text-sm sm:text-base font-extrabold text-sky-800 mb-1.5"></span>
             <div class="flex items-baseline justify-center gap-1 flex-wrap">
               <span id="nextDate" class="text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight leading-none whitespace-nowrap"></span>
@@ -1450,8 +1473,6 @@
           normal.textContent=ev.time;changed.textContent='変更 '+ev.time;
         }
       }
-      document.getElementById('homeTimelineLabel').classList.toggle('hidden',browsing);
-      document.getElementById('homeReturnNext').classList.toggle('hidden',!browsing);
       document.getElementById('nextDate').textContent=center?fmtDateShort(center.date):'未収録';
       document.getElementById('nextWeekday').textContent=center?fmtWeekday(center.date):'';
       const summary=document.getElementById('nextCountdown');
@@ -1759,7 +1780,7 @@
       const pending = unresolvedNotices();
       if (pending.length) html += '<details class="space-y-2"><summary class="text-xs font-medium text-amber-800">対象日未判定のお知らせ（'+pending.length+'件）</summary>' + compactNoticeRows(pending).map(compactNoticeRow).join('') + '</details>';
       const history = [...(state.liveData?.notice_history || []),...completedHahaNotices()];
-      if (history.length) html += '<details class="space-y-1 pt-2 border-t border-slate-100"><summary class="font-bold text-xs text-slate-600">過去の変更</summary><p class="text-[10px] text-slate-500">公式発表の記録（運航実績ではありません）</p>'+compactNoticeRows(history).map(compactNoticeRow).join('')+'</details>';
+      if (history.length) html += '<details class="space-y-1 pt-2 border-t border-slate-100"><summary class="font-bold text-xs text-slate-600">過去の変更</summary>'+compactNoticeRows(history).map(compactNoticeRow).join('')+'</details>';
       feed.innerHTML = html;
       window.lucide?.createIcons();
     }
@@ -2275,7 +2296,7 @@
         renderHome();
       });
     }
-    document.getElementById('homeReturnNext').addEventListener('click',()=>{state.homeEventKey=null;renderHome();});
+    document.getElementById('homeTodayReset').addEventListener('click',()=>{state.homeEventKey=null;renderHome();});
     document.querySelectorAll('[data-goto]').forEach(btn => {
       btn.addEventListener('click', () => switchTab(btn.dataset.goto));
     });
