@@ -152,7 +152,7 @@
           <div class="flex items-start gap-2 min-w-0">
             <span id="ogaStatusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-600 shrink-0 mt-1.5"></span>
             <div class="min-w-0">
-              <div class="flex items-center flex-wrap gap-x-1.5 gap-y-0.5">
+              <div class="text-xs leading-snug">
                 <span class="text-xs font-bold text-slate-600 shrink-0">おがさわら丸：</span>
                 <span id="ogaStatusMainText" style="white-space:pre-line;overflow-wrap:anywhere" class="text-sm font-extrabold text-amber-900">確認中</span>
               </div>
@@ -167,7 +167,7 @@
           <div class="flex items-start gap-2 min-w-0">
             <span id="hahaStatusDot" class="w-2.5 h-2.5 rounded-full bg-teal-600 shrink-0 mt-1.5"></span>
             <div class="min-w-0">
-              <div class="flex items-center flex-wrap gap-x-1.5 gap-y-0.5">
+              <div class="text-xs leading-snug">
                 <span class="text-xs font-bold text-slate-600 shrink-0">ははじま丸：</span>
                 <span id="hahaStatusMainText" style="white-space:pre-line;overflow-wrap:anywhere" class="text-sm font-extrabold text-amber-900">確認中</span>
               </div>
@@ -909,8 +909,8 @@
         const delta=Math.round((Date.parse(date+'T00:00:00Z')-Date.parse(today+'T00:00:00Z'))/86400000);
         const [y,m,d]=date.split('-').map(Number);
         const short=(date.slice(0,4)!==today.slice(0,4)?y+'/':'')+m+'/'+d;
-        if(delta===0)return '今日（'+short+'）';
-        if(delta===1)return '明日（'+short+'）';
+        if(delta===0)return '今日';
+        if(delta===1)return '明日';
         return short+fmtWeekday(date);
       }).join('・');
     }
@@ -918,7 +918,10 @@
       return Boolean(h?.status && h.status!=='通常運航' && h.status!=='確認不能' && (h.is_alert==='true'||/欠航|運休|変更|繰り上げ|繰り下げ|条件付|遅延|延発|抜港/.test(h.status)));
     }
     function datedHahaAlert(h,today=getTodayStr()) {
-      return alertStatus(h)?operationDateLabel([h.target_date],today)+' '+h.status:'';
+      const summary=String(h?.status||'')
+        .replace(/(父島発|母島発)\s+(\d{1,2}:\d{2})（変更情報あり）/g,'$1$2に変更')
+        .replace(/（変更情報あり）/g,'（変更あり）');
+      return alertStatus(h)?operationDateLabel([h.target_date],today)+' '+summary:'';
     }
     function hahaChangeLines(h,today=getTodayStr(),notices=hahaNotices(currentNotices())) {
       const lines=[];
@@ -926,7 +929,7 @@
       for(const n of notices){
         const dates=(n.target_dates||[]).filter(d=>validOperationDate(d)&&d>=today).sort();
         if(!dates.length||coveredHahaNotice(n,h,today))continue;
-        const change=compactNoticeChange(n).replace(/^ははじま丸\s+/,'');
+        const change=compactNoticeChange(n).replace(/^ははじま丸\s+/,'').replace(/(父島発|母島発)\s+(?=\d{1,2}:\d{2})/g,'$1');
         lines.push({date:dates[0],text:operationDateLabel(dates,today)+' '+change});
       }
       return [...new Set(lines.sort((a,b)=>a.date.localeCompare(b.date)).map(x=>x.text))];
@@ -1002,7 +1005,7 @@
       if (hasOgaAlert) {
         ogaDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-600 shrink-0 mt-1.5 animate-pulse';
         ogaText.textContent = (ogaUnknown ? '前回：' : '') + ogaLines.join('\n');
-        ogaText.className = 'text-sm font-extrabold text-rose-950';
+        ogaText.className = 'text-xs sm:text-sm font-extrabold text-rose-950';
         if (activeChange?.desc) {
           ogaDetailText.textContent = activeChange.desc;
           ogaDetailText.classList.remove('hidden');
@@ -1055,7 +1058,7 @@
       } else if (isHahaAlert) {
         hahaDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-600 shrink-0 mt-1.5 animate-pulse';
         hahaText.textContent = hahaStatusStr;
-        hahaText.className = 'text-sm font-extrabold text-rose-800';
+        hahaText.className = 'text-xs sm:text-sm font-extrabold text-rose-800';
         if (hahaBanner) hahaBanner.className = 'mb-3 rounded-2xl bg-rose-50 border border-rose-300 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs';
         if (hahaBannerText) {
           hahaBannerText.textContent = hahaStatusStr;
