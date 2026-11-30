@@ -30,6 +30,30 @@ const {chromium}=require('playwright');
         assert.ok(result.footerBottom<=result.mainBottom+2,'Footer clipped: '+JSON.stringify(result));
         assert.ok(result.memoHeight>=32);
       }
+      const memoDate='2027-01-01';
+      const fullValue='荷物を受け取る予定\n電話をする\n'+'長いメモ'.repeat(100);
+      for(const [tab,kind,field] of [['calendar','oga','dayMemo'],['hahajima','haha','hahaDayMemo']]){
+        await page.evaluate(({tab,memoDate})=>{
+          state.selectedDate=memoDate;state.hahaSelected=memoDate;
+          state.calYear=2027;state.calMonth=1;state.hahaMonth='2027-01';state.hahaView='calendar';
+          switchTab(tab);
+        },{tab,memoDate});
+        await page.locator('#'+field).fill('買い物');
+        await page.locator('[data-memo-done="'+kind+'"]').click();
+        assert.ok(await page.evaluate(id=>document.activeElement?.id!==id,field));
+        assert.equal(await page.evaluate(d=>getMemo(d),memoDate),'買い物');
+        await page.locator('[data-memo-expand="'+kind+'"]').click();
+        assert.ok(await page.locator('#memoFullDialog').evaluate(el=>el.open));
+        await page.locator('#memoFullText').fill(fullValue);
+        await page.locator('#memoFullDone').click();
+        assert.ok(!await page.locator('#memoFullDialog').evaluate(el=>el.open));
+        assert.equal(await page.evaluate(d=>getMemo(d),memoDate),fullValue);
+        assert.equal(await page.locator('#'+field).inputValue(),fullValue);
+        const preview=page.locator('#view-'+tab+' [data-memo-date="'+memoDate+'"]');
+        assert.equal(await preview.textContent(),'荷物を受け…');
+        assert.ok(await preview.evaluate(el=>{const a=el.getBoundingClientRect(),b=el.closest('button').getBoundingClientRect();return a.bottom<=b.bottom+1&&a.height>0;}));
+        assert.ok(await page.locator('#mainScroll').evaluate(el=>el.scrollHeight<=el.clientHeight+2));
+      }
       await page.evaluate(()=>{state.hahaView='list';renderHahajima();});
       assert.equal(await page.locator('#mainScroll').getAttribute('data-calendar-layout'),null);
       await page.close();
