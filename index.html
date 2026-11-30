@@ -299,10 +299,11 @@
             <span id="afterDate" class="text-base sm:text-lg font-bold text-slate-700 leading-tight">12月1日</span>
             <span id="afterWeekday" class="text-sm text-slate-500">(火)</span>
             <span id="afterTypeBadge" class="mt-1.5 inline-block px-2.5 py-0.5 rounded-md text-sm font-bold bg-amber-50 text-amber-700">出港</span>
-            <div id="afterTimeContainer" class="mt-1">
+            <span id="afterTimeContainer" class="mt-1">
               <span id="afterTimeNormal" class="text-sm text-slate-400 font-medium">15:00</span>
               <span id="afterTimeChanged" class="hidden inline-block px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold"></span>
-            </div></button>
+            </span>
+          </button>
 
         </div>
 
@@ -343,7 +344,7 @@
 
       <div class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px]">
         <span id="syncWarningNote" class="text-slate-500" role="status" aria-live="polite">最終更新：—</span>
-        <button id="homeUnverified" type="button" data-goto="changes" class="hidden text-amber-800 font-semibold underline">運航情報に未確認あり</button>
+        <button id="homeUnverified" type="button" data-goto="changes" class="hidden text-amber-800 font-semibold underline">一部の運航情報は未確認</button>
       </div>
       <div id="homeStartupSettings" class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs font-semibold text-slate-600 pt-1" role="group" aria-label="起動時の初期表示画面">
         <span>起動時の初期表示画面：</span>
@@ -1278,23 +1279,6 @@
       }
       return [...new Set(lines.sort((a,b)=>a.date.localeCompare(b.date)).map(x=>x.text))];
     }
-    // Link the first displayed change to its actual source, falling back
-    // to the official operator page when no specific article is available.
-    function homeOfficialDetailUrls(oga,haha,today=getTodayStr(),notices=currentNotices(),pending=unresolvedNotices()) {
-      const ogaDefault='https://www.ogasawarakaiun.co.jp/info/?page_id=9';
-      const hahaDefault='https://www.tokaikisen.co.jp/schedule/';
-      const dated=items=>items.filter(n=>n.target_dates?.some(d=>validOperationDate(d)&&d>=today)).sort((a,b)=>a.target_dates.filter(d=>validOperationDate(d)&&d>=today).sort()[0].localeCompare(b.target_dates.filter(d=>validOperationDate(d)&&d>=today).sort()[0]));
-      const ogaCandidates=dated(ogaNotices(notices)).map(n=>({date:n.target_dates.filter(d=>validOperationDate(d)&&d>=today).sort()[0],url:safeNoticeUrl(n.url)}));
-      if(oga){
-        const dates=activeOgaDates(oga).filter(d=>validOperationDate(d)&&d>=today).sort();
-        if(dates.length||!activeOgaDates(oga).some(validOperationDate))ogaCandidates.push({date:dates[0]||'9999',url:safeNoticeUrl(oga.url)});
-      }
-      const ogaUrl=ogaCandidates.sort((a,b)=>a.date.localeCompare(b.date)).find(x=>x.url)?.url || ogaNotices(pending).map(n=>safeNoticeUrl(n.url)).find(Boolean)||ogaDefault;
-      const hahaCandidates=dated(hahaNotices(notices)).map(n=>({date:n.target_dates.filter(d=>validOperationDate(d)&&d>=today).sort()[0],url:safeNoticeUrl(n.url)}));
-      if(alertStatus(haha))hahaCandidates.unshift({date:haha.target_date||today,url:safeNoticeUrl(haha.source_url)||hahaDefault});
-      const hahaUrl=hahaCandidates.sort((a,b)=>a.date.localeCompare(b.date)).find(x=>x.url)?.url || safeNoticeUrl(haha?.source_url)||hahaDefault;
-      return {oga:ogaUrl,haha:hahaUrl};
-    }
     function renderOperationStatus() {
       const box = document.getElementById('operationStatusBox');
       const ogaDot = document.getElementById('ogaStatusDot');
@@ -1327,7 +1311,7 @@
       const isHahaAlert=hahaLines.length>0;
       if(isHahaAlert)hahaStatusStr=hahaLines.join('\n');
       const isHahaNormal = ['通常運航','変更情報なし'].includes(hahaStatusStr);
-      const showChanges=hasOgaAlert||isHahaAlert||hasUnresolved;
+      const showChanges=hasOgaAlert||isHahaAlert;
       const unverified=ogaUnknown||(!isHahaNormal&&hahaStatusStr!=='運航なし'&&!isHahaAlert)||hasUnresolved;
 
       if (hasOgaAlert || isHahaAlert) {
