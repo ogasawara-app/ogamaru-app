@@ -1,0 +1,82 @@
+name: Monitor schedule health
+
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'schedule_health.py'
+      - 'test_schedule_health.py'
+      - '.github/workflows/health.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'schedule_health.py'
+      - 'test_schedule_health.py'
+      - '.github/workflows/health.yml'
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: schedule-health-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify health-check logic
+        run: python -m unittest -v test_schedule_health.py
+      - name: Inspect published data (read-only)
+        if: github.event_name != 'pull_request'
+        run: python schedule_health.py
+      - name: Notify administrator once per incident and close on recovery
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const report = JSON.parse(fs.readFileSync('health_report.json', 'utf8'));
+            const entries = Object.entries(report.errors).sort(([a],[b]) => a.localeCompare(b));
+            const warningEntries = Object.entries(report.warnings);
+            const title = '[自動監視] 運航情報の確認が必要です';
+            const {owner, repo} = context.repo;
+            const marker = '<!-- ogacale-health-monitor-v1 -->';
+            const issues = await github.paginate(github.rest.issues.listForRepo, {owner, repo, state:'open', per_page:100});
+            const incident = issues.find(i => !i.pull_request && i.title === title && i.body?.includes(marker) && i.user?.login === 'github-actions[bot]');
+            const key = entries.map(([code]) => code).join(',');
+            await core.summary.addHeading('運航情報の監視結果')
+              .addRaw(report.checked_at).addEOL()
+              .addList(entries.length ? entries.map(([,m])=>m) : ['重大な異常なし'])
+              .addList(warningEntries.map(([,m])=>m)).write();
+            if (!entries.length) {
+              if (incident) {
+                await github.rest.issues.createComment({owner,repo,issue_number:incident.number,body:'監視で復旧を確認しました。異常が再発した場合は新たに通知します。'});
+                await github.rest.issues.update({owner,repo,issue_number:incident.number,state:'closed',state_reason:'completed'});
+              }
+              return;
+            }
+            const body = marker + '\n<!-- incident:' + key + ' -->\n' +
+              '運航情報の自動監視で確認が必要な状態を検知しました。\n\n' +
+              entries.map(([code,m])=>'- '+code.split(':')[0]+'：'+m).join('\n') +
+              '\n\n公式情報および更新ワークフローを確認してください。正常な時刻変更・欠航そのものは監視異常ではありません。\n\n' +
+              'このIssueには個人情報・認証情報・取得エラーの原文を掲載しません。';
+            if (incident) {
+              if (!incident.body.includes('<!-- incident:' + key + ' -->')) {
+                await github.rest.issues.update({owner,repo,issue_number:incident.number,body});
+                await github.rest.issues.createComment({owner,repo,issue_number:incident.number,body:'監視で検知した異常の種類が変わりました。Issue本文を更新しました。'});
+              }
+            } else {
+              const result=await github.rest.issues.create({owner,repo,title,body,assignees:['ogasawaraapp']});
+              if (!result.data.assignees.some(u=>u.login==='ogasawaraapp')) core.warning('管理者へのIssue割り当てを確認できません。GitHubの通知設定を確認してください。');
+            }
+            core.warning('運航情報の確認が必要です。監視Issueを参照してください。');
