@@ -77,8 +77,10 @@ run('renderMemoEditor()');
 assert.equal(field.textContent,'未保存の下書き');
 run(`state.selectedDate='2026-11-28';renderMemoEditor()`);
 assert.equal(field.textContent,'タップして入力');
-run(`state.simDate='2000-01-01';state.selectedDate='2000-01-01';refreshCurrentDate()`);
+run(`state.simDate='2000-01-01';state.selectedDate='2000-01-01';fullMemoDate='2000-01-01';refreshCurrentDate()`);
 assert.equal(run('state.selectedDate'),'2000-01-01');
+run(`fullMemoDate=null;state.simDate='2000-01-01';refreshCurrentDate()`);
+assert.equal(run('state.selectedDate'),run('getTodayStr()'));
 console.log('4 editor refresh assertions passed');
 
 run(`state.liveData.updated_iso=new Date().toISOString();state.syncOK=true;state.liveData.notice_schema=1;state.liveData.alerts=[];state.liveData.cancellations=[];state.liveData.unresolved_notices=[{title:'11/3-4のははじま丸の運航について',body:'おがさわら丸の運航により再変更となる場合があります'}]`);
