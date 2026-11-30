@@ -67,6 +67,39 @@ const {chromium}=require('playwright');
       }
       await page.evaluate(()=>{state.hahaView='list';renderHahajima();});
       assert.equal(await page.locator('#mainScroll').getAttribute('data-calendar-layout'),null);
+      const cdp=await page.context().newCDPSession(page);
+      async function swipe(selector,dx,dy=0){
+        const bounds=await page.locator(selector).boundingBox();
+        const x=Math.round(bounds.x+bounds.width/2),y=Math.round(bounds.y+bounds.height/2);
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});
+        for(let i=1;i<=5;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+dx*i/5,y:y+dy*i/5,id:1}]});
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      }
+      await page.evaluate(()=>{state.calYear=2026;state.calMonth=12;switchTab('calendar');});
+      await swipe('#calendarGrid',-110);
+      assert.equal(await page.evaluate(()=>state.tab+':'+state.calYear+'-'+state.calMonth),'calendar:2027-1');
+      await swipe('#calendarGrid',110);
+      assert.equal(await page.evaluate(()=>state.tab+':'+state.calYear+'-'+state.calMonth),'calendar:2026-12');
+      await swipe('#calendarGrid',110);
+      await swipe('#calendarGrid',110);
+      assert.equal(await page.evaluate(()=>state.calMonth),11);
+      await swipe('#calendarGrid',10,80);
+      assert.equal(await page.evaluate(()=>state.calMonth),11);
+      await page.evaluate(()=>{state.hahaView='calendar';state.hahaMonth='2026-12';switchTab('hahajima');});
+      await swipe('#hahaCalendar',-110);
+      assert.equal(await page.evaluate(()=>state.tab+':'+state.hahaMonth),'hahajima:2027-01');
+      await swipe('#hahaCalendar',110);
+      assert.equal(await page.evaluate(()=>state.hahaMonth),'2026-12');
+      await page.evaluate(()=>{state.hahaView='list';renderHahajima();});
+      await swipe('#view-hahajima > div > div:first-child',-110);
+      assert.equal(await page.evaluate(()=>state.tab+':'+state.hahaMonth),'hahajima:2026-12');
+      await page.evaluate(()=>switchTab('home'));
+      await swipe('#operationStatusBox',-110);
+      assert.equal(await page.evaluate(()=>state.tab),'home');
+      await page.evaluate(()=>switchTab('changes'));
+      await swipe('#view-changes > div > div:first-child',110);
+      assert.equal(await page.evaluate(()=>state.tab),'changes');
+      await cdp.detach();
       await page.close();
     }
   } finally { await browser.close(); }

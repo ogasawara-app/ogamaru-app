@@ -467,3 +467,13 @@ assert.equal((html.match(/data-memo-open="(?:oga|haha)"/g)||[]).length,2);
 assert.ok(html.includes('id="memoFullDialog"'));
 assert.ok(html.includes('id="memoFullText"'));
 console.log('Compact memo preview and editor controls assertions passed');
+
+assert.equal(run('swipeMonthDirection(-100,10)'),1);
+assert.equal(run('swipeMonthDirection(100,10)'),-1);
+assert.equal(run('swipeMonthDirection(40,0)'),0);
+assert.equal(run('swipeMonthDirection(100,90)'),0);
+assert.equal(run('adjacentCalendarMonth(2026,12,1)'),'2027-01');
+assert.equal(run('adjacentCalendarMonth(2027,1,-1)'),'2026-12');
+assert.ok(!html.includes('Horizontal swipe navigation between tabs'));
+assert.ok(html.includes('touch-action: pan-y pinch-zoom'));
+console.log('Calendar swipe direction assertions passed');

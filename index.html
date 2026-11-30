@@ -205,6 +205,10 @@
       gap: 10px;
       height: min(420px, max(136px, calc(var(--memo-visible-height, 100dvh) - 50px)));
     }
+    #mainScroll[data-calendar-layout="oga"] #view-calendar,
+    #mainScroll[data-calendar-layout="haha"] #view-hahajima {
+      touch-action: pan-y pinch-zoom;
+    }
   </style>
 </head>
 <body id="appBody" class="h-[100dvh] overflow-hidden flex flex-col">
@@ -1887,30 +1891,71 @@
       if (tabName === 'changes') renderChanges();
     }
 
-    // Horizontal swipe navigation between tabs
-    let touchStartX = 0;
-    let touchStartY = 0;
-    let ignoreSwipe = false;
-    document.addEventListener('touchstart', (e) => {
-      ignoreSwipe = Boolean(e.target.closest('textarea,input,select,#infoModal,#memoFullDialog'));
-      if (ignoreSwipe || e.touches.length !== 1) return;
-      touchStartX = e.touches[0].clientX;
-      touchStartY = e.touches[0].clientY;
-    }, { passive: true });
-
-    document.addEventListener('touchend', (e) => {
-      if (ignoreSwipe || e.changedTouches.length !== 1) return;
-      const dx = e.changedTouches[0].clientX - touchStartX;
-      const dy = e.changedTouches[0].clientY - touchStartY;
-      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-        const idx = TAB_ORDER.indexOf(state.tab);
-        if (dx < 0 && idx < TAB_ORDER.length - 1) {
-          switchTab(TAB_ORDER[idx + 1]);
-        } else if (dx > 0 && idx > 0) {
-          switchTab(TAB_ORDER[idx - 1]);
-        }
+    // Horizontal gestures change months only in the monthly calendars.
+    function swipeMonthDirection(dx,dy) {
+      return Math.abs(dx)>60 && Math.abs(dx)>Math.abs(dy)*1.5 ? (dx<0?1:-1) : 0;
+    }
+    function adjacentCalendarMonth(year,month,delta) {
+      const next=new Date(year,month-1+delta,1);
+      const y=next.getFullYear(),m=next.getMonth()+1;
+      return y+'-'+String(m).padStart(2,'0');
+    }
+    function changeOgaMonth(delta) {
+      const month=adjacentCalendarMonth(state.calYear,state.calMonth,delta);
+      if(month<'2026-11'||month>'2027-04')return false;
+      [state.calYear,state.calMonth]=month.split('-').map(Number);
+      state.selectedDate=state.simDate.startsWith(month)?state.simDate:month+'-01';
+      renderCalendar();
+      return true;
+    }
+    function selectHahaMonth(month) {
+      if(![...document.getElementById('hahaMonthSelect').options].some(o=>o.value===month))return false;
+      state.hahaMonth=month;
+      state.hahaSelected=state.simDate.startsWith(month)?state.simDate:month+'-01';
+      renderHahajima();
+      return true;
+    }
+    function changeCalendarMonth(mode,delta) {
+      if(mode==='oga')return changeOgaMonth(delta);
+      if(mode==='haha'){
+        const [y,m]=state.hahaMonth.split('-').map(Number);
+        return selectHahaMonth(adjacentCalendarMonth(y,m,delta));
       }
-    }, { passive: true });
+      return false;
+    }
+    let monthGesture=null;
+    document.addEventListener('touchstart',e=>{
+      monthGesture=null;
+      if(e.touches.length!==1)return;
+      const mode=calendarLayoutMode(state.tab,state.hahaView);
+      if(!mode||!e.target.closest(mode==='oga'?'#view-calendar':'#view-hahajima'))return;
+      if(e.target.closest('textarea,input,select,a,#infoModal,#memoFullDialog'))return;
+      const button=e.target.closest('button');
+      if(button&&!button.matches('#calendarGrid > button,[data-haha-day]'))return;
+      const t=e.touches[0];
+      monthGesture={mode,id:t.identifier,x:t.clientX,y:t.clientY};
+    },{passive:true});
+    document.addEventListener('touchcancel',()=>{monthGesture=null;},{passive:true});
+    document.addEventListener('touchmove',e=>{
+      if(!monthGesture)return;
+      if(e.touches.length!==1){monthGesture=null;return;}
+      const t=e.touches[0];
+      if(t.identifier!==monthGesture.id){monthGesture=null;return;}
+      const dx=t.clientX-monthGesture.x,dy=t.clientY-monthGesture.y;
+      if(Math.abs(dy)>20&&Math.abs(dy)>=Math.abs(dx)){monthGesture=null;return;}
+      if(Math.abs(dx)>16&&Math.abs(dx)>Math.abs(dy)*1.5&&e.cancelable)e.preventDefault();
+    },{passive:false});
+    document.addEventListener('touchend',e=>{
+      const start=monthGesture;
+      monthGesture=null;
+      if(!start||e.touches.length||e.changedTouches.length!==1||calendarLayoutMode(state.tab,state.hahaView)!==start.mode)return;
+      const t=e.changedTouches[0];
+      if(t.identifier!==start.id)return;
+      const delta=swipeMonthDirection(t.clientX-start.x,t.clientY-start.y);
+      if(!delta)return;
+      if(e.cancelable)e.preventDefault();
+      changeCalendarMonth(start.mode,delta);
+    },{passive:false});
 
     function showToast(msg) {
       const toast = document.getElementById('toast');
@@ -2097,23 +2142,8 @@
         return false;
       }
     }
-    document.getElementById('calPrevMonth').addEventListener('click', () => {
-      if (state.calYear * 12 + state.calMonth <= 2026 * 12 + 11) return;
-      state.calMonth--;
-      if (state.calMonth < 1) { state.calMonth = 12; state.calYear--; }
-      const monthPrefix = `${state.calYear}-${String(state.calMonth).padStart(2,'0')}`;
-      state.selectedDate = state.simDate.startsWith(monthPrefix) ? state.simDate : `${monthPrefix}-01`;
-      renderCalendar();
-    });
-
-    document.getElementById('calNextMonth').addEventListener('click', () => {
-      if (state.calYear * 12 + state.calMonth >= 2027 * 12 + 4) return;
-      state.calMonth++;
-      if (state.calMonth > 12) { state.calMonth = 1; state.calYear++; }
-      const monthPrefix = `${state.calYear}-${String(state.calMonth).padStart(2,'0')}`;
-      state.selectedDate = state.simDate.startsWith(monthPrefix) ? state.simDate : `${monthPrefix}-01`;
-      renderCalendar();
-    });
+    document.getElementById('calPrevMonth').addEventListener('click',()=>changeOgaMonth(-1));
+    document.getElementById('calNextMonth').addEventListener('click',()=>changeOgaMonth(1));
 
     document.querySelectorAll('[data-haha-view]').forEach(btn=>btn.addEventListener('click',()=>{state.hahaView=btn.dataset.hahaView;renderHahajima();}));
     document.getElementById('hahaTodayBtn').addEventListener('click',()=>{
@@ -2122,9 +2152,7 @@
       state.hahaMonth=month;state.hahaSelected=state.simDate;state.hahaFilter='all';switchTab('hahajima');
     });
     document.getElementById('hahaMonthSelect').addEventListener('change', (e) => {
-      state.hahaMonth = e.target.value;
-      state.hahaSelected = state.simDate.startsWith(state.hahaMonth) ? state.simDate : state.hahaMonth+'-01';
-      renderHahajima();
+      selectHahaMonth(e.target.value);
     });
 
     function renderArchiveTable() {
