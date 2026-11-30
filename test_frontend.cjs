@@ -435,3 +435,18 @@ assert.equal(run("homeOfficialDetailUrls({title:'おが丸変更',targetDates:['
 assert.equal(run("homeOfficialDetailUrls(null,null,'2026-11-30',[{title:'ははじま丸の変更',target_dates:['2026-11-29'],url:'https://example.com/old'}],[]).haha"),'https://www.tokaikisen.co.jp/schedule/');
 assert.equal(run("homeOfficialDetailUrls(null,null,'2026-11-30',[{title:'ははじま丸の変更',target_dates:['2026-12-01'],url:'javascript:alert(1)'}],[]).haha"),'https://www.tokaikisen.co.jp/schedule/');
 console.log('Official source link, compact warnings and launcher name assertions passed');
+
+assert.equal(run("calendarLayoutMode('calendar','list')"),'oga');
+assert.equal(run("calendarLayoutMode('hahajima','calendar')"),'haha');
+assert.equal(run("calendarLayoutMode('hahajima','list')"),'');
+assert.equal(run("calendarLayoutMode('home','calendar')"),'');
+assert.equal(run("hahaCalendarDetailLegs(departureExample).map(l=>l.origin).join(',')"),'父島');
+assert.equal(run("hahaCalendarDetailLegs({out:'7:30 → 9:30',back:'14:00 → 16:00'}).length"),2);
+assert.equal(run("hahaCalendarDetailLegs({out:'7:30 → 9:30',back:'欠航・運休',changedDirections:['back']}).map(l=>l.origin).join(',')"),'母島');
+assert.equal(run("hahaCalendarDetailLegs({out:'7:30 → 9:30',back:'14:00 → 16:00',liveChanged:true}).length"),2);
+assert.equal((html.match(/>最新は公式情報へ<\/a>/g)||[]).length,2);
+assert.ok(html.includes('grid-auto-rows: minmax(48px, 1fr)'));
+assert.ok(html.includes('hahaCalendarDetailLegs(h).map'));
+assert.ok(html.includes('hahaDepartures(h).map(hahaLegCompactHtml)'));
+assert.ok(html.includes('overflow-y-auto'));
+console.log('Calendar viewport layout and changed-only detail assertions passed');
