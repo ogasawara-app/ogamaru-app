@@ -157,7 +157,7 @@ const {chromium}=require('playwright');
     assert.equal(navigations,1);
     assert.ok(await page.locator('#memoFullDialog').evaluate(el=>el.open));
     await page.locator('#memoFullDone').click();
-    await page.waitForFunction(n=>currentAppRelease()===n&&state.tab==='calendar',served,{timeout:15000});
+    await page.waitForFunction(n=>typeof currentAppRelease==='function'&&currentAppRelease()===n&&typeof state!=='undefined'&&state.tab==='calendar',served,{timeout:15000});
     assert.equal(await page.evaluate(()=>state.selectedDate),'2027-01-15');
     assert.equal(await page.evaluate(()=>state.calMonth),1);
     assert.equal(await page.locator('#dayMemo').textContent(),'更新中も残す予定');
