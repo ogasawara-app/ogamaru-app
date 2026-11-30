@@ -197,9 +197,10 @@
         </button>
         <div id="homeInstallGuide" class="hidden mt-2 rounded-xl bg-white border border-slate-200 p-3 text-left text-xs text-slate-600 space-y-2">
           <p class="font-bold">ホーム画面に追加してアプリのように使う</p>
-          <p>すでにアプリとして起動している場合は、追加操作は不要です。</p>
+          <p>追加画面が出ない場合は、下記の手順で確認してください。アイコンの有無はこのページから確認できません。</p>
           <p>iPhone・iPad：Safariの共有メニュー →「ホーム画面に追加」→「追加」（表示される場合は「Webアプリとして開く」をオン）。</p>
-          <p>Android：Chromeのメニュー（⋮）→「ホーム画面に追加」→「インストール」（または「アプリをインストール」）。「ショートカットを作成」ではChromeのマークが付くことがあります。</p>
+          <p>Android：まずアプリ一覧で「おが丸・はは丸」を検索してください。見つかれば長押ししてホーム画面へ移動できます。見つからなければ、Chromeを直接開き、下のURLを開いてメニュー（⋮）→「ホーム画面に追加」→「インストール」を選択してください。「ショートカットを作成」ではChromeのマークが付くことがあります。</p>
+          <p class="break-all select-all">https://ogasawara-app.github.io/ogamaru-app/</p>
           <p>PC：対応ブラウザのアドレスバーやメニューにあるインストールを選択。</p>
         </div>
       </div>
@@ -1674,10 +1675,6 @@
     }
 
     let deferredInstallPrompt = null;
-    let installedThisSession = false;
-    function isStandaloneApp() {
-      return installedThisSession || window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-    }
     function updateInstallPanel() {
       document.getElementById('homeInstallPanel').classList.remove('hidden');
     }
@@ -1686,9 +1683,8 @@
       document.getElementById('homeInstallBtn').setAttribute('aria-expanded',String(open));
     }
     async function handleHomeInstall() {
-      if (isStandaloneApp()) { setInstallGuide(true); showToast('アプリとして起動済みです'); return; }
       if (!deferredInstallPrompt) {
-        setInstallGuide(document.getElementById('homeInstallGuide').classList.contains('hidden'));
+        setInstallGuide(true);
         return;
       }
       const event = deferredInstallPrompt;
@@ -1718,7 +1714,6 @@
     });
     window.addEventListener('appinstalled', ()=>{
       deferredInstallPrompt=null;
-      installedThisSession=true;
       setInstallGuide(false);
       updateInstallPanel();
     });
