@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="40" />
+  <meta name="ogacale-release" content="41" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -271,46 +271,39 @@
         <div class="grid grid-cols-12 items-center gap-1 sm:gap-3 text-center">
 
           <!-- Left: Previous Event -->
-          <div id="prevEventBox" class="col-span-3 flex flex-col items-center justify-center px-1 py-2 rounded-2xl bg-slate-50/80 border border-slate-100">
+          <button type="button" id="prevEventBox" class="col-span-3 focus-visible:ring-2 focus-visible:ring-sky-600 min-w-0 flex flex-col items-center justify-center px-1 py-2 rounded-2xl bg-slate-50/80 border border-slate-100">
             
             <span id="prevDate" class="text-base sm:text-lg font-bold text-slate-700 leading-tight">11月23日</span>
             <span id="prevWeekday" class="text-sm text-slate-500">(月)</span>
             <span id="prevTypeBadge" class="mt-1.5 inline-block px-2.5 py-0.5 rounded-md text-sm font-bold bg-amber-50 text-amber-700">出港</span>
             <span id="prevTime" class="mt-1 text-sm text-slate-400 font-medium">15:00</span>
-          </div>
+          </button>
 
           <!-- Center: Next Event (MAIN FOCUS) -->
           <div id="nextEventBox" class="col-span-6 flex flex-col items-center justify-center px-2 py-4 rounded-2xl bg-gradient-to-b from-sky-50/70 to-white border-2 border-sky-200 shadow-sm relative">
-            <span class="text-base font-bold tracking-widest text-sky-700 mb-1.5">次回予定</span>
+            <span id="homeTimelineLabel" class="text-xs font-semibold text-slate-500 mb-1">次回予定</span>
+            <button id="homeReturnNext" type="button" class="hidden text-xs font-bold text-sky-700 underline mb-1">次回予定へ戻る</button>
+            <span id="nextCountdown" class="text-sm sm:text-base font-extrabold text-sky-800 mb-1.5"></span>
             <div class="flex items-baseline justify-center gap-1 flex-wrap">
-              <span id="nextDate" class="text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight leading-none whitespace-nowrap">11月28日</span>
-              <span id="nextWeekday" class="text-lg sm:text-2xl font-bold text-slate-500">(土)</span>
+              <span id="nextDate" class="text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight leading-none whitespace-nowrap"></span>
+              <span id="nextWeekday" class="text-lg sm:text-2xl font-bold text-slate-500"></span>
             </div>
-            <div class="mt-3 flex items-center gap-2">
-              <span id="nextTypeBadge" class="px-6 py-2 rounded-full text-xl sm:text-2xl font-extrabold bg-sky-600 text-white shadow-sm">入港</span>
-            </div>
-            <div id="nextCountdown" class="mt-2.5 text-base font-bold text-sky-700">本日</div>
-
-            <!-- Time: Small when normal, Prominent when changed -->
-            <div id="nextTimeContainer" class="mt-2">
-              <span id="nextTimeNormal" class="text-sm text-slate-400 font-medium">通常 11:00</span>
-              <div id="nextTimeChanged" class="hidden mt-1 px-3 py-1 rounded-xl bg-rose-600 text-white text-sm font-extrabold shadow-sm animate-pulse">
-                <!-- Filled dynamically -->
-              </div>
+            <div id="nextTimeContainer" class="hidden mt-2">
+              <div id="nextTimeChanged" class="px-3 py-1 rounded-xl bg-rose-600 text-white text-sm font-extrabold">時刻変更</div>
             </div>
           </div>
 
           <!-- Right: Event After Next -->
-          <div id="afterEventBox" class="col-span-3 flex flex-col items-center justify-center px-1 py-2 rounded-2xl bg-slate-50/80 border border-slate-100">
+          <button type="button" id="afterEventBox" class="col-span-3 focus-visible:ring-2 focus-visible:ring-sky-600 min-w-0 flex flex-col items-center justify-center px-1 py-2 rounded-2xl bg-slate-50/80 border border-slate-100">
             
             <span id="afterDate" class="text-base sm:text-lg font-bold text-slate-700 leading-tight">12月1日</span>
             <span id="afterWeekday" class="text-sm text-slate-500">(火)</span>
             <span id="afterTypeBadge" class="mt-1.5 inline-block px-2.5 py-0.5 rounded-md text-sm font-bold bg-amber-50 text-amber-700">出港</span>
-            <div id="afterTimeContainer" class="mt-1">
+            <span id="afterTimeContainer" class="mt-1">
               <span id="afterTimeNormal" class="text-sm text-slate-400 font-medium">15:00</span>
               <span id="afterTimeChanged" class="hidden inline-block px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold"></span>
-            </div>
-          </div>
+            </span>
+          </button>
 
         </div>
 
@@ -318,7 +311,7 @@
       </div>
 
       <!-- Unified Operation Status & Change Summary Card -->
-      <div id="operationStatusBox" class="rounded-2xl bg-emerald-50/90 border border-emerald-300/90 px-4 py-3 shadow-xs space-y-2">
+      <div id="operationStatusBox" class="hidden rounded-2xl bg-emerald-50/90 border border-emerald-300/90 px-4 py-3 shadow-xs space-y-2">
         <!-- Ogasawara Maru Row -->
         <div class="flex items-start justify-between gap-2">
           <div class="flex items-start gap-2 min-w-0">
@@ -331,7 +324,7 @@
               <p id="ogaStatusDetailText" class="hidden text-xs text-rose-900 mt-0.5 leading-snug"></p>
             </div>
           </div>
-          <a id="ogaStatusDetailBtn" href="https://www.ogasawarakaiun.co.jp/info/?page_id=9" target="_blank" rel="noopener noreferrer" class="hidden text-[11px] font-bold text-rose-700 hover:underline shrink-0 mt-0.5">詳細 →</a>
+          <button type="button" id="ogaStatusDetailBtn" data-goto="changes" class="hidden text-[11px] font-bold text-rose-700 hover:underline shrink-0 mt-0.5">詳細 →</button>
         </div>
 
         <!-- Hahajima Maru Row -->
@@ -345,12 +338,13 @@
               </div>
             </div>
           </div>
-          <a id="hahaStatusDetailBtn" href="https://www.tokaikisen.co.jp/schedule/" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-teal-700 hover:underline shrink-0 mt-0.5">詳細 →</a>
+          <button type="button" id="hahaStatusDetailBtn" data-goto="changes" class="text-[11px] font-bold text-teal-700 hover:underline shrink-0 mt-0.5">詳細 →</button>
         </div>
       </div>
 
       <div class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px]">
         <span id="syncWarningNote" class="text-slate-500" role="status" aria-live="polite">最終更新：—</span>
+        <button id="homeUnverified" type="button" data-goto="changes" class="hidden text-amber-800 font-semibold underline">一部の運航情報は未確認</button>
       </div>
       <div id="homeStartupSettings" class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs font-semibold text-slate-600 pt-1" role="group" aria-label="起動時の初期表示画面">
         <span>起動時の初期表示画面：</span>
@@ -370,9 +364,7 @@
           <button type="button" id="closeHomeInstallGuide" class="text-xs font-semibold text-slate-500 underline">閉じる</button>
         </div>
       </div>
-      <p class="text-center text-xs text-slate-500 pt-0.5">
-        ※おがカレは非公式アプリです。公式情報：<a href="https://www.ogasawarakaiun.co.jp/" target="_blank" rel="noopener noreferrer" class="underline hover:text-slate-600">おが丸</a> ／ <a href="https://www.tokaikisen.co.jp/schedule/" target="_blank" rel="noopener noreferrer" class="underline hover:text-slate-600">はは丸</a>
-      </p>
+      
     </section>
 
     <!-- ==================== CALENDAR VIEW ==================== -->
@@ -425,7 +417,7 @@
       <div class="bg-white rounded-3xl shadow-sm border border-sky-100/80 p-4 sm:p-5">
         <div id="calDetailCard"></div>
       </div>
-      <p class="text-[10px] text-slate-500 text-right px-1"><a class="underline" href="https://www.ogasawarakaiun.co.jp/" target="_blank" rel="noopener noreferrer">最新は公式情報へ</a></p>
+      
     </section>
 
     <!-- ==================== HAHAJIMA MARU VIEW ==================== -->
@@ -480,7 +472,7 @@
           <!-- Populated by JS -->
         </div>
       </div>
-      <p class="text-[10px] text-slate-500 text-right px-1"><a href="https://www.tokaikisen.co.jp/schedule/" target="_blank" rel="noopener noreferrer" class="underline">最新は公式情報へ</a></p>
+      
     </section>
 
     <!-- ==================== CHANGES VIEW ==================== -->
@@ -494,6 +486,11 @@
         <!-- Active Change Feed -->
         <div id="changesFeed" class="space-y-3">
           <!-- Populated by JS -->
+        </div>
+        <div id="changesOfficialLinks" class="mt-4 pt-3 border-t border-slate-100 text-xs text-slate-600 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span>公式情報：</span>
+          <a href="https://www.ogasawarakaiun.co.jp/" target="_blank" rel="noopener noreferrer" class="text-sky-700 underline">おが丸</a>
+          <a href="https://www.tokaikisen.co.jp/schedule/" target="_blank" rel="noopener noreferrer" class="text-teal-700 underline">はは丸</a>
         </div>
       </div>
     </section>
@@ -553,7 +550,7 @@
         <div class="space-y-1.5 pt-3 border-t border-slate-100">
           <h3 class="font-bold text-slate-900">利用規約・免責事項</h3>
           <p class="text-xs leading-relaxed">
-            本アプリは小笠原海運株式会社・伊豆諸島開発株式会社とは無関係の<strong>非公式アプリ</strong>です。表示される時刻・運航予定の正確性や最新性について保証するものではなく、利用によって生じた損害等について制作者は一切の責任を負いません。実際の乗船・貨物手配の際は、必ず<a href="https://www.ogasawarakaiun.co.jp/" target="_blank" rel="noopener noreferrer" class="text-sky-700 underline">小笠原海運公式サイト</a>等の公式情報をご確認ください。
+            本アプリは小笠原海運株式会社・伊豆諸島開発株式会社とは無関係の<strong>非公式アプリ</strong>です。表示される時刻・運航予定の正確性や最新性について保証するものではなく、利用によって生じた損害等について制作者は一切の責任を負いません。実際の乗船・貨物手配の際は、必ず小笠原海運公式サイト等の公式情報をご確認ください。
           </p>
           <p class="text-xs leading-relaxed text-slate-500">
             利用状況の把握のため、Cookieを使用しないアクセス解析（Cloudflare Web Analytics）を利用する場合があります。個人を特定する情報は収集しません。
@@ -706,6 +703,7 @@
       tab: 'home',
       simDate: INITIAL_TODAY,
       scenario: 'none',
+      homeEventKey: null,
       calYear: (initY === 2026 && initM >= 11) || (initY === 2027 && initM <= 4) ? initY : 2026,
       calMonth: (initY === 2026 && initM >= 11) || (initY === 2027 && initM <= 4) ? initM : 11,
       selectedDate: INITIAL_TODAY,
@@ -1281,23 +1279,6 @@
       }
       return [...new Set(lines.sort((a,b)=>a.date.localeCompare(b.date)).map(x=>x.text))];
     }
-    // Link the first displayed change to its actual source, falling back
-    // to the official operator page when no specific article is available.
-    function homeOfficialDetailUrls(oga,haha,today=getTodayStr(),notices=currentNotices(),pending=unresolvedNotices()) {
-      const ogaDefault='https://www.ogasawarakaiun.co.jp/info/?page_id=9';
-      const hahaDefault='https://www.tokaikisen.co.jp/schedule/';
-      const dated=items=>items.filter(n=>n.target_dates?.some(d=>validOperationDate(d)&&d>=today)).sort((a,b)=>a.target_dates.filter(d=>validOperationDate(d)&&d>=today).sort()[0].localeCompare(b.target_dates.filter(d=>validOperationDate(d)&&d>=today).sort()[0]));
-      const ogaCandidates=dated(ogaNotices(notices)).map(n=>({date:n.target_dates.filter(d=>validOperationDate(d)&&d>=today).sort()[0],url:safeNoticeUrl(n.url)}));
-      if(oga){
-        const dates=activeOgaDates(oga).filter(d=>validOperationDate(d)&&d>=today).sort();
-        if(dates.length||!activeOgaDates(oga).some(validOperationDate))ogaCandidates.push({date:dates[0]||'9999',url:safeNoticeUrl(oga.url)});
-      }
-      const ogaUrl=ogaCandidates.sort((a,b)=>a.date.localeCompare(b.date)).find(x=>x.url)?.url || ogaNotices(pending).map(n=>safeNoticeUrl(n.url)).find(Boolean)||ogaDefault;
-      const hahaCandidates=dated(hahaNotices(notices)).map(n=>({date:n.target_dates.filter(d=>validOperationDate(d)&&d>=today).sort()[0],url:safeNoticeUrl(n.url)}));
-      if(alertStatus(haha))hahaCandidates.unshift({date:haha.target_date||today,url:safeNoticeUrl(haha.source_url)||hahaDefault});
-      const hahaUrl=hahaCandidates.sort((a,b)=>a.date.localeCompare(b.date)).find(x=>x.url)?.url || safeNoticeUrl(haha?.source_url)||hahaDefault;
-      return {oga:ogaUrl,haha:hahaUrl};
-    }
     function renderOperationStatus() {
       const box = document.getElementById('operationStatusBox');
       const ogaDot = document.getElementById('ogaStatusDot');
@@ -1321,9 +1302,6 @@
 
       // Hahajima live status from JSON
       const hahaStatusObj = hahaDisplayAlert();
-      const officialUrls=homeOfficialDetailUrls(activeChange,hahaStatusObj);
-      ogaDetailBtn.href=officialUrls.oga;
-      hahaDetailBtn.href=officialUrls.haha;
       let hahaStatusStr = !dataFresh() && state.liveData ? '—' : '確認不能';
       if (hahaStatusObj && hahaStatusObj.status) {
         hahaStatusStr = hahaStatusObj.status;
@@ -1333,6 +1311,8 @@
       const isHahaAlert=hahaLines.length>0;
       if(isHahaAlert)hahaStatusStr=hahaLines.join('\n');
       const isHahaNormal = ['通常運航','変更情報なし'].includes(hahaStatusStr);
+      const showChanges=hasOgaAlert||isHahaAlert;
+      const unverified=ogaUnknown||(!isHahaNormal&&hahaStatusStr!=='運航なし'&&!isHahaAlert)||hasUnresolved;
 
       if (hasOgaAlert || isHahaAlert) {
         box.className = 'rounded-2xl bg-rose-50/90 border-2 border-rose-300 px-4 py-3 shadow-xs space-y-2';
@@ -1419,107 +1399,66 @@
         }
         if (hahaBannerDot) hahaBannerDot.className = 'w-2 h-2 rounded-full bg-amber-500 shrink-0';
       }
+      box.classList.toggle('hidden',!showChanges);
+      hahaDetailBtn.classList.toggle('hidden',!isHahaAlert);
+      document.getElementById('homeUnverified').classList.toggle('hidden',!unverified);
     }
 
+    function homeEventKey(ev){return ev?ev.date+'_'+ev.type:null;}
+    function homeTimeline(events,today,clock,key=null){
+      const next=events.findIndex(e=>e.date+' '+e.time>today+' '+clock);
+      const automatic=next===-1?events.length:next;
+      const selected=key?events.findIndex(e=>homeEventKey(e)===key):-1;
+      const index=selected>=0?selected:automatic;
+      return {prev:events[index-1]||null,center:events[index]||null,after:events[index+1]||null,browsing:selected>=0&&index!==automatic};
+    }
+    function homeEventSummary(ev,today){
+      const days=diffDays(today,ev.date);
+      const when=days===0?'本日':days===1?'明日':days===-1?'昨日':days>1?'あと'+days+'日':(-days)+'日前';
+      return when+' '+ev.time+' '+ev.label;
+    }
     function renderHome() {
       refreshCurrentDate();
       const events = getEventsList().filter(e => !e.cancelled);
       const today = state.simDate;
-      const nowTime = getJstTimeStr();
-      const nowDateTime = `${today} ${nowTime}`;
-
-      // Find next event using BOTH date and time
-      let nextIdx = events.findIndex(e => `${e.date} ${e.time}` > nowDateTime);
-      if (nextIdx === -1) nextIdx = events.length;
-      const prevEvt = nextIdx > 0 ? events[nextIdx - 1] : null;
-      const nextEvt = events[nextIdx];
-      const afterEvt = nextIdx < events.length - 1 ? events[nextIdx + 1] : null;
-
-      // Today's Date & Ship Status Badge
-      document.getElementById('homeTodayDate').textContent = `${fmtDateShort(today)}${fmtWeekday(today)}`;
-      document.getElementById('shipStatusText').textContent = getShipStatus(today);
-      document.getElementById('shipStatusText').title = '予定ダイヤに基づく位置の推定です';
-      document.getElementById('nextEventBox').classList.remove('opacity-60');
-      document.getElementById('prevEventBox').classList.toggle('invisible', !prevEvt);
-      document.getElementById('afterEventBox').classList.toggle('invisible', !afterEvt);
-      if (!nextEvt) {
-        for (const id of ['nextDate','nextWeekday','nextTimeNormal','nextTimeChanged']) document.getElementById(id).textContent = '';
-        document.getElementById('nextTypeBadge').textContent = '未収録';
-        document.getElementById('nextCountdown').textContent = '公式時刻表を確認';
-        renderOperationStatus();
-        return;
-      }
-
-      // Left (Prev)
-      if (prevEvt) {
-        document.getElementById('prevDate').textContent = fmtDateShort(prevEvt.date);
-        document.getElementById('prevWeekday').textContent = fmtWeekday(prevEvt.date);
-        const pb = document.getElementById('prevTypeBadge');
-        pb.textContent = prevEvt.label;
-        pb.className = prevEvt.type === 'arr'
-          ? 'mt-1.5 inline-block px-2.5 py-0.5 rounded-md text-sm font-bold bg-sky-50 text-sky-700'
-          : 'mt-1.5 inline-block px-2.5 py-0.5 rounded-md text-sm font-bold bg-amber-50 text-amber-700';
-        document.getElementById('prevTime').textContent = prevEvt.time;
-      }
-
-      // Center (Next)
-      document.getElementById('nextDate').textContent = fmtDateShort(nextEvt.date);
-      document.getElementById('nextWeekday').textContent = fmtWeekday(nextEvt.date);
-      const nb = document.getElementById('nextTypeBadge');
-      nb.textContent = nextEvt.label;
-      nb.className = nextEvt.type === 'arr'
-        ? 'px-6 py-2 rounded-full text-xl sm:text-2xl font-extrabold bg-sky-600 text-white shadow-sm'
-        : 'px-6 py-2 rounded-full text-xl sm:text-2xl font-extrabold bg-amber-500 text-white shadow-sm';
-
-      const daysDiff = diffDays(today, nextEvt.date);
-      const cdEl = document.getElementById('nextCountdown');
-      if (daysDiff === 0) {
-        cdEl.textContent = '本日';
-        cdEl.className = 'mt-2.5 text-base font-extrabold text-sky-800';
-      } else if (daysDiff === 1) {
-        cdEl.textContent = '明日（あと1日）';
-        cdEl.className = 'mt-2.5 text-base font-bold text-sky-700';
-      } else {
-        cdEl.textContent = `あと${daysDiff}日`;
-        cdEl.className = 'mt-2.5 text-base font-bold text-sky-700';
-      }
-
-      // Time emphasis rule
-      const normalTimeEl = document.getElementById('nextTimeNormal');
-      const changedTimeEl = document.getElementById('nextTimeChanged');
-      if (nextEvt.isChanged) {
-        const defaultT = nextEvt.type === 'arr' ? '11:00' : '15:00';
-        normalTimeEl.classList.add('hidden');
-        changedTimeEl.classList.remove('hidden');
-        changedTimeEl.textContent = `変更 ${nextEvt.time}${ogaNeedsCheck(nextEvt.date) ? "・要確認" : ""}`;
-      } else {
-        normalTimeEl.classList.remove('hidden');
-        changedTimeEl.classList.add('hidden');
-        normalTimeEl.textContent = `予定 ${nextEvt.time}${ogaNeedsCheck(nextEvt.date) ? "・要確認" : ""}`;
-      }
-
-      // Right (After Next)
-      if (afterEvt) {
-        document.getElementById('afterDate').textContent = fmtDateShort(afterEvt.date);
-        document.getElementById('afterWeekday').textContent = fmtWeekday(afterEvt.date);
-        const ab = document.getElementById('afterTypeBadge');
-        ab.textContent = afterEvt.label;
-        ab.className = afterEvt.type === 'arr'
-          ? 'mt-1.5 inline-block px-2.5 py-0.5 rounded-md text-sm font-bold bg-sky-50 text-sky-700'
-          : 'mt-1.5 inline-block px-2.5 py-0.5 rounded-md text-sm font-bold bg-amber-50 text-amber-700';
-        const aNorm = document.getElementById('afterTimeNormal');
-        const aChg = document.getElementById('afterTimeChanged');
-        if (afterEvt.isChanged) {
-          aNorm.classList.add('hidden');
-          aChg.classList.remove('hidden');
-          aChg.textContent = `変更 ${afterEvt.time}`;
-        } else {
-          aNorm.classList.remove('hidden');
-          aChg.classList.add('hidden');
-          aNorm.textContent = afterEvt.time;
+      const timeline=homeTimeline(events,today,getJstTimeStr(),state.homeEventKey);
+      const {prev,center,after,browsing}=timeline;
+      if(state.homeEventKey&&!browsing)state.homeEventKey=null;
+      document.getElementById('homeTodayDate').textContent=fmtDateShort(today)+fmtWeekday(today);
+      document.getElementById('shipStatusText').textContent=getShipStatus(today).replace(/・本日\d{1,2}:\d{2}(?:入港|出港)/g,'').replace(/（本日(?:\d{1,2}:\d{2})?(?:入港|出港)）/g,'');
+      document.getElementById('shipStatusText').title='予定ダイヤに基づく位置の推定です';
+      for(const [ev,prefix] of [[prev,'prev'],[after,'after']]){
+        const box=document.getElementById(prefix+'EventBox');
+        box.disabled=!ev;
+        box.classList.toggle('invisible',!ev);
+        box.dataset.eventKey=homeEventKey(ev)||'';
+        box.setAttribute('aria-label',ev?fmtDateShort(ev.date)+' '+ev.time+' '+ev.label+'を表示':'');
+        if(!ev)continue;
+        document.getElementById(prefix+'Date').textContent=fmtDateShort(ev.date);
+        document.getElementById(prefix+'Weekday').textContent=fmtWeekday(ev.date);
+        const badge=document.getElementById(prefix+'TypeBadge');
+        badge.textContent=ev.label;
+        badge.className='mt-1.5 inline-block px-2.5 py-0.5 rounded-md text-sm font-bold '+(ev.type==='arr'?'bg-sky-50 text-sky-700':'bg-amber-50 text-amber-700');
+        if(prefix==='prev'){
+          const time=document.getElementById('prevTime');
+          time.textContent=ev.time;
+          time.className='mt-1 text-sm font-medium '+(ev.isChanged?'text-rose-700':'text-slate-400');
+        }else{
+          const normal=document.getElementById('afterTimeNormal'),changed=document.getElementById('afterTimeChanged');
+          normal.classList.toggle('hidden',ev.isChanged);
+          changed.classList.toggle('hidden',!ev.isChanged);
+          normal.textContent=ev.time;changed.textContent='変更 '+ev.time;
         }
       }
-
+      document.getElementById('homeTimelineLabel').classList.toggle('hidden',browsing);
+      document.getElementById('homeReturnNext').classList.toggle('hidden',!browsing);
+      document.getElementById('nextDate').textContent=center?fmtDateShort(center.date):'未収録';
+      document.getElementById('nextWeekday').textContent=center?fmtWeekday(center.date):'';
+      const summary=document.getElementById('nextCountdown');
+      summary.textContent=center?homeEventSummary(center,today):'公式時刻表を確認';
+      summary.className='text-sm sm:text-base font-extrabold mb-1.5 '+(center?.isChanged?'text-rose-800':center?.type==='dep'?'text-amber-800':'text-sky-800');
+      document.getElementById('nextTimeContainer').classList.toggle('hidden',!center?.isChanged);
+      document.getElementById('nextTimeChanged').textContent='時刻変更'+(center?.isChanged&&ogaNeedsCheck(center.date)?'・要確認':'');
       renderOperationStatus();
 
       // Bottom nav dot indicator
@@ -2196,7 +2135,7 @@
       return visible&&online&&!memoOpen&&!drafts&&!settingsOpen&&!touchActive&&idle;
     }
     function updateResumeState() {
-      return {tab:state.tab,simDate:state.simDate,calYear:state.calYear,calMonth:state.calMonth,selectedDate:state.selectedDate,
+      return {tab:state.tab,simDate:state.simDate,homeEventKey:state.homeEventKey,calYear:state.calYear,calMonth:state.calMonth,selectedDate:state.selectedDate,
         hahaMonth:state.hahaMonth,hahaView:state.hahaView,hahaSelected:state.hahaSelected,hahaFilter:state.hahaFilter};
     }
     function restoreUpdateView() {
@@ -2211,6 +2150,7 @@
       lastAppReloadAttempt={release:resume.release,at:resume.at};
       const view=resume.view;
       if(!view||!TAB_ORDER.includes(view.tab))return null;
+      if(/^\d{4}-\d{2}-\d{2}_(arr|dep)$/.test(view.homeEventKey||''))state.homeEventKey=view.homeEventKey;
       const month=String(view.calYear)+'-'+String(view.calMonth).padStart(2,'0');
       if(/^\d{4}-\d{2}$/.test(month)&&month>='2026-11'&&month<='2027-04'){
         state.calYear=Number(view.calYear);state.calMonth=Number(view.calMonth);
@@ -2329,6 +2269,13 @@
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
 
+    for(const id of ['prevEventBox','afterEventBox']){
+      document.getElementById(id).addEventListener('click',e=>{
+        state.homeEventKey=e.currentTarget.dataset.eventKey||null;
+        renderHome();
+      });
+    }
+    document.getElementById('homeReturnNext').addEventListener('click',()=>{state.homeEventKey=null;renderHome();});
     document.querySelectorAll('[data-goto]').forEach(btn => {
       btn.addEventListener('click', () => switchTab(btn.dataset.goto));
     });
