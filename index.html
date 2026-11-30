@@ -936,24 +936,22 @@
       return Array.isArray(change.targetDates)?change.targetDates:[change.targetDate].filter(Boolean);
     }
     function ogaChangeLines(change,today=getTodayStr(),notices=ogaNotices(currentNotices()),events=getEventsList()) {
-      const lines=[],seenDates=new Set();
+      const lines=[];
       for(const n of notices){
         if(change&&n.title===change.title&&safeNoticeUrl(n.url)===change.url)continue;
         const dates=(n.target_dates||[]).filter(d=>validOperationDate(d)&&d>=today).sort();
         if(!dates.length)continue;
-        dates.forEach(d=>seenDates.add(d));
         lines.push({date:dates[0],text:operationDateLabel(dates,today)+' '+compactNoticeChange(n)});
       }
       if(change){
         const dates=activeOgaDates(change).filter(d=>validOperationDate(d)&&d>=today).sort();
         // An expired dated notice must not be presented as a new unknown-date notice.
         if(dates.length||!activeOgaDates(change).some(validOperationDate)){
-          dates.forEach(d=>seenDates.add(d));
-          lines.push({date:dates[0]||'9999',text:operationDateLabel(dates,today)+' '+(change.title||'運航変更あり')});
+            lines.push({date:dates[0]||'9999',text:operationDateLabel(dates,today)+' '+(change.title||'運航変更あり')});
         }
       }
       for(const ev of events){
-        if(!validOperationDate(ev.date)||ev.date<today||!(ev.isChanged||ev.cancelled)||seenDates.has(ev.date))continue;
+        if(!validOperationDate(ev.date)||ev.date<today||!(ev.isChanged||ev.cancelled) )continue;
         lines.push({date:ev.date,text:operationDateLabel([ev.date],today)+' 父島'+ev.label+' '+(ev.cancelled?'欠航情報':ev.time+'に変更')});
       }
       return [...new Set(lines.sort((a,b)=>a.date.localeCompare(b.date)).map(x=>x.text))];
@@ -1184,9 +1182,10 @@
       const hahaObjHome = hahaDisplayAlert();
       const hasHahaAlertHome = hahaChangeLines(hahaObjHome,today).length>0;
 
-      if (activeChange || hasHahaAlertHome || currentNotices().length || unresolvedNotices().length) {
-        navDot.classList.toggle('bg-rose-600', Boolean(activeChange || hasHahaAlertHome || currentNotices().length));
-        navDot.classList.toggle('bg-amber-500', !activeChange && !hasHahaAlertHome && !currentNotices().length);
+      const hasOgaAlertHome=ogaChangeLines(activeChange,today).length>0;
+      if (hasOgaAlertHome || hasHahaAlertHome || currentNotices().length || unresolvedNotices().length) {
+        navDot.classList.toggle('bg-rose-600', Boolean(hasOgaAlertHome || hasHahaAlertHome || currentNotices().length));
+        navDot.classList.toggle('bg-amber-500', !hasOgaAlertHome && !hasHahaAlertHome && !currentNotices().length);
         navDot.classList.remove('hidden');
       } else {
         navDot.classList.add('hidden');
@@ -1447,7 +1446,7 @@
                 <span>${escapeHtml(activeChange.publishedDate || activeChange.updatedAt)}</span>
               </div>
               <div class="text-sm font-bold text-rose-950">${escapeHtml(activeChange.title)}</div>
-              ${`<p class="text-xs font-bold text-rose-800">対象日：${escapeHtml(operationDateLabel(activeOgaDates(activeChange),today))}</p>`}
+              <p class="text-xs font-bold text-rose-800">対象日：${escapeHtml(operationDateLabel(activeOgaDates(activeChange),today))}</p>
               <p class="text-xs text-rose-900 mt-1 leading-relaxed">${escapeHtml(activeChange.desc)}</p>
               ${activeChange.url ? `<a class="text-xs text-sky-700 underline" href="${escapeHtml(activeChange.url)}" target="_blank" rel="noopener noreferrer">元の記事を確認</a>` : ''}
             </div>
