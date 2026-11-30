@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="36" />
+  <meta name="ogacale-release" content="37" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -938,7 +938,7 @@
         return hour<24&&minute<60?hour*60+minute:null;
       };
       const dep=minutes(...pair.slice(1,4)),arr=minutes(...pair.slice(4,7)),now=hahaTimeMinutes(clock);
-      if(dep===null||arr===null||now===null||arr<=dep||now<arr+30)return null;
+      if(dep===null||arr===null||now===null||arr<=dep||now<arr+120)return null;
       const dir=port==='父島'?'out':'back';
       const rows=(data.hahajima_live_rows||[]).filter(r=>r.target_date===today&&r.direction===dir);
       if(rows.length!==1||!rows[0].is_alert||rows[0].cancelled||hahaTimeMinutes(rows[0].departure)!==dep)return null;
