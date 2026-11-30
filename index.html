@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="39" />
+  <meta name="ogacale-release" content="40" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -861,14 +861,37 @@
       return '<span class="font-bold '+color+'">'+leg.origin+'発</span> <span class="'+(leg.changed?'font-bold text-rose-700':'text-slate-800')+'">'+escapeHtml(value+suffix)+'</span>';
     }
 
+    // Follow today's month only when the previous current month was displayed.
+    // Preserve manually browsed months and defer changes while editing a memo.
+    const pendingCalendarDates = {oga:null,haha:null};
+    function advanceCalendarDate(kind,previous,today) {
+      const oga=kind==='oga';
+      const month=oga?state.calYear+'-'+String(state.calMonth).padStart(2,'0'):state.hahaMonth;
+      const selected=oga?state.selectedDate:state.hahaSelected;
+      const nextMonth=today.slice(0,7);
+      const followsMonth=month===previous.slice(0,7);
+      const moveMonth=followsMonth&&month!==nextMonth&&nextMonth>='2026-11'&&nextMonth<='2027-04';
+      const moveDay=moveMonth||(selected===previous&&(oga||followsMonth));
+      if(!moveDay)return true;
+      if(state.tab===(oga?'calendar':'hahajima')&&selected&&(fullMemoDate===selected||Object.prototype.hasOwnProperty.call(memoDrafts,selected)))return false;
+      if(oga){
+        if(moveMonth)[state.calYear,state.calMonth]=nextMonth.split('-').map(Number);
+        state.selectedDate=today;
+      }else{
+        if(moveMonth)state.hahaMonth=nextMonth;
+        state.hahaSelected=today;
+      }
+      return true;
+    }
     function refreshCurrentDate() {
-      const freshToday = getTodayStr();
-      if (state.simDate !== freshToday) {
-        const wasOnToday = state.selectedDate === state.simDate;
-        state.simDate = freshToday;
-        if (wasOnToday && !(state.tab === "calendar" && (fullMemoDate === state.selectedDate || Object.prototype.hasOwnProperty.call(memoDrafts, state.selectedDate)))) {
-          state.selectedDate = freshToday;
-        }
+      const freshToday=getTodayStr();
+      if(state.simDate!==freshToday){
+        for(const kind of ['oga','haha'])if(!pendingCalendarDates[kind])pendingCalendarDates[kind]=state.simDate;
+        state.simDate=freshToday;
+      }
+      for(const kind of ['oga','haha']){
+        const previous=pendingCalendarDates[kind];
+        if(previous&&advanceCalendarDate(kind,previous,freshToday))pendingCalendarDates[kind]=null;
       }
     }
 
@@ -2173,7 +2196,7 @@
       return visible&&online&&!memoOpen&&!drafts&&!settingsOpen&&!touchActive&&idle;
     }
     function updateResumeState() {
-      return {tab:state.tab,calYear:state.calYear,calMonth:state.calMonth,selectedDate:state.selectedDate,
+      return {tab:state.tab,simDate:state.simDate,calYear:state.calYear,calMonth:state.calMonth,selectedDate:state.selectedDate,
         hahaMonth:state.hahaMonth,hahaView:state.hahaView,hahaSelected:state.hahaSelected,hahaFilter:state.hahaFilter};
     }
     function restoreUpdateView() {
@@ -2197,6 +2220,16 @@
       if(['calendar','list'].includes(view.hahaView))state.hahaView=view.hahaView;
       if(validOperationDate(view.hahaSelected))state.hahaSelected=view.hahaSelected;
       if(['all','ogamaru','cancel'].includes(view.hahaFilter))state.hahaFilter=view.hahaFilter;
+      // A deployment may cross midnight while restoring an open calendar.
+      const savedDay=validOperationDate(view.simDate)?view.simDate:new Date(resume.at+9*3600000).toISOString().slice(0,10);
+      if(savedDay!==state.simDate){
+        for(const kind of ['oga','haha'])advanceCalendarDate(kind,savedDay,state.simDate);
+      }else if(!view.simDate&&state.simDate.endsWith('-01')){
+        // Migrate an old-version view stuck at yesterday's month boundary.
+        const yesterday=new Date(Date.parse(state.simDate+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+        if(view.hahaSelected===yesterday)advanceCalendarDate('haha',yesterday,state.simDate);
+        if(view.selectedDate===yesterday||view.selectedDate===state.simDate)advanceCalendarDate('oga',yesterday,state.simDate);
+      }
       return view.tab;
     }
     function tryApplyAppUpdate() {
@@ -2464,7 +2497,16 @@
       else if (state.tab === 'calendar') renderCalendar();
     }, 60 * 1000);
     setInterval(syncScheduleData, 2 * 60 * 1000);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) syncScheduleData(); });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        refreshCurrentDate();
+        renderHome();
+        if(state.tab==='calendar')renderCalendar();
+        else if(state.tab==='hahajima')renderHahajima();
+        else if(state.tab==='changes')renderChanges();
+        syncScheduleData();
+      }
+    });
 
     initAppUpdates();
   </script>
