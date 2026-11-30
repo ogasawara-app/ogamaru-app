@@ -102,5 +102,39 @@ const {chromium}=require('playwright');
       await cdp.detach();
       await page.close();
     }
+    // Simulate a new deployment without modifying the actual production site.
+    const context=await browser.newContext({viewport:{width:390,height:740},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+    const page=await context.newPage();
+    const html=require('node:fs').readFileSync('index.html','utf8');
+    const release=Number(html.match(/name="ogacale-release" content="(\d+)"/)[1]);
+    let served=release, navigations=0;
+    await page.route(url=>url.pathname.endsWith('/index.html'),async route=>{
+      const url=new URL(route.request().url());
+      if(!url.searchParams.has('app-update-check'))navigations++;
+      await route.fulfill({contentType:'text/html',body:html.replace('name="ogacale-release" content="'+release+'"','name="ogacale-release" content="'+served+'"')});
+    });
+    await page.goto('http://127.0.0.1:8765/index.html',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>typeof initAppUpdates==='function' && !appCheckPromise);
+    await page.evaluate(()=>{state.calYear=2027;state.calMonth=1;state.selectedDate='2027-01-15';switchTab('calendar');});
+    await page.locator('#dayMemo').click();
+    await page.locator('#memoFullText').fill('更新中も残す予定');
+    served=release+1;
+    assert.equal(await page.evaluate(()=>checkAppRelease(true)),true);
+    assert.equal(await page.evaluate(()=>pendingAppRelease),served);
+    await page.waitForTimeout(3500);
+    assert.equal(await page.evaluate(()=>currentAppRelease()),release);
+    assert.equal(navigations,1);
+    assert.ok(await page.locator('#memoFullDialog').evaluate(el=>el.open));
+    await page.locator('#memoFullDone').click();
+    await page.waitForFunction(n=>currentAppRelease()===n&&state.tab==='calendar',served,{timeout:15000});
+    assert.equal(await page.evaluate(()=>state.selectedDate),'2027-01-15');
+    assert.equal(await page.evaluate(()=>state.calMonth),1);
+    assert.equal(await page.locator('#dayMemo').textContent(),'更新中も残す予定');
+    assert.equal(navigations,2);
+    assert.equal(await page.evaluate(()=>checkAppRelease(true)),false);
+    await page.waitForTimeout(3200);
+    assert.equal(navigations,2);
+    console.log('Simulated deployment: memo editing protected, update applied once, selected month/date restored');
+    await context.close();
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1});
