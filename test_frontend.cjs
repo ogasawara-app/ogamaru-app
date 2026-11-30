@@ -305,7 +305,7 @@ run("state.liveData.hahajima_live_rows[0].departure='11:00';state.liveData.hahaj
 assert.equal(run('coveredHahaNotice(actualFixture,hahaLiveStatus(),getTodayStr())'),false);
 assert.ok(html.includes('ホーム画面にアプリとして追加'));
 assert.ok(html.includes('id="homeInstallPanel" class="text-center"'));
-assert.ok(html.includes('manifest.json?v=12'));
+assert.ok(html.includes('manifest.json?v=13'));
 const manifest=JSON.parse(fs.readFileSync('manifest.json','utf8'));
 assert.equal(manifest.id,manifest.start_url);
 for(const size of [192,512]){
@@ -419,3 +419,19 @@ assert.ok(run("hahaDepartures({out:'欠航・運休',changedDirections:['out']})
 run("state.syncOK=true;state.liveData.updated_iso=new Date().toISOString();state.liveData.source_status.hahajima_operator='ok';state.liveData.hahajima_status={target_date:getTodayStr(),is_alert:'true',status:'父島発11:00に変更'};state.liveData.hahajima_live_rows=[{target_date:getTodayStr(),direction:'out',departure:'11:00',is_alert:true,cancelled:false},{target_date:getTodayStr(),direction:'back',departure:'14:00',is_alert:false,cancelled:false}]");
 assert.equal(run("applyHahaLive(getTodayStr(),{out:'7:30 → 9:30',back:'14:00 → 16:00'}).changedDirections.join(',')"),'out');
 console.log('Departure-only and changed-leg display assertions passed');
+
+context.URL=URL;
+assert.equal(manifest.name,'おがカレ');
+assert.equal(manifest.short_name,'おがカレ');
+assert.ok(html.includes('name="apple-mobile-web-app-title" content="おがカレ"'));
+assert.ok(html.includes('<a id="ogaStatusDetailBtn"'));
+assert.ok(html.includes('<a id="hahaStatusDetailBtn"'));
+assert.ok(!html.includes('運航変更情報あり・公式確認'));
+assert.ok(!html.includes('※予定表です。'));
+assert.ok(!html.includes('船の位置は予定に基づく表示です。'));
+assert.equal(run("homeOfficialDetailUrls(null,{status:'父島発11:00に変更',is_alert:'true',target_date:'2026-11-30',source_url:'https://www.tokaikisen.co.jp/schedule/'},'2026-11-30',[],[]).haha"),'https://www.tokaikisen.co.jp/schedule/');
+assert.equal(run("homeOfficialDetailUrls(null,null,'2026-11-30',[{title:'ははじま丸の変更',target_dates:['2026-12-01'],url:'https://example.com/haha'}],[]).haha"),'https://example.com/haha');
+assert.equal(run("homeOfficialDetailUrls({title:'おが丸変更',targetDates:['2026-12-01'],url:'https://example.com/oga'},null,'2026-11-30',[],[]).oga"),'https://example.com/oga');
+assert.equal(run("homeOfficialDetailUrls(null,null,'2026-11-30',[{title:'ははじま丸の変更',target_dates:['2026-11-29'],url:'https://example.com/old'}],[]).haha"),'https://www.tokaikisen.co.jp/schedule/');
+assert.equal(run("homeOfficialDetailUrls(null,null,'2026-11-30',[{title:'ははじま丸の変更',target_dates:['2026-12-01'],url:'javascript:alert(1)'}],[]).haha"),'https://www.tokaikisen.co.jp/schedule/');
+console.log('Official source link, compact warnings and launcher name assertions passed');
