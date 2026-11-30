@@ -112,16 +112,17 @@ assert.equal(run("applyHahaLive(getTodayStr(),{out:'7:30 → 9:30'}).out"),'欠�
 run("state.syncOK=false");
 assert.equal(run("hahaLiveStatus()"),null);
 assert.equal(run("hahaLiveRows(getTodayStr()).length"),0);
-assert.ok(run("hahaDisplayAlert().status").includes('最新未確認'));
+assert.ok(!run("hahaDisplayAlert().status").includes('最新未確認'));
+assert.equal(run('hahaDisplayAlert().stale'),true);
 assert.ok(run("hahaDisplayAlert().status").includes('11:00'));
 run("state.syncOK=true;state.liveData.updated_iso=new Date(Date.now()-66*60000).toISOString()");
 assert.equal(run("hahaLiveStatus()"),null);
-assert.ok(run("hahaDisplayAlert().status").includes('前回情報'));
+assert.ok(run("hahaDisplayAlert().status").includes('前回：'));
 assert.equal(run("hahaLiveRows(getTodayStr()).length"),0);
 run("state.liveData.hahajima_status.is_alert='false'");
 assert.equal(run("hahaDisplayAlert()"),null);
 run("state.liveData.hahajima_status.is_alert='true';state.liveData.updated_iso=new Date().toISOString()");
-assert.ok(!run("hahaDisplayAlert().status").includes('前回情報'));
+assert.ok(!run("hahaDisplayAlert().status").includes('前回：'));
 run("state.syncOK=true;state.liveData.hahajima_status.target_date='2000-01-01'");
 assert.equal(run("hahaDisplayAlert()"),null);
 assert.equal(run("hahaLiveStatus()"),null);
@@ -322,3 +323,48 @@ assert.ok(html.includes('id="homeInstallBtn"'));
 
 assert.ok(html.includes('id="mainScroll" class="flex-1 min-h-0'));
 assert.ok(html.includes('<nav class="shrink-0'));
+
+assert.equal(run("updateTimestampText({updated_iso:'2026-11-30T01:27:00Z'})"),'最終更新：11/30 10:27');
+assert.equal(run("updateTimestampText({updated_iso:'2026-11-30T16:01:00Z'})"),'最終更新：12/1 01:01');
+assert.equal(run("updateTimestampText(null)"),'最終更新：—');
+assert.equal(run("refreshResultText('a','b',true)"),'更新データを取得しました');
+assert.equal(run("refreshResultText('a','a',true)"),'新しい更新データはありません');
+assert.equal(run("refreshResultText('a','a',false)"),'更新できませんでした');
+assert.ok(!html.includes('<!-- Home Screen Install Guide -->'));
+assert.ok(!html.includes('data-haha-filter='));
+assert.ok(!html.includes('この端末に自動保存'));
+assert.ok(!html.includes('自動保存済み'));
+assert.ok(html.includes('未保存・端末の保存設定を確認'));
+assert.ok(html.includes('id="manualRefreshBtn"'));
+assert.ok(html.includes('id="homeInstallBtn"'));
+assert.ok(html.includes("cache: 'no-store'"));
+const refreshSource=app.slice(app.indexOf('    let scheduleSyncPromise=null;'),app.indexOf("    document.getElementById('calPrevMonth').addEventListener"));
+assert.ok(refreshSource.includes('manualRefreshBtn'));
+const refreshBtn={disabled:false,addEventListener(_name,fn){this.click=fn}};
+const refreshLabel={textContent:'更新'};
+const refreshFixture={updated_iso:'2026-11-30T01:27:00Z',source_status:{},alerts:[]};
+const refreshContext=vm.createContext({
+  state:{liveData:{updated_iso:'2026-11-30T00:17:00Z'},syncOK:false},SCENARIOS:{},
+  refreshCurrentDate(){},getTodayStr(){return '2026-11-30'},ogaNotices(){return []},currentNotices(){return []},nextSummaryWarning(){return false},applyCurrentScenario(){},
+  document:{getElementById:id=>id==='manualRefreshBtn'?refreshBtn:refreshLabel},
+  refreshResultText:(before,after,ok)=>!ok?'failed':before===after?'same':'new',
+  showToast(msg){refreshContext.result=msg},
+  fetch:async()=>({ok:true,json:async()=>refreshFixture,headers:{get(){return null}}})
+});
+vm.runInContext(refreshSource,refreshContext);
+(async()=>{
+  const first=refreshBtn.click();
+  assert.equal(refreshBtn.disabled,true);
+  assert.equal(refreshLabel.textContent,'更新中…');
+  await first;
+  assert.equal(refreshContext.result,'new');
+  assert.equal(refreshBtn.disabled,false);
+  assert.equal(refreshLabel.textContent,'更新');
+  await refreshBtn.click();
+  assert.equal(refreshContext.result,'same');
+  refreshContext.fetch=async()=>{throw Error('offline')};
+  await refreshBtn.click();
+  assert.equal(refreshContext.result,'failed');
+  assert.equal(refreshContext.state.liveData.updated_iso,refreshFixture.updated_iso);
+  console.log('Manual refresh and last-update display assertions passed');
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -177,9 +177,10 @@
         </div>
       </div>
 
-      <p id="syncWarningNote" class="hidden text-center text-[11px] text-amber-700 font-medium pt-0.5">
-        ※最新情報の取得を確認できていません（予定ダイヤを表示中）
-      </p>
+      <div class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px]">
+        <span id="syncWarningNote" class="text-slate-500" role="status" aria-live="polite">最終更新：—</span>
+        <button type="button" id="manualRefreshBtn" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-600 disabled:opacity-50" aria-label="運航情報を手動更新"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i><span id="manualRefreshLabel">更新</span></button>
+      </div>
       <div id="homeStartupSettings" class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs font-semibold text-slate-600 pt-1" role="group" aria-label="起動時の初期表示画面">
         <span>起動時の初期表示画面：</span>
         <div class="inline-flex flex-wrap justify-center gap-1">
@@ -249,7 +250,7 @@
         <div class="mt-3 pt-3 border-t border-slate-100">
           <div class="flex items-center justify-between gap-2 mb-1.5">
             <label for="dayMemo" class="text-xs sm:text-sm font-bold text-slate-700">予定メモ</label>
-            <span id="memoStatus" role="status" aria-live="polite" class="text-[10px] text-slate-500">この端末に保存</span>
+            <span id="memoStatus" role="status" aria-live="polite" class="text-[10px] text-slate-500"></span>
           </div>
           <textarea id="dayMemo" rows="2" maxlength="1000"  class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-400 resize-y" style="box-sizing:border-box; min-height:3.5rem; font-size:16px"></textarea>
         </div>
@@ -289,13 +290,6 @@
           <a href="https://www.tokaikisen.co.jp/schedule/" target="_blank" rel="noopener noreferrer" class="text-[11px] text-teal-700 underline shrink-0">公式確認</a>
         </div>
 
-        <!-- Quick Filter -->
-        <div class="flex items-center gap-2 mb-3 overflow-x-auto no-scrollbar pb-1">
-          <button type="button" data-haha-filter="all" class="haha-filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-teal-600 text-white shrink-0">すべて</button>
-          <button type="button" data-haha-filter="ogamaru" class="haha-filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 shrink-0">おが丸入出港日のみ</button>
-          <button type="button" data-haha-filter="cancel" class="haha-filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 shrink-0">運休日</button>
-        </div>
-
         <div class="flex items-center gap-2 mb-2 text-xs">
           <button type="button" id="hahaTodayBtn" class="px-3 py-1.5 rounded-lg bg-teal-600 text-white font-bold">今日</button>
           <div class="flex ml-auto rounded-lg border border-slate-200 p-0.5">
@@ -307,7 +301,7 @@
         <div id="hahaMemoPanel" class="hidden mt-3 pt-3 border-t border-slate-100">
           <div class="flex items-center justify-between gap-2 mb-1.5">
             <label for="hahaDayMemo" class="text-xs sm:text-sm font-bold text-slate-700">予定メモ</label>
-            <span id="hahaMemoStatus" role="status" aria-live="polite" class="text-[10px] text-slate-500">この端末に自動保存</span>
+            <span id="hahaMemoStatus" role="status" aria-live="polite" class="text-[10px] text-slate-500"></span>
           </div>
           <textarea id="hahaDayMemo" rows="2" maxlength="1000" class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-400 resize-y" style="box-sizing:border-box; min-height:3.5rem; font-size:16px"></textarea>
         </div>
@@ -358,18 +352,6 @@
             <button type="button" data-start-tab="calendar" class="start-tab-btn px-2 py-2 rounded-xl text-xs font-bold border transition text-center">カレンダー</button>
             <button type="button" data-start-tab="hahajima" class="start-tab-btn px-2 py-2 rounded-xl text-xs font-bold border transition text-center">ははじま丸</button>
           </div>
-        </div>
-
-        <!-- Home Screen Install Guide -->
-        <div class="space-y-1.5 pt-1">
-          <h3 class="font-bold text-slate-900 flex items-center gap-1.5">
-            <i data-lucide="smartphone" class="w-4 h-4 text-sky-600"></i>
-            <span>ホーム画面に追加してアプリのように使う</span>
-          </h3>
-          <ul class="text-xs leading-relaxed space-y-1 text-slate-600 list-disc pl-4">
-            <li><strong>iPhone (Safari)：</strong>画面下の共有ボタン（□に↑）→「ホーム画面に追加」</li>
-            <li><strong>Android (Chrome)：</strong>右上のメニュー（⋮）→「アプリをインストール」または「ホーム画面に追加」</li>
-          </ul>
         </div>
 
         <!-- Terms & Privacy -->
@@ -594,7 +576,7 @@
       else memoDate = date;
       const problem = readMemos() === null || Object.prototype.hasOwnProperty.call(memoDrafts,date);
       if (!isHaha) memoStorageProblem = problem;
-      status.textContent = problem ? '未保存・端末の保存設定を確認' : 'この端末に自動保存';
+      status.textContent = problem ? '未保存・端末の保存設定を確認' : '';
       status.classList.toggle('text-rose-700', problem);
     }
     function handleMemoInput(kind, value) {
@@ -603,7 +585,7 @@
       const saved = saveMemo(date,value);
       updateMemoPreview(date);
       const status = document.getElementById(kind==='haha'?'hahaMemoStatus':'memoStatus');
-      status.textContent = saved ? '自動保存済み' : '未保存・端末の保存設定を確認';
+      status.textContent = saved ? '' : '未保存・端末の保存設定を確認';
       status.classList.toggle('text-rose-700', !saved);
       return saved;
     }
@@ -695,9 +677,9 @@
     }
     function hahaDisplayAlert() {
       const live=hahaLiveStatus();
-      if (live) return live;
+      if (live) return {...live,status:live.status?.replace(/（最新未確認）/g,'')};
       const previous=lastHahaAlert();
-      return previous ? {...previous,status:'前回情報：'+previous.status+'（最新未確認）'} : null;
+      return previous ? {...previous,status:'前回：'+previous.status.replace(/（最新未確認）/g,''),stale:true} : null;
     }
     function hahaLiveRows(date) {
       if (date!==getTodayStr() || !dataFresh() || !sourceOK('hahajima_operator')) return [];
@@ -928,6 +910,7 @@
       const hahaBannerText = document.getElementById('hahaBannerText');
       const hahaBannerDot = document.getElementById('hahaBannerDot');
 
+      renderUpdateTimestamp();
       const activeChange = SCENARIOS[state.scenario];
       const hasOgaAlert = Boolean(activeChange);
       const ogaUnknown = !ogaConfirmed() || state.liveData?.notice_schema !== 1;
@@ -935,7 +918,7 @@
 
       // Hahajima live status from JSON
       const hahaStatusObj = hahaDisplayAlert();
-      let hahaStatusStr = !dataFresh() && state.liveData ? '更新待ち（最新未確認）' : '確認不能';
+      let hahaStatusStr = !dataFresh() && state.liveData ? '—' : '確認不能';
       if (hahaStatusObj && hahaStatusObj.status) {
         hahaStatusStr = hahaStatusObj.status;
       }
@@ -971,10 +954,10 @@
         ogaDetailBtn.classList.remove('hidden');
       } else if (ogaUnknown) {
         ogaDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0 mt-1.5';
-        ogaText.textContent = !dataFresh() && state.liveData ? '更新待ち（最新未確認）' : '確認不能（一部情報未取得）';
+        ogaText.textContent = !dataFresh() && state.liveData ? '—' : '確認不能（一部情報未取得）';
         ogaText.className = 'text-sm font-bold text-amber-900';
-        ogaDetailText.textContent = '公式サイトで最新情報を確認してください。';
-        ogaDetailText.classList.remove('hidden');
+        ogaDetailText.textContent = '';
+        ogaDetailText.classList.add('hidden');
         ogaDetailBtn.classList.add('hidden');
       } else if (hasUnresolved) {
         ogaDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0 mt-1.5';
@@ -1022,11 +1005,11 @@
         if (hahaBannerDot) hahaBannerDot.className = 'w-2 h-2 rounded-full bg-rose-600 shrink-0 animate-pulse';
       } else {
         hahaDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0 mt-1.5';
-        hahaText.textContent = hahaStatusStr === '更新待ち（最新未確認）' ? hahaStatusStr : '確認不能（公式サイト要確認）';
+        hahaText.textContent = hahaStatusStr === '—' ? '—' : '確認不能（公式サイト要確認）';
         hahaText.className = 'text-xs sm:text-sm font-bold text-amber-900';
         if (hahaBanner) hahaBanner.className = 'mb-3 rounded-2xl bg-amber-50/80 border border-amber-300 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs';
         if (hahaBannerText) {
-          hahaBannerText.textContent = hahaStatusStr === '更新待ち（最新未確認）' ? hahaStatusStr : '確認不能（公式サイト要確認）';
+          hahaBannerText.textContent = hahaStatusStr === '—' ? '—' : '確認不能（公式サイト要確認）';
           hahaBannerText.className = 'font-bold text-amber-900';
         }
         if (hahaBannerDot) hahaBannerDot.className = 'w-2 h-2 rounded-full bg-amber-500 shrink-0';
@@ -1496,14 +1479,6 @@
       const list = document.getElementById('hahajimaList');
       list.innerHTML = '';
 
-      document.querySelectorAll('.haha-filter-btn').forEach(btn => {
-        if (btn.dataset.hahaFilter === state.hahaFilter) {
-          btn.className = 'haha-filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-teal-600 text-white shrink-0';
-        } else {
-          btn.className = 'haha-filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 shrink-0 hover:bg-slate-200';
-        }
-      });
-
       document.querySelectorAll('[data-haha-view]').forEach(btn=>{
         const active=btn.dataset.hahaView===state.hahaView;
         btn.className='px-3 py-1 rounded-md '+(active?'bg-teal-600 text-white font-bold':'text-slate-600');
@@ -1643,6 +1618,25 @@
       if (state.tab === 'changes') renderChanges();
     }
 
+    function updateTimestampText(data) {
+      const ms=Date.parse(data?.updated_iso);
+      if(!Number.isFinite(ms)) return '最終更新：—';
+      const jst=new Date(ms+9*3600000);
+      return '最終更新：'+(jst.getUTCMonth()+1)+'/'+jst.getUTCDate()+' '+String(jst.getUTCHours()).padStart(2,'0')+':'+String(jst.getUTCMinutes()).padStart(2,'0');
+    }
+    function renderUpdateTimestamp() {
+      const el=document.getElementById('syncWarningNote');
+      if(!el)return;
+      el.textContent=updateTimestampText(state.liveData);
+      const warning=!ogaConfirmed() || !hahaLiveStatus() || hahaLiveStatus().status==='確認不能' || hahaLiveStatus().stale===true;
+      el.className='text-[11px] '+(warning?'text-amber-700 font-medium':'text-slate-500');
+      el.title=warning?'最終取得したデータの日時です。公式情報をご確認ください。':'公式情報の最終取得日時（日本時間）';
+    }
+    function refreshResultText(before,after,ok) {
+      if(!ok)return '更新できませんでした';
+      if(!after || before===after)return '新しい更新データはありません';
+      return '更新データを取得しました';
+    }
     function getStartTab() {
       try {
         const value = localStorage.getItem('ogamaru_start_tab');
@@ -1748,9 +1742,13 @@
       btn.addEventListener('click', () => switchTab(btn.dataset.goto));
     });
 
-    async function syncScheduleData() {
+    let scheduleSyncPromise=null;
+    function syncScheduleData() {
+      if(!scheduleSyncPromise) scheduleSyncPromise=fetchScheduleData().finally(()=>{scheduleSyncPromise=null;});
+      return scheduleSyncPromise;
+    }
+    async function fetchScheduleData() {
       refreshCurrentDate();
-      const warnEl = document.getElementById('syncWarningNote');
       try {
         const resp = await fetch(`./schedule_data.json?t=${Date.now()}`, { cache: 'no-store' });
         if (!resp.ok) throw new Error('not_found');
@@ -1758,11 +1756,6 @@
         if (!data || !Array.isArray(data.alerts) || !data.source_status || !Number.isFinite(Date.parse(data.updated_iso))) throw new Error('invalid_data');
         state.liveData = data;
         state.syncOK = resp.headers.get('X-Ogamaru-Offline') !== '1';
-        if (warnEl) {
-          warnEl.textContent = `※更新待ち・一部未確認（最終取得: ${data.updated_at || '不明'}）`;
-          warnEl.classList.toggle('hidden', ogaConfirmed() && hahaLiveStatus() && hahaLiveStatus().status !== '確認不能');
-        }
-
         const ov = data.schema_version === 2 && data.parsed_override?.target_date >= getTodayStr() ? data.parsed_override : null;
         const topAlert = ogaNotices(currentNotices(data))[0] || null;
         if (topAlert || ov || nextSummaryWarning(data)) {
@@ -1783,15 +1776,27 @@
           SCENARIOS.live = null;
         }
         applyCurrentScenario();
+        return state.syncOK;
       } catch (err) {
         state.syncOK = false;
-        if (warnEl) {
-          warnEl.textContent = '※最新情報の取得を確認できていません（予定ダイヤを表示中）';
-          warnEl.classList.remove('hidden');
-        }
         applyCurrentScenario();
+        return false;
       }
     }
+    document.getElementById('manualRefreshBtn').addEventListener('click',async()=>{
+      const btn=document.getElementById('manualRefreshBtn');
+      const label=document.getElementById('manualRefreshLabel');
+      const before=state.liveData?.updated_iso;
+      btn.disabled=true;
+      label.textContent='更新中…';
+      try {
+        const ok=await syncScheduleData();
+        showToast(refreshResultText(before,state.liveData?.updated_iso,ok));
+      } finally {
+        btn.disabled=false;
+        label.textContent='更新';
+      }
+    });
 
     document.getElementById('calPrevMonth').addEventListener('click', () => {
       if (state.calYear * 12 + state.calMonth <= 2026 * 12 + 11) return;
@@ -1821,13 +1826,6 @@
       state.hahaMonth = e.target.value;
       state.hahaSelected = state.simDate.startsWith(state.hahaMonth) ? state.simDate : state.hahaMonth+'-01';
       renderHahajima();
-    });
-
-    document.querySelectorAll('.haha-filter-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.hahaFilter = btn.dataset.hahaFilter;
-        renderHahajima();
-      });
     });
 
     function renderArchiveTable() {
