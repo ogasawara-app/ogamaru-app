@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="35" />
+  <meta name="ogacale-release" content="36" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -914,18 +914,70 @@
       if (!Number.isFinite(Date.parse(state.liveData.updated_iso))) return null;
       return h;
     }
+    // Retire a timed change only when a same-day official notice explicitly
+    // pairs its changed departure with an arrival AND the operator row agrees.
+    // An elapsed planned arrival is not proof of actual arrival.
+    function hahaTimeMinutes(value) {
+      const m=String(value||'').match(/^(\d{1,2}):(\d{2})$/);
+      return m&&Number(m[1])<24&&Number(m[2])<60?Number(m[1])*60+Number(m[2]):null;
+    }
+    function completedHahaNotice(n,data=state.liveData,today=getTodayStr(),clock=getJstTimeStr()) {
+      if(noticeShip(n)!=='haha'||n.target_dates?.length!==1||n.target_dates[0]!==today||data?.source_status?.hahajima_operator!=='ok'||data?.hahajima_status?.stale)return null;
+      const direction=String(n.title||'').match(/(父島|母島)発(?:時刻)?変更/);
+      if(!direction)return null;
+      const port=direction[1], dest=port==='父島'?'母島':'父島';
+      const body=String(n.body||'').normalize('NFKC');
+      const time='(?:(午前|午後)\\s*)?(\\d{1,2})(?::|時)\\s*(\\d{2})分?';
+      const pair=body.match(new RegExp(port+'発(?:時刻)?\\s*を\\s*'+time+'\\s*\\(\\s*'+dest+'着\\s*'+time+'\\s*\\)\\s*(?:に|へ)'));
+      if(!pair)return null;
+      const minutes=(amp,h,m)=>{
+        let hour=Number(h),minute=Number(m);
+        if(amp&&(hour<1||hour>12))return null;
+        if(amp==='午前')hour%=12;
+        if(amp==='午後')hour=hour%12+12;
+        return hour<24&&minute<60?hour*60+minute:null;
+      };
+      const dep=minutes(...pair.slice(1,4)),arr=minutes(...pair.slice(4,7)),now=hahaTimeMinutes(clock);
+      if(dep===null||arr===null||now===null||arr<=dep||now<arr+30)return null;
+      const dir=port==='父島'?'out':'back';
+      const rows=(data.hahajima_live_rows||[]).filter(r=>r.target_date===today&&r.direction===dir);
+      if(rows.length!==1||!rows[0].is_alert||rows[0].cancelled||hahaTimeMinutes(rows[0].departure)!==dep)return null;
+      // Do not suppress another active warning or ambiguous operator row.
+      if(/欠航|運休|未定|条件付|抜港|中止|確認|相違|複数便/.test(String(rows[0].status||'')+' '+String(rows[0].remarks||'')))return null;
+      return {direction:dir,departure:rows[0].departure};
+    }
+    function completedHahaNotices(data=state.liveData,today=getTodayStr(),clock=getJstTimeStr()) {
+      return (data?.alerts||[]).filter(n=>completedHahaNotice(n,data,today,clock));
+    }
+    function completedHahaLegs(data=state.liveData,today=getTodayStr(),clock=getJstTimeStr()) {
+      return completedHahaNotices(data,today,clock).map(n=>completedHahaNotice(n,data,today,clock));
+    }
+    function activeHahaStatus(h,data=state.liveData,today=getTodayStr(),clock=getJstTimeStr()) {
+      if(h?.target_date!==today||h.is_alert!=='true'||h.stale)return h;
+      const done=completedHahaLegs(data,today,clock);
+      if(!done.length)return h;
+      const parts=String(h.status||'').split('／');
+      const remaining=parts.filter(part=>!done.some(leg=>{
+        const m=part.match(/^(父島|母島)発\s*(\d{1,2}:\d{2})（変更情報あり）$/);
+        return m&&(m[1]==='父島'?'out':'back')===leg.direction&&hahaTimeMinutes(m[2])===hahaTimeMinutes(leg.departure);
+      }));
+      if(remaining.length===parts.length)return h;
+      return remaining.length?{...h,status:remaining.join('／')}:{...h,status:'変更情報なし',is_alert:'false'};
+    }
     function hahaDisplayAlert() {
       const live=hahaLiveStatus();
-      if (live) return {...live,status:live.status?.replace(/（最新未確認）/g,'')};
+      if (live) { const active=activeHahaStatus(live); return {...active,status:active.status?.replace(/（最新未確認）/g,'')}; }
       const previous=lastHahaAlert();
-      return previous ? {...previous,status:'前回：'+previous.status.replace(/（最新未確認）/g,''),stale:true} : null;
+      const active=activeHahaStatus(previous);
+      return active?.is_alert==='true' ? {...active,status:'前回：'+active.status.replace(/（最新未確認）/g,''),stale:true} : null;
     }
     function hahaLiveRows(date) {
       if (date!==getTodayStr() || !dataFresh() || !sourceOK('hahajima_operator')) return [];
       return (state.liveData?.hahajima_live_rows || []).filter(r=>r.target_date===date && ['out','back'].includes(r.direction));
     }
     function applyHahaLive(date,haha) {
-      const rows=hahaLiveRows(date), status=hahaLiveStatus();
+      const rows=hahaLiveRows(date), status=activeHahaStatus(hahaLiveStatus());
+      const done=date===getTodayStr()?completedHahaLegs():[];
       if(!rows.length && !(date===getTodayStr() && status?.is_alert==='true')) return haha;
       const result={...haha,changedDirections:[]};
       for(const row of rows){
@@ -936,6 +988,7 @@
           const normalized=original.replace(/^(\d):/,'0$1:');
           if(row.is_alert || normalized!==row.departure){
             result[direction]=row.departure+'発（着時刻未確認）';
+            if(done.some(leg=>leg.direction===direction&&leg.departure===row.departure)){result.status='special';continue;}
             result.liveChanged=true;
             result.changedDirections.push(direction);
           }
@@ -951,7 +1004,7 @@
     }
     function currentNotices(data = state.liveData) {
       if (data?.notice_schema !== 1) return [];
-      return (data.alerts || []).filter(n => n.target_dates?.some(d => d >= getTodayStr()));
+      return (data.alerts || []).filter(n => n.target_dates?.some(d => d >= getTodayStr()) && !completedHahaNotice(n,data));
     }
     function unresolvedNotices(data = state.liveData) {
       return data?.notice_schema === 1 ? (data.unresolved_notices || []) : (data?.alerts || []);
@@ -1158,7 +1211,7 @@
       return [operationDateLabel(dates,today),summary].filter(Boolean).join(' ');
     }
     function alertStatus(h) {
-      return Boolean(h?.status && h.status!=='通常運航' && h.status!=='確認不能' && (h.is_alert==='true'||/欠航|運休|変更|繰り上げ|繰り下げ|条件付|遅延|延発|抜港/.test(h.status)));
+      return Boolean(h?.status && h.status!=='通常運航' && h.status!=='変更情報なし' && h.status!=='確認不能' && (h.is_alert==='true'||/欠航|運休|変更|繰り上げ|繰り下げ|条件付|遅延|延発|抜港/.test(h.status)));
     }
     function datedHahaAlert(h,today=getTodayStr()) {
       const summary=String(h?.status||'')
@@ -1171,7 +1224,7 @@
       if(datedHahaAlert(h,today))lines.push({date:h.target_date||'',text:datedHahaAlert(h,today)});
       for(const n of notices){
         const dates=(n.target_dates||[]).filter(d=>validOperationDate(d)&&d>=today).sort();
-        if(!dates.length||coveredHahaNotice(n,h,today))continue;
+        if(!dates.length||completedHahaNotice(n,state.liveData,today)||coveredHahaNotice(n,h,today))continue;
         const change=compactNoticeChange(n).replace(/^ははじま丸\s+/,'').replace(/(父島発|母島発)\s+(?=\d{1,2}:\d{2})/g,'$1');
         lines.push({date:dates[0],text:withOperationDate(dates,today,change)});
       }
@@ -1253,7 +1306,7 @@
       const hahaLines=hahaChangeLines(hahaStatusObj);
       const isHahaAlert=hahaLines.length>0;
       if(isHahaAlert)hahaStatusStr=hahaLines.join('\n');
-      const isHahaNormal = hahaStatusStr === '通常運航';
+      const isHahaNormal = ['通常運航','変更情報なし'].includes(hahaStatusStr);
 
       if (hasOgaAlert || isHahaAlert) {
         box.className = 'rounded-2xl bg-rose-50/90 border-2 border-rose-300 px-4 py-3 shadow-xs space-y-2';
@@ -1311,11 +1364,11 @@
         if (hahaBannerDot) hahaBannerDot.className = 'w-2 h-2 rounded-full bg-slate-500 shrink-0';
       } else if (isHahaNormal) {
         hahaDot.className = 'w-2.5 h-2.5 rounded-full bg-teal-600 shrink-0 mt-1.5';
-        hahaText.textContent = '通常運航';
+        hahaText.textContent = hahaStatusStr;
         hahaText.className = 'text-sm font-extrabold text-teal-950';
         if (hahaBanner) hahaBanner.className = 'mb-3 rounded-2xl bg-teal-50/80 border border-teal-200 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs';
         if (hahaBannerText) {
-          hahaBannerText.textContent = '通常運航';
+          hahaBannerText.textContent = hahaStatusStr;
           hahaBannerText.className = 'font-extrabold text-teal-800';
         }
         if (hahaBannerDot) hahaBannerDot.className = 'w-2 h-2 rounded-full bg-teal-600 shrink-0';
@@ -1740,7 +1793,7 @@
       if (other.length) html += '<div class="divide-y divide-slate-100">'+compactNoticeRows(other).map(row=>compactNoticeRow(row,today)).join('')+'</div>';
       const pending = unresolvedNotices();
       if (pending.length) html += '<details class="space-y-2"><summary class="text-xs font-medium text-amber-800">対象日未判定のお知らせ（'+pending.length+'件）</summary>' + compactNoticeRows(pending).map(compactNoticeRow).join('') + '</details>';
-      const history = state.liveData?.notice_history || [];
+      const history = [...(state.liveData?.notice_history || []),...completedHahaNotices()];
       if (history.length) html += '<details class="space-y-1 pt-2 border-t border-slate-100"><summary class="font-bold text-xs text-slate-600">過去の変更</summary><p class="text-[10px] text-slate-500">公式発表の記録（運航実績ではありません）</p>'+compactNoticeRows(history).map(compactNoticeRow).join('')+'</details>';
       feed.innerHTML = html;
       window.lucide?.createIcons();
@@ -2383,9 +2436,10 @@
     syncScheduleData();
     setInterval(() => {
       refreshCurrentDate();
-      if (state.tab === 'home') renderHome();
-      else if (state.tab === 'changes') renderChanges();
-      else if (state.tab === 'hahajima') renderOperationStatus();
+      renderHome();
+      if (state.tab === 'changes') renderChanges();
+      else if (state.tab === 'hahajima') renderHahajima();
+      else if (state.tab === 'calendar') renderCalendar();
     }, 60 * 1000);
     setInterval(syncScheduleData, 2 * 60 * 1000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) syncScheduleData(); });
