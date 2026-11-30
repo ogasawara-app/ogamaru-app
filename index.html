@@ -4,7 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>おが丸・はは丸 入出港カレンダー（非公式）</title>
+  <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
+  <meta name="ogacale-release" content="31" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -2072,6 +2074,125 @@
     }
 
     // =========================================================================
+    // App releases are separate from the frequently changing schedule JSON.
+    // Bump the release marker together with CACHE_NAME in sw.js for each release.
+    const APP_RESUME_KEY='ogacale_update_resume_v1';
+    let pendingAppRelease=0;
+    let appCheckPromise=null;
+    let lastAppCheck=0;
+    let lastAppInteraction=0;
+    let appReloading=false;
+    let appWorkerRegistration=null;
+    let appTouchCount=0;
+    let lastAppReloadAttempt=null;
+
+    function parseAppRelease(html) {
+      const match=String(html||'').match(/<meta\s+name="ogacale-release"\s+content="(\d+)"\s*\/?>/);
+      return match?Number(match[1]):0;
+    }
+    function currentAppRelease() {
+      return Number(document.querySelector('meta[name="ogacale-release"]')?.content)||0;
+    }
+    function updateReloadAllowed({visible,online,memoOpen,drafts,settingsOpen,touchActive,idle}) {
+      return visible&&online&&!memoOpen&&!drafts&&!settingsOpen&&!touchActive&&idle;
+    }
+    function updateResumeState() {
+      return {tab:state.tab,calYear:state.calYear,calMonth:state.calMonth,selectedDate:state.selectedDate,
+        hahaMonth:state.hahaMonth,hahaView:state.hahaView,hahaSelected:state.hahaSelected,hahaFilter:state.hahaFilter};
+    }
+    function restoreUpdateView() {
+      let resume;
+      try {
+        const raw=sessionStorage.getItem(APP_RESUME_KEY);
+        if(!raw)return null;
+        resume=JSON.parse(raw);
+        sessionStorage.removeItem(APP_RESUME_KEY);
+      }catch(_){return null;}
+      if(!resume||!Number.isFinite(resume.at)||Date.now()-resume.at>10*60*1000||Date.now()<resume.at)return null;
+      lastAppReloadAttempt={release:resume.release,at:resume.at};
+      const view=resume.view;
+      if(!view||!TAB_ORDER.includes(view.tab))return null;
+      const month=String(view.calYear)+'-'+String(view.calMonth).padStart(2,'0');
+      if(/^\d{4}-\d{2}$/.test(month)&&month>='2026-11'&&month<='2027-04'){
+        state.calYear=Number(view.calYear);state.calMonth=Number(view.calMonth);
+      }
+      if(validOperationDate(view.selectedDate))state.selectedDate=view.selectedDate;
+      if(/^\d{4}-\d{2}$/.test(view.hahaMonth||'')&&view.hahaMonth>='2026-11'&&view.hahaMonth<='2027-04')state.hahaMonth=view.hahaMonth;
+      if(['calendar','list'].includes(view.hahaView))state.hahaView=view.hahaView;
+      if(validOperationDate(view.hahaSelected))state.hahaSelected=view.hahaSelected;
+      if(['all','ogamaru','cancel'].includes(view.hahaFilter))state.hahaFilter=view.hahaFilter;
+      return view.tab;
+    }
+    function tryApplyAppUpdate() {
+      if(appReloading||pendingAppRelease<=currentAppRelease()||!pendingAppRelease)return false;
+      const now=Date.now();
+      if(lastAppReloadAttempt?.release===pendingAppRelease&&now-lastAppReloadAttempt.at<2*60*1000)return false;
+      if(!updateReloadAllowed({
+        visible:!document.hidden,online:navigator.onLine!==false,
+        memoOpen:Boolean(fullMemoDate||document.getElementById('memoFullDialog')?.open),
+        drafts:Object.keys(memoDrafts).length>0,
+        settingsOpen:!document.getElementById('infoModal')?.classList.contains('hidden'),
+        touchActive:appTouchCount>0,idle:now-lastAppInteraction>=1800
+      }))return false;
+      // Never reload if the current screen cannot be preserved.
+      try {
+        sessionStorage.setItem(APP_RESUME_KEY,JSON.stringify({at:now,release:pendingAppRelease,view:updateResumeState()}));
+      }catch(_){return false;}
+      appReloading=true;
+      location.reload();
+      return true;
+    }
+    function checkAppRelease(force=false) {
+      if(appCheckPromise)return appCheckPromise;
+      if(document.hidden||navigator.onLine===false)return Promise.resolve(false);
+      if(!force&&Date.now()-lastAppCheck<30*1000)return Promise.resolve(false);
+      lastAppCheck=Date.now();
+      // Ask the browser to check sw.js too, even for an already installed app.
+      if(appWorkerRegistration)appWorkerRegistration.update().catch(()=>{});
+      appCheckPromise=(async()=>{
+        const abort=new AbortController();
+        const timer=setTimeout(()=>abort.abort(),12000);
+        try {
+          // The service worker deliberately does not cache this verification request.
+          const res=await fetch('./index.html?app-update-check=1',{cache:'no-store',signal:abort.signal});
+          if(!res.ok)return false;
+          const release=parseAppRelease(await res.text());
+          if(release>currentAppRelease()){
+            pendingAppRelease=release;
+            tryApplyAppUpdate();
+            return true;
+          }
+          // Don't reload a previously seen release if it is no longer served.
+          pendingAppRelease=0;
+          return false;
+        }catch(_){return false;}
+        finally{clearTimeout(timer);}
+      })().finally(()=>{appCheckPromise=null;});
+      return appCheckPromise;
+    }
+    function initAppUpdates() {
+      if('serviceWorker' in navigator){
+        navigator.serviceWorker.addEventListener('controllerchange',()=>checkAppRelease(true));
+        navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{
+          appWorkerRegistration=reg;
+          reg.update().catch(()=>{});
+        }).catch(()=>{});
+      }
+      for(const type of ['pointerdown','keydown','input','scroll']){
+        document.addEventListener(type,()=>{lastAppInteraction=Date.now();},{passive:true,capture:true});
+      }
+      for(const type of ['touchstart','touchend','touchcancel']){
+        document.addEventListener(type,e=>{appTouchCount=e.touches.length;lastAppInteraction=Date.now();},{passive:true});
+      }
+      document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkAppRelease(true);});
+      window.addEventListener('online',()=>checkAppRelease(true));
+      window.addEventListener('pageshow',e=>{if(e.persisted)checkAppRelease(true);});
+      setInterval(()=>checkAppRelease(),5*60*1000);
+      // Pending releases are applied after memo/settings close and a short idle.
+      setInterval(tryApplyAppUpdate,3000);
+      checkAppRelease(true);
+    }
+
     // 5. Event Listeners & Init
     // =========================================================================
     window.addEventListener('appinstalled', ()=>{
@@ -2236,7 +2357,7 @@
     window.lucide?.createIcons();
     renderHome();
     updateStartTabButtons();
-    switchTab(getStartTab());
+    switchTab(restoreUpdateView()||getStartTab());
     syncScheduleData();
     setInterval(() => {
       refreshCurrentDate();
@@ -2247,10 +2368,7 @@
     setInterval(syncScheduleData, 2 * 60 * 1000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) syncScheduleData(); });
 
-    // Register Service Worker for offline support & Google Play TWA compliance
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
-    }
+    initAppUpdates();
   </script>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "94dbcfccfff8472db558f47fd0a95aea"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
