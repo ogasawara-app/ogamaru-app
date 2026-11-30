@@ -229,7 +229,8 @@ assert.ok(run("installInstructions('Macintosh','MacIntel',5,false).main").includ
   await run('handleHomeInstall()');
   assert.equal(installGuide.classList.contains('hidden'),false);
   assert.equal(installBtn['aria-expanded'],'true');
-  assert.ok(installInstruction.textContent.includes('Chrome'));
+  assert.ok(installInstruction.textContent.includes('追加済みの場合'));
+  assert.ok(installExtra.textContent.includes('Chrome'));
   assert.ok(installExtra.textContent.includes('ショートカットを作成'));
   await run('handleHomeInstall()');
   assert.equal(installGuide.classList.contains('hidden'),false);
@@ -251,6 +252,10 @@ assert.ok(run("installInstructions('Macintosh','MacIntel',5,false).main").includ
   assert.equal(installPanel.classList.contains('hidden'),false);
   await run('handleHomeInstall()');
   assert.equal(installGuide.classList.contains('hidden'),false);
+  assert.equal(installInstruction.textContent,'アプリとして起動中です。再追加は不要です。');
+  assert.ok(installExtra.textContent.includes('アプリ一覧からホーム画面へ'));
+  assert.ok(!installExtra.textContent.includes('Chrome'));
+  assert.ok(run("installInstructions('iPhone','',0,true).extra").includes('ホーム画面のアイコン'));
   context.mockInstallPrompt={prompt:async()=>{prompted++},userChoice:Promise.resolve({outcome:'accepted'})};
   installEvents.beforeinstallprompt({...context.mockInstallPrompt,preventDefault(){}});
   await run('handleHomeInstall()');
