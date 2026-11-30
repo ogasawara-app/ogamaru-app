@@ -1,6 +1,6 @@
 // Network first; cached data is explicitly identified as unverified.
-const CACHE_NAME = 'ogamaru-app-v11';
-const SHELL = ['./', './index.html', './manifest.json', './icon.jpg', './icon-192.png', './icon-512.png'];
+const CACHE_NAME = 'ogamaru-app-v12';
+const SHELL = ['./', './index.html', './manifest.json', './manifest.json?v=12', './icon.jpg', './icon-192.png', './icon-512.png', './icon-192.png?v=12', './icon-512.png?v=12'];
 const EXTERNAL = ['https://cdn.tailwindcss.com/3.4.17', 'https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js'];
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
