@@ -52,6 +52,120 @@
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
+    /* Calendar mode fits the available viewport; retain overflow only when
+       minimum readable content cannot fit (keyboard, zoom, very small screens). */
+    #mainScroll[data-calendar-layout="oga"],
+    #mainScroll[data-calendar-layout="haha"] {
+      padding: 8px 12px 4px;
+    }
+    #mainScroll[data-calendar-layout="oga"] #view-calendar:not(.hidden),
+    #mainScroll[data-calendar-layout="haha"] #view-hahajima:not(.hidden) {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      height: 100%;
+      max-height: 740px;
+      min-height: min-content;
+    }
+    #mainScroll[data-calendar-layout="oga"] #view-calendar > *,
+    #mainScroll[data-calendar-layout="haha"] #view-hahajima > * {
+      margin-top: 0 !important;
+      margin-bottom: 0 !important;
+    }
+    #mainScroll[data-calendar-layout="oga"] #view-calendar > div,
+    #mainScroll[data-calendar-layout="haha"] #view-hahajima > div {
+      padding: 10px 12px;
+    }
+    #mainScroll[data-calendar-layout="oga"] #view-calendar > div:first-child,
+    #mainScroll[data-calendar-layout="haha"] #view-hahajima > div:first-child {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: min-content;
+    }
+    #mainScroll[data-calendar-layout="oga"] #view-calendar > div:first-child > :not(#calendarGrid),
+    #mainScroll[data-calendar-layout="haha"] #view-hahajima > div:first-child > :not(#hahaCalendar) {
+      flex-shrink: 0;
+    }
+    #mainScroll[data-calendar-layout="oga"] #view-calendar .mb-3,
+    #mainScroll[data-calendar-layout="haha"] #view-hahajima .mb-3,
+    #mainScroll[data-calendar-layout="haha"] #view-hahajima .mb-2 {
+      margin-bottom: 5px;
+    }
+    #mainScroll[data-calendar-layout="oga"] #calendarGrid {
+      flex: 1 1 auto;
+      grid-auto-rows: minmax(39px, 1fr);
+      gap: 3px;
+      padding-top: 4px;
+    }
+    #mainScroll[data-calendar-layout="oga"] #calendarGrid > button {
+      height: auto;
+      min-height: 39px;
+      padding-top: 3px;
+    }
+    #mainScroll[data-calendar-layout="haha"] #hahaCalendar {
+      display: flex;
+      flex: 1 1 auto;
+      flex-direction: column;
+      min-height: min-content;
+    }
+    #mainScroll[data-calendar-layout="haha"] .haha-calendar-grid {
+      flex: 1 1 auto;
+      grid-template-rows: 15px;
+      grid-auto-rows: minmax(48px, 1fr);
+      gap: 3px;
+    }
+    #mainScroll[data-calendar-layout="haha"] #hahaCalendar [data-haha-day] {
+      height: auto;
+      min-height: 48px;
+      padding-top: 2px;
+    }
+    #mainScroll[data-calendar-layout="haha"] #hahaLiveBanner {
+      padding: 6px 9px;
+    }
+    #mainScroll[data-calendar-layout="oga"] #calPrevMonth,
+    #mainScroll[data-calendar-layout="oga"] #calNextMonth {
+      width: 30px;
+      height: 30px;
+    }
+    #mainScroll[data-calendar-layout="oga"] #view-calendar .calendar-memo-panel,
+    #mainScroll[data-calendar-layout="haha"] #hahaMemoPanel,
+    #mainScroll[data-calendar-layout="haha"] #hahaDetailCard {
+      margin-top: 5px;
+      padding-top: 5px;
+    }
+    #mainScroll[data-calendar-layout] textarea {
+      display: block;
+      height: 36px;
+      min-height: 36px !important;
+      padding: 4px 8px;
+      resize: none;
+      line-height: 24px;
+    }
+    #mainScroll[data-calendar-layout="oga"] #calDetailCard > div:first-child {
+      padding-bottom: 5px;
+    }
+    #mainScroll[data-calendar-layout="oga"] #calDetailCard > div:nth-child(2) {
+      padding-top: 5px;
+    }
+    #mainScroll[data-calendar-layout="oga"] #calDetailCard > div:nth-child(2) > * + * {
+      margin-top: 4px;
+    }
+    #mainScroll[data-calendar-layout="haha"] #hahaDetailCard {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 2px 10px;
+    }
+    #mainScroll[data-calendar-layout="haha"] #hahaDetailCard > * + * {
+      margin-top: 0;
+    }
+    #mainScroll[data-calendar-layout="haha"] #hahaDetailCard.hidden {
+      display: none;
+    }
+    #mainScroll[data-calendar-layout="haha"] .haha-calendar-grid {
+      gap: 2px;
+    }
   </style>
 </head>
 <body id="appBody" class="h-[100dvh] overflow-hidden flex flex-col">
@@ -243,7 +357,7 @@
         <div id="calendarGrid" class="grid grid-cols-7 gap-1 pt-2">
           <!-- Populated by JS -->
         </div>
-        <div class="mt-3 pt-3 border-t border-slate-100">
+        <div class="calendar-memo-panel mt-3 pt-3 border-t border-slate-100">
           <div class="flex items-center justify-between gap-2 mb-1.5">
             <label for="dayMemo" class="text-xs sm:text-sm font-bold text-slate-700">予定メモ</label>
             <span id="memoStatus" role="status" aria-live="polite" class="text-[10px] text-slate-500"></span>
@@ -311,7 +425,7 @@
           <!-- Populated by JS -->
         </div>
       </div>
-      <p class="text-[10px] text-slate-500 text-right px-1"><a href="https://www.tokaikisen.co.jp/schedule/" target="_blank" rel="noopener noreferrer" class="underline">実際の運行は公式情報をご確認ください。</a></p>
+      <p class="text-[10px] text-slate-500 text-right px-1"><a href="https://www.tokaikisen.co.jp/schedule/" target="_blank" rel="noopener noreferrer" class="underline">最新は公式情報へ</a></p>
     </section>
 
     <!-- ==================== CHANGES VIEW ==================== -->
@@ -611,6 +725,11 @@
         return {...leg, time:valid?match[1]+':'+match[2]:null,
           minutes:valid?Number(match[1])*60+Number(match[2]):Infinity};
       }).sort((a,b)=>a.minutes===b.minutes?0:a.minutes-b.minutes);
+    }
+    function hahaCalendarDetailLegs(haha) {
+      const legs=hahaDepartures(haha);
+      const changed=legs.filter(leg=>leg.changed);
+      return changed.length?changed:legs;
     }
     function hahaLegCompactHtml(leg) {
       const value=leg.time || (/欠航|運休/.test(leg.value)?'欠航':'要確認');
@@ -1526,19 +1645,29 @@
         return {date:hahaDateKey(d.getFullYear(),d.getMonth()+1,d.getDate()),day:d.getDate(),outside:d.getMonth()!==m-1};
       });
     }
+    function calendarLayoutMode(tab,view) {
+      return tab==='calendar'?'oga':tab==='hahajima'&&view==='calendar'?'haha':'';
+    }
+    function updateCalendarLayout() {
+      const main=document.getElementById('mainScroll');
+      if(!main)return;
+      const mode=calendarLayoutMode(state.tab,state.hahaView);
+      if(mode)main.dataset.calendarLayout=mode;
+      else delete main.dataset.calendarLayout;
+    }
     function renderHahaCalendar(y,m,daysInMonth) {
       const el = document.getElementById('hahaCalendar');
       const month = hahaDateKey(y,m,1).slice(0,7);
       const cells = hahaMonthCells(y,m);
       if (!cells.some(cell=>cell.date===state.hahaSelected)) state.hahaSelected = state.simDate.startsWith(month) ? state.simDate : month+'-01';
-      let html = '<p class="text-[10px] text-slate-500 text-center mb-2"><span class="font-semibold text-sky-800">父＝父島発</span>　<span class="font-semibold text-teal-800">母＝母島発</span>　時刻順</p><div class="grid grid-cols-7 gap-1 text-center">';
+      let html = '<p class="text-[10px] text-slate-500 text-center mb-2"><span class="font-semibold text-sky-800">父＝父島発</span>　<span class="font-semibold text-teal-800">母＝母島発</span>　時刻順</p><div class="haha-calendar-grid grid grid-cols-7 gap-1 text-center">';
       html += WEEKDAYS.map((w,i)=>'<div class="text-[11px] font-bold '+(i===0?'text-rose-500':i===6?'text-sky-600':'text-slate-500')+'">'+w+'</div>').join('');
       for(const cell of cells) {
         const {date,day,outside}=cell, info=getDayInfo(date), h=info.haha;
         const today=date===state.simDate, selected=date===state.hahaSelected, match=hahaMatchesFilter(info);
         const preview=memoPreview(getMemo(date));
         const dateColor=today?'text-teal-800':parseDate(date).getDay()===0?'text-rose-500':parseDate(date).getDay()===6?'text-sky-600':'text-slate-700';
-        html += '<button type="button" data-haha-day="'+date+'" aria-label="'+date+(today?' 今日':'')+'" aria-pressed="'+selected+'" class="relative min-w-0 overflow-hidden rounded-lg border h-[76px] flex flex-col items-center justify-start pt-1 px-0.5 text-center '+(h.liveChanged?'border-rose-500 bg-rose-50 ':today?'border-teal-600 bg-teal-100 ':'border-slate-100 ')+(selected?'ring-2 ring-teal-600 ':'')+(today?'border-2 ':'')+(outside?'opacity-40 ':match?'':'opacity-30 ')+'"><div class="font-bold text-xs '+dateColor+'">'+day+(today?'・今日':'')+'</div>';
+        html += '<button type="button" data-haha-day="'+date+'" aria-label="'+date+(today?' 今日':'')+'" aria-pressed="'+selected+'" class="relative min-w-0 overflow-hidden rounded-lg border h-[76px] flex flex-col items-center justify-start pt-1 px-0.5 text-center '+(h.liveChanged?'border-rose-500 bg-rose-50 ':today?'border-teal-600 bg-teal-100 ':'border-slate-100 ')+(selected?'ring-2 ring-teal-600 ':'')+(today?'border-2 ':'')+(outside?'opacity-40 ':match?'':'opacity-30 ')+'"><div class="font-bold text-xs leading-none '+dateColor+'">'+day+'</div>'+(today?'<span class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-emerald-500" title="今日"></span>':'');
         if(h.status==='rest'||h.status==='unknown') html+='<div class="text-[10px] text-slate-500 mt-1">'+(h.status==='rest'?'運休':'未収録')+'</div>';
         else html+=hahaDepartures(h).map(hahaLegCompactHtml).join('') || '<div class="text-[10px] text-slate-500">便なし</div>';
         html+='<span data-memo-date="'+date+'" title="'+escapeHtml(preview)+'" class="mt-auto mb-0.5 w-full text-center truncate text-[9px] leading-tight text-slate-600">'+escapeHtml(preview?'▪ '+preview:'')+'</span></button>';
@@ -1546,8 +1675,8 @@
       const info=getDayInfo(state.hahaSelected), h=info.haha;
       html+='</div>';
       let detail='<div class="font-bold text-sm text-slate-800">'+fmtDateShort(state.hahaSelected)+fmtWeekday(state.hahaSelected)+'</div>';
-      detail+=h.status==='rest'?'運休日':h.status==='unknown'?'ダイヤ未収録':(hahaDepartures(h).map(leg=>'<div>'+hahaLegDetailHtml(leg)+'</div>').join('') || '便なし');
-      if(h.liveChanged) detail+='<div class="text-[10px] font-bold text-rose-700">変更あり</div>';
+      detail+=h.status==='rest'?'運休日':h.status==='unknown'?'ダイヤ未収録':(hahaCalendarDetailLegs(h).map(leg=>'<div>'+hahaLegDetailHtml(leg)+'</div>').join('') || '便なし');
+      if(h.liveChanged && !h.changedDirections?.length) detail+='<div class="text-[10px] font-bold text-rose-700">変更情報あり</div>';
       el.innerHTML=html;
       document.getElementById('hahaDetailCard').innerHTML=detail;
       el.querySelectorAll('[data-haha-day]').forEach(btn=>btn.addEventListener('click',()=>{
@@ -1562,6 +1691,7 @@
       renderMemoEditor('haha');
     }
     function renderHahajima() {
+      updateCalendarLayout();
       refreshCurrentDate();
       renderOperationStatus();
       const monthSelect = document.getElementById('hahaMonthSelect');
@@ -1640,6 +1770,7 @@
     function switchTab(tabName) {
       if (!TAB_ORDER.includes(tabName)) tabName = 'home';
       state.tab = tabName;
+      updateCalendarLayout();
       TAB_ORDER.forEach(t => {
         document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tabName);
       });
