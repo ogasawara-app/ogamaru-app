@@ -217,7 +217,7 @@ context.document.getElementById=id=>({homeInstallPanel:installPanel,homeInstallG
   assert.equal(installGuide.classList.contains('hidden'),false);
   assert.equal(installBtn['aria-expanded'],'true');
   await run('handleHomeInstall()');
-  assert.equal(installGuide.classList.contains('hidden'),true);
+  assert.equal(installGuide.classList.contains('hidden'),false);
   let prompted=0;
   context.mockInstallPrompt={prompt:async()=>{prompted++},userChoice:Promise.resolve({outcome:'accepted'})};
   run('deferredInstallPrompt=mockInstallPrompt');
@@ -236,11 +236,13 @@ context.document.getElementById=id=>({homeInstallPanel:installPanel,homeInstallG
   assert.equal(installPanel.classList.contains('hidden'),false);
   await run('handleHomeInstall()');
   assert.equal(installGuide.classList.contains('hidden'),false);
-  assert.equal(installToast.textContent,'アプリとして起動済みです');
+  context.mockInstallPrompt={prompt:async()=>{prompted++},userChoice:Promise.resolve({outcome:'accepted'})};
+  run('deferredInstallPrompt=mockInstallPrompt');
+  await run('handleHomeInstall()');
+  assert.equal(prompted,2);
+  assert.equal(installGuide.classList.contains('hidden'),true);
   context.navigator.standalone=false;
-  run('installedThisSession=true;updateInstallPanel()');
-  assert.equal(installPanel.classList.contains('hidden'),false);
-  run('installedThisSession=false');
+  assert.ok(!html.includes('アプリとして起動済みです'));
   console.log('Direction ordering and install button assertions passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
 
