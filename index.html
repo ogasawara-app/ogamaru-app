@@ -601,8 +601,8 @@
     // A leg always retains its origin, irrespective of the departure order.
     function hahaDepartures(haha) {
       return [
-        {origin:'父島', short:'父', value:haha.out, color:'text-sky-800'},
-        {origin:'母島', short:'母', value:haha.back, color:'text-teal-800'}
+        {origin:'父島', short:'父', value:haha.out, color:'text-sky-800', changed:haha.changedDirections?.includes('out')===true},
+        {origin:'母島', short:'母', value:haha.back, color:'text-teal-800', changed:haha.changedDirections?.includes('back')===true}
       ].filter(leg=>leg.value).map(leg=>{
         const match=String(leg.value).match(/^(\d{1,2}):(\d{2})(?!\d)/);
         const valid=match && Number(match[1])<24 && Number(match[2])<60;
@@ -612,10 +612,13 @@
     }
     function hahaLegCompactHtml(leg) {
       const value=leg.time || (/欠航|運休/.test(leg.value)?'欠航':'要確認');
-      return '<div class="flex items-center justify-center gap-0.5 w-full whitespace-nowrap text-[10px] leading-tight font-bold '+leg.color+'" aria-label="'+leg.origin+'発 '+escapeHtml(leg.value)+'"><span class="shrink-0">'+leg.short+'</span><span>'+escapeHtml(value)+'</span></div>';
+      return '<div class="flex items-center justify-center gap-0.5 w-full whitespace-nowrap text-[10px] leading-tight font-bold '+(leg.changed?'text-rose-700':leg.color)+'" aria-label="'+leg.origin+'発 '+escapeHtml(leg.value)+(leg.changed?' 変更':'')+'"><span class="shrink-0">'+leg.short+'</span><span>'+escapeHtml(value)+'</span></div>';
     }
     function hahaLegDetailHtml(leg) {
-      return '<span class="font-bold '+leg.color+'">'+leg.origin+'発</span> '+hahaTimeHtml(leg.value);
+      const color=leg.changed?'text-rose-700':leg.color;
+      const value=leg.time || leg.value;
+      const suffix=leg.changed && leg.time?'に変更':'';
+      return '<span class="font-bold '+color+'">'+leg.origin+'発</span> <span class="'+(leg.changed?'font-bold text-rose-700':'text-slate-800')+'">'+escapeHtml(value+suffix)+'</span>';
     }
 
     function refreshCurrentDate() {
@@ -687,18 +690,19 @@
     function applyHahaLive(date,haha) {
       const rows=hahaLiveRows(date), status=hahaLiveStatus();
       if(!rows.length && !(date===getTodayStr() && status?.is_alert==='true')) return haha;
-      const result={...haha};
+      const result={...haha,changedDirections:[]};
       for(const row of rows){
         const direction=row.direction;
-        if(row.cancelled){result[direction]='欠航・運休';result.liveChanged=true;continue;}
+        if(row.cancelled){result[direction]='欠航・運休';result.liveChanged=true;result.changedDirections.push(direction);continue;}
         if(row.departure && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(row.departure)){
           const original=(result[direction]||'').split('→')[0].trim();
           const normalized=original.replace(/^(\d):/,'0$1:');
           if(row.is_alert || normalized!==row.departure){
             result[direction]=row.departure+'発（着時刻未確認）';
             result.liveChanged=true;
+            result.changedDirections.push(direction);
           }
-        }else if(row.is_alert){result[direction]='変更あり・時刻要確認';result.liveChanged=true;}
+        }else if(row.is_alert){result[direction]='変更あり・時刻要確認';result.liveChanged=true;result.changedDirections.push(direction);}
       }
       if(status?.is_alert==='true') result.liveChanged=true;
       if(result.liveChanged){result.status='special';result.note='運航変更情報あり';}
