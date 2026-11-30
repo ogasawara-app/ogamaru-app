@@ -4,7 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>おが丸・はは丸 入出港カレンダー（非公式）</title>
-  <link rel="manifest" href="./manifest.json?v=12" />
+  <link rel="manifest" href="./manifest.json?v=13" />
+  <meta name="application-name" content="おがカレ" />
+  <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=12" />
   <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png?v=12" />
@@ -159,7 +161,7 @@
               <p id="ogaStatusDetailText" class="hidden text-xs text-rose-900 mt-0.5 leading-snug"></p>
             </div>
           </div>
-          <button id="ogaStatusDetailBtn" type="button" data-goto="changes" class="hidden text-[11px] font-bold text-rose-700 hover:underline shrink-0 mt-0.5">詳細 →</button>
+          <a id="ogaStatusDetailBtn" href="https://www.ogasawarakaiun.co.jp/info/?page_id=9" target="_blank" rel="noopener noreferrer" class="hidden text-[11px] font-bold text-rose-700 hover:underline shrink-0 mt-0.5">詳細 →</a>
         </div>
 
         <!-- Hahajima Maru Row -->
@@ -173,7 +175,7 @@
               </div>
             </div>
           </div>
-          <button type="button" data-goto="hahajima" class="text-[11px] font-bold text-teal-700 hover:underline shrink-0 mt-0.5">詳細 →</button>
+          <a id="hahaStatusDetailBtn" href="https://www.tokaikisen.co.jp/schedule/" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-teal-700 hover:underline shrink-0 mt-0.5">詳細 →</a>
         </div>
       </div>
 
@@ -199,7 +201,7 @@
         </div>
       </div>
       <p class="text-center text-xs text-slate-500 pt-0.5">
-        ※非公式アプリです。船の位置は予定に基づく表示です。最新の運航情報は<a href="https://www.ogasawarakaiun.co.jp/" target="_blank" rel="noopener noreferrer" class="underline hover:text-slate-600">小笠原海運公式サイト</a>をご確認ください。
+        ※非公式アプリです。公式情報：<a href="https://www.ogasawarakaiun.co.jp/" target="_blank" rel="noopener noreferrer" class="underline hover:text-slate-600">おが丸</a> ／ <a href="https://www.tokaikisen.co.jp/schedule/" target="_blank" rel="noopener noreferrer" class="underline hover:text-slate-600">はは丸</a>
       </p>
     </section>
 
@@ -253,7 +255,7 @@
       <div class="bg-white rounded-3xl shadow-sm border border-sky-100/80 p-4 sm:p-5">
         <div id="calDetailCard"></div>
       </div>
-      <p class="text-[10px] text-slate-500 text-right px-1">※予定表です。<a class="underline" href="https://www.ogasawarakaiun.co.jp/" target="_blank" rel="noopener noreferrer">最新は公式情報へ</a></p>
+      <p class="text-[10px] text-slate-500 text-right px-1"><a class="underline" href="https://www.ogasawarakaiun.co.jp/" target="_blank" rel="noopener noreferrer">最新は公式情報へ</a></p>
     </section>
 
     <!-- ==================== HAHAJIMA MARU VIEW ==================== -->
@@ -965,6 +967,23 @@
       }
       return [...new Set(lines.sort((a,b)=>a.date.localeCompare(b.date)).map(x=>x.text))];
     }
+    // Link the first displayed change to its actual source, falling back
+    // to the official operator page when no specific article is available.
+    function homeOfficialDetailUrls(oga,haha,today=getTodayStr(),notices=currentNotices(),pending=unresolvedNotices()) {
+      const ogaDefault='https://www.ogasawarakaiun.co.jp/info/?page_id=9';
+      const hahaDefault='https://www.tokaikisen.co.jp/schedule/';
+      const dated=items=>items.filter(n=>n.target_dates?.some(d=>validOperationDate(d)&&d>=today)).sort((a,b)=>a.target_dates.filter(d=>validOperationDate(d)&&d>=today).sort()[0].localeCompare(b.target_dates.filter(d=>validOperationDate(d)&&d>=today).sort()[0]));
+      const ogaCandidates=dated(ogaNotices(notices)).map(n=>({date:n.target_dates.filter(d=>validOperationDate(d)&&d>=today).sort()[0],url:safeNoticeUrl(n.url)}));
+      if(oga){
+        const dates=activeOgaDates(oga).filter(d=>validOperationDate(d)&&d>=today).sort();
+        if(dates.length||!activeOgaDates(oga).some(validOperationDate))ogaCandidates.push({date:dates[0]||'9999',url:safeNoticeUrl(oga.url)});
+      }
+      const ogaUrl=ogaCandidates.sort((a,b)=>a.date.localeCompare(b.date)).find(x=>x.url)?.url || ogaNotices(pending).map(n=>safeNoticeUrl(n.url)).find(Boolean)||ogaDefault;
+      const hahaCandidates=dated(hahaNotices(notices)).map(n=>({date:n.target_dates.filter(d=>validOperationDate(d)&&d>=today).sort()[0],url:safeNoticeUrl(n.url)}));
+      if(alertStatus(haha))hahaCandidates.unshift({date:haha.target_date||today,url:safeNoticeUrl(haha.source_url)||hahaDefault});
+      const hahaUrl=hahaCandidates.sort((a,b)=>a.date.localeCompare(b.date)).find(x=>x.url)?.url || safeNoticeUrl(haha?.source_url)||hahaDefault;
+      return {oga:ogaUrl,haha:hahaUrl};
+    }
     function renderOperationStatus() {
       const box = document.getElementById('operationStatusBox');
       const ogaDot = document.getElementById('ogaStatusDot');
@@ -974,6 +993,7 @@
       const hahaDivider = document.getElementById('hahaStatusDivider');
       const hahaDot = document.getElementById('hahaStatusDot');
       const hahaText = document.getElementById('hahaStatusMainText');
+      const hahaDetailBtn = document.getElementById('hahaStatusDetailBtn');
       const hahaBanner = document.getElementById('hahaLiveBanner');
       const hahaBannerText = document.getElementById('hahaBannerText');
       const hahaBannerDot = document.getElementById('hahaBannerDot');
@@ -987,6 +1007,9 @@
 
       // Hahajima live status from JSON
       const hahaStatusObj = hahaDisplayAlert();
+      const officialUrls=homeOfficialDetailUrls(activeChange,hahaStatusObj);
+      ogaDetailBtn.href=officialUrls.oga;
+      hahaDetailBtn.href=officialUrls.haha;
       let hahaStatusStr = !dataFresh() && state.liveData ? '—' : '確認不能';
       if (hahaStatusObj && hahaStatusObj.status) {
         hahaStatusStr = hahaStatusObj.status;
@@ -1031,7 +1054,7 @@
         ogaDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0 mt-1.5';
         ogaText.textContent = '対象日未判定のお知らせあり';
         ogaText.className = 'text-sm font-bold text-amber-900';
-        ogaDetailText.textContent = '過去の告知を含む可能性があります。日時の変更画面で原文を確認できます。';
+        ogaDetailText.textContent = '過去の告知を含む可能性があります。公式情報をご確認ください。';
         ogaDetailText.classList.remove('hidden');
         ogaDetailBtn.classList.remove('hidden');
       } else {
@@ -1322,7 +1345,7 @@
         haHtml = `<span class="text-slate-800 font-semibold">${parts.join(' ／ ')}</span>`;
       }
 
-      if (ha.liveChanged) haHtml += '<div class="text-xs font-bold text-rose-700 mt-1">運航変更情報あり・公式確認</div>';
+      if (ha.liveChanged && !ha.changedDirections?.length) haHtml += ' <span class="text-xs font-bold text-rose-700">変更情報あり</span>';
       detailEl.innerHTML = `
         <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
           <h3 class="text-sm sm:text-base font-bold text-slate-900">${fmtDateShort(state.selectedDate)} ${fmtWeekday(state.selectedDate)}</h3>
