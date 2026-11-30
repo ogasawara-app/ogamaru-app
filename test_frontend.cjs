@@ -428,16 +428,11 @@ context.URL=URL;
 assert.equal(manifest.name,'おがカレ');
 assert.equal(manifest.short_name,'おがカレ');
 assert.ok(html.includes('name="apple-mobile-web-app-title" content="おがカレ"'));
-assert.ok(html.includes('<a id="ogaStatusDetailBtn"'));
-assert.ok(html.includes('<a id="hahaStatusDetailBtn"'));
+assert.ok(html.includes('id="ogaStatusDetailBtn" data-goto="changes"'));
+assert.ok(html.includes('id="hahaStatusDetailBtn" data-goto="changes"'));
 assert.ok(!html.includes('運航変更情報あり・公式確認'));
 assert.ok(!html.includes('※予定表です。'));
 assert.ok(!html.includes('船の位置は予定に基づく表示です。'));
-assert.equal(run("homeOfficialDetailUrls(null,{status:'父島発11:00に変更',is_alert:'true',target_date:'2026-11-30',source_url:'https://www.tokaikisen.co.jp/schedule/'},'2026-11-30',[],[]).haha"),'https://www.tokaikisen.co.jp/schedule/');
-assert.equal(run("homeOfficialDetailUrls(null,null,'2026-11-30',[{title:'ははじま丸の変更',target_dates:['2026-12-01'],url:'https://example.com/haha'}],[]).haha"),'https://example.com/haha');
-assert.equal(run("homeOfficialDetailUrls({title:'おが丸変更',targetDates:['2026-12-01'],url:'https://example.com/oga'},null,'2026-11-30',[],[]).oga"),'https://example.com/oga');
-assert.equal(run("homeOfficialDetailUrls(null,null,'2026-11-30',[{title:'ははじま丸の変更',target_dates:['2026-11-29'],url:'https://example.com/old'}],[]).haha"),'https://www.tokaikisen.co.jp/schedule/');
-assert.equal(run("homeOfficialDetailUrls(null,null,'2026-11-30',[{title:'ははじま丸の変更',target_dates:['2026-12-01'],url:'javascript:alert(1)'}],[]).haha"),'https://www.tokaikisen.co.jp/schedule/');
 console.log('Official source link, compact warnings and launcher name assertions passed');
 
 assert.equal(run("calendarLayoutMode('calendar','list')"),'oga');
@@ -448,7 +443,7 @@ assert.equal(run("hahaCalendarDetailLegs(departureExample).map(l=>l.origin).join
 assert.equal(run("hahaCalendarDetailLegs({out:'7:30 → 9:30',back:'14:00 → 16:00'}).length"),2);
 assert.equal(run("hahaCalendarDetailLegs({out:'7:30 → 9:30',back:'欠航・運休',changedDirections:['back']}).map(l=>l.origin).join(',')"),'母島');
 assert.equal(run("hahaCalendarDetailLegs({out:'7:30 → 9:30',back:'14:00 → 16:00',liveChanged:true}).length"),2);
-assert.equal((html.match(/>最新は公式情報へ<\/a>/g)||[]).length,2);
+assert.equal((html.match(/>最新は公式情報へ<\/a>/g)||[]).length,0);
 assert.ok(html.includes('grid-auto-rows: minmax(48px, 1fr)'));
 assert.ok(html.includes('hahaCalendarDetailLegs(h).map'));
 assert.ok(html.includes('hahaDepartures(h).map(hahaLegCompactHtml)'));
@@ -547,7 +542,6 @@ assert.equal(run("activeHahaStatus(elapsedStatus,elapsedData,'2026-11-30','15:00
 
 assert.ok(!html.slice(html.indexOf('id="hahaLiveBanner"'),html.indexOf('id="hahaTodayBtn"')).includes('<a '));
 assert.ok(!html.includes('母＝母島発</span>　時刻順'));
-assert.ok(html.slice(html.indexOf('id="view-hahajima"'),html.indexOf('id="view-changes"')).includes('最新は公式情報へ'));
 
  // Calendar dates follow the Japanese date across a month boundary.
 run("fullMemoDate=null;pendingCalendarDates.oga=null;pendingCalendarDates.haha=null;state.tab='hahajima';state.simDate='2026-11-30';state.hahaMonth='2026-11';state.hahaSelected='2026-11-30';state.calYear=2026;state.calMonth=11;state.selectedDate='2026-11-30';getTodayStr=()=> '2026-12-01';refreshCurrentDate()");
@@ -565,3 +559,24 @@ assert.equal(run("state.hahaSelected"),'2027-01-02');
 run("state.simDate='2027-04-30';state.hahaMonth='2027-04';state.hahaSelected='2027-04-30';getTodayStr=()=> '2027-05-01';refreshCurrentDate()");
 assert.equal(run("state.hahaMonth"),'2027-04');
 console.log('Calendar month rollover, manual browsing and memo protection assertions passed');
+
+const homeFixture=[{date:'2026-11-28',type:'arr',label:'入港',time:'11:00'},{date:'2026-12-01',type:'dep',label:'出港',time:'15:00'},{date:'2026-12-05',type:'arr',label:'入港',time:'11:00'},{date:'2026-12-08',type:'dep',label:'出港',time:'15:00'}];
+context.homeFixture=homeFixture;
+assert.equal(run("homeTimeline(homeFixture,'2026-12-01','07:24').center.date"),'2026-12-01');
+assert.equal(run("homeTimeline(homeFixture,'2026-12-01','07:24','2026-12-05_arr').prev.date"),'2026-12-01');
+assert.equal(run("homeTimeline(homeFixture,'2026-12-01','07:24','2026-12-05_arr').after.date"),'2026-12-08');
+assert.equal(run("homeTimeline(homeFixture,'2026-12-01','07:24','2026-11-28_arr').prev"),null);
+assert.equal(run("homeTimeline(homeFixture,'2026-12-01','07:24','2026-11-28_arr').after.date"),'2026-12-01');
+assert.equal(run("homeTimeline(homeFixture,'2026-12-01','07:24','missing').center.date"),'2026-12-01');
+assert.equal(run("homeTimeline(homeFixture,'2026-12-09','07:24').prev.date"),'2026-12-08');
+assert.equal(run("homeEventSummary(homeFixture[1],'2026-12-01')"),'本日 15:00 出港');
+assert.equal(run("homeEventSummary(homeFixture[0],'2026-12-01')"),'3日前 11:00 入港');
+assert.equal(run("homeEventSummary(homeFixture[2],'2026-12-01')"),'あと4日 11:00 入港');
+assert.ok(!html.includes('id="nextTypeBadge"'));
+assert.ok(!html.includes('id="nextTimeNormal"'));
+assert.ok(html.includes('id="nextTimeContainer" class="hidden'));
+assert.ok(html.includes('id="changesOfficialLinks"'));
+const allOfficialLinks=[...html.matchAll(/<a\b[^>]*href="https:\/\/www\.(?:ogasawarakaiun|tokaikisen)\.co\.jp[^"]*"[^>]*>/g)].map(m=>m.index);
+assert.equal(allOfficialLinks.length,2);
+assert.ok(allOfficialLinks.every(i=>i>html.indexOf('id="changesOfficialLinks"')&&i<html.indexOf('id="memoFullDialog"')));
+console.log('Home timeline selection, single event summary and official link placement assertions passed');
