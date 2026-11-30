@@ -236,3 +236,34 @@ context.document.getElementById=id=>({homeInstallPanel:installPanel,homeInstallG
   assert.equal(installPanel.classList.contains('hidden'),true);
   console.log('Direction ordering and install button assertions passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+const historyFixture={title:'11月29日(日)ははじま丸の母島発時刻変更について',body:'母島発14時00分を12時00分に早めて運航します。',target_dates:['2026-11-29'],url:'https://example.com/notice'};
+const actualFixture={title:'11月30日(月)ははじま丸の父島発時刻変更について',body:'父島発を午前11時00分（母島着午後1時00分）に遅らせて運航いたします。折返し母島発は午後2時00分で変更はありません。',target_dates:['2026-11-30']};
+context.historyFixture=historyFixture;
+context.actualFixture=actualFixture;
+assert.equal(run('compactNoticeChange(historyFixture)'),'ははじま丸 母島発 14:00 → 12:00');
+assert.equal(run('compactNoticeChange(actualFixture)'),'ははじま丸 父島発 11:00に変更');
+assert.equal(run("compactNoticeChange({title:'10月29日ははじま丸の母島発時刻変更について',body:'母島発を10時00分に早めて運航します',target_dates:['2026-10-29']})"),'ははじま丸 母島発 10:00に変更');
+assert.equal(run("compactNoticeChange({title:'11/3-4のははじま丸の運航について',target_dates:['2026-11-03','2026-11-04']})"),'のははじま丸の運航');
+assert.ok(run('compactNoticeRows([historyFixture,actualFixture])[0].date')==='2026-11-30');
+assert.ok(run('compactNoticeRow(compactNoticeRows([historyFixture])[0])').includes('14:00 → 12:00'));
+assert.ok(!run('compactNoticeRow(compactNoticeRows([historyFixture])[0])').includes('早めて運航します'));
+run("actualFixture.target_dates=[getTodayStr()];state.liveData.updated_iso=new Date().toISOString();state.syncOK=true;state.liveData.hahajima_status={target_date:getTodayStr(),is_alert:'true'};state.liveData.hahajima_live_rows=[{target_date:getTodayStr(),direction:'out',departure:'11:00',is_alert:true,cancelled:false}];state.liveData.source_status.hahajima_operator='ok'");
+assert.equal(run('coveredHahaNotice(actualFixture,hahaLiveStatus(),getTodayStr())'),true);
+run("state.liveData.hahajima_live_rows[0].departure='12:00'");
+assert.equal(run('coveredHahaNotice(actualFixture,hahaLiveStatus(),getTodayStr())'),false);
+run("state.liveData.hahajima_live_rows[0].departure='11:00';state.liveData.hahajima_live_rows[0].direction='back'");
+assert.equal(run('coveredHahaNotice(actualFixture,hahaLiveStatus(),getTodayStr())'),false);
+assert.ok(html.includes('ホーム画面にアプリを追加'));
+assert.ok(html.includes('manifest.json?v=12'));
+const manifest=JSON.parse(fs.readFileSync('manifest.json','utf8'));
+assert.equal(manifest.id,manifest.start_url);
+for(const size of [192,512]){
+  const entry=manifest.icons.find(x=>x.sizes===size+'x'+size);
+  assert.ok(entry);
+  const buf=fs.readFileSync(entry.src.split('?')[0]);
+  assert.equal(buf.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+  assert.equal(buf.readUInt32BE(16),size);
+  assert.equal(buf.readUInt32BE(20),size);
+}
+console.log('Compact history, matching notice and app icon assertions passed');
