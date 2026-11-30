@@ -191,6 +191,17 @@
           <button type="button" data-start-tab="hahajima" data-start-style="compact" class="start-tab-btn px-2 py-1.5 rounded-md border text-xs font-semibold">はは丸</button>
         </div>
       </div>
+      <div id="homeInstallPanel" class="text-center">
+        <button type="button" id="homeInstallBtn" aria-controls="homeInstallGuide" aria-expanded="false" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 transition">
+          <i data-lucide="smartphone" class="w-4 h-4"></i> ホーム画面に追加
+        </button>
+        <div id="homeInstallGuide" class="hidden mt-2 rounded-xl bg-white border border-slate-200 p-3 text-left text-xs text-slate-600 space-y-2">
+          <p class="font-bold">ホーム画面に追加してアプリのように使う</p>
+          <p>iPhone・iPad：Safariの共有メニュー →「ホーム画面に追加」→「追加」（表示される場合は「Webアプリとして開く」をオン）。</p>
+          <p>Android：Chromeのメニュー（⋮）→「ホーム画面に追加」または「アプリをインストール」。</p>
+          <p>PC：対応ブラウザのアドレスバーやメニューにあるインストールを選択。</p>
+        </div>
+      </div>
       <p class="text-center text-xs text-slate-500 pt-0.5">
         ※非公式アプリです。船の位置は予定に基づく表示です。最新の運航情報は<a href="https://www.ogasawarakaiun.co.jp/" target="_blank" rel="noopener noreferrer" class="underline hover:text-slate-600">小笠原海運公式サイト</a>をご確認ください。
       </p>
@@ -608,6 +619,26 @@
     function hahaTimeHtml(value) {
       const v = String(value || '');
       return v.includes('着時刻未確認') ? '<span title="到着時刻未確認" aria-label="'+escapeHtml(v)+'">'+escapeHtml(compactHahaTime(v))+'</span>' : escapeHtml(v);
+    }
+
+    // A leg always retains its origin, irrespective of the departure order.
+    function hahaDepartures(haha) {
+      return [
+        {origin:'父島', short:'父', value:haha.out, color:'text-sky-800'},
+        {origin:'母島', short:'母', value:haha.back, color:'text-teal-800'}
+      ].filter(leg=>leg.value).map(leg=>{
+        const match=String(leg.value).match(/^(\d{1,2}):(\d{2})(?!\d)/);
+        const valid=match && Number(match[1])<24 && Number(match[2])<60;
+        return {...leg, time:valid?match[1]+':'+match[2]:null,
+          minutes:valid?Number(match[1])*60+Number(match[2]):Infinity};
+      }).sort((a,b)=>a.minutes===b.minutes?0:a.minutes-b.minutes);
+    }
+    function hahaLegCompactHtml(leg) {
+      const value=leg.time || (/欠航|運休/.test(leg.value)?'欠航':'要確認');
+      return '<div class="flex items-center justify-center gap-0.5 w-full whitespace-nowrap text-[10px] leading-tight font-bold '+leg.color+'" aria-label="'+leg.origin+'発 '+escapeHtml(leg.value)+'"><span class="shrink-0">'+leg.short+'</span><span>'+escapeHtml(value)+'</span></div>';
+    }
+    function hahaLegDetailHtml(leg) {
+      return '<span class="font-bold '+leg.color+'">'+leg.origin+'発</span> '+hahaTimeHtml(leg.value);
     }
 
     function refreshCurrentDate() {
@@ -1235,8 +1266,7 @@
         haHtml = '<span class="text-slate-400 font-medium">運休日</span>';
       } else {
         const parts = [];
-        if (ha.out) parts.push(`父島発 ${hahaTimeHtml(ha.out)}`);
-        if (ha.back) parts.push(`母島発 ${hahaTimeHtml(ha.back)}`);
+        parts.push(...hahaDepartures(ha).map(hahaLegDetailHtml));
         haHtml = `<span class="text-slate-800 font-semibold">${parts.join(' ／ ')}</span>`;
       }
 
@@ -1370,7 +1400,7 @@
       const month = hahaDateKey(y,m,1).slice(0,7);
       const cells = hahaMonthCells(y,m);
       if (!cells.some(cell=>cell.date===state.hahaSelected)) state.hahaSelected = state.simDate.startsWith(month) ? state.simDate : month+'-01';
-      let html = '<p class="text-[10px] text-slate-500 text-center mb-2">上段：父島発　下段：母島発</p><div class="grid grid-cols-7 gap-1 text-center">';
+      let html = '<p class="text-[10px] text-slate-500 text-center mb-2"><span class="font-semibold text-sky-800">父＝父島発</span>　<span class="font-semibold text-teal-800">母＝母島発</span>　時刻順</p><div class="grid grid-cols-7 gap-1 text-center">';
       html += WEEKDAYS.map((w,i)=>'<div class="text-[11px] font-bold '+(i===0?'text-rose-500':i===6?'text-sky-600':'text-slate-500')+'">'+w+'</div>').join('');
       for(const cell of cells) {
         const {date,day,outside}=cell, info=getDayInfo(date), h=info.haha;
@@ -1379,12 +1409,12 @@
         const dateColor=today?'text-teal-800':parseDate(date).getDay()===0?'text-rose-500':parseDate(date).getDay()===6?'text-sky-600':'text-slate-700';
         html += '<button type="button" data-haha-day="'+date+'" aria-label="'+date+(today?' 今日':'')+'" aria-pressed="'+selected+'" class="relative min-w-0 overflow-hidden rounded-lg border h-[76px] flex flex-col items-center justify-start pt-1 px-0.5 text-center '+(h.liveChanged?'border-rose-500 bg-rose-50 ':today?'border-teal-600 bg-teal-100 ':'border-slate-100 ')+(selected?'ring-2 ring-teal-600 ':'')+(today?'border-2 ':'')+(outside?'opacity-40 ':match?'':'opacity-30 ')+'"><div class="font-bold text-xs '+dateColor+'">'+day+(today?'・今日':'')+'</div>';
         if(h.status==='rest'||h.status==='unknown') html+='<div class="text-[10px] text-slate-500 mt-1">'+(h.status==='rest'?'運休':'未収録')+'</div>';
-        else html+='<div class="text-[10px] leading-tight font-bold text-sky-800">'+escapeHtml(h.out?.match(/^\d{1,2}:\d{2}/)?.[0] || (h.out?'要確認':'—'))+'</div><div class="text-[10px] leading-tight font-bold text-teal-800">'+escapeHtml(h.back?.match(/^\d{1,2}:\d{2}/)?.[0] || (h.back?'要確認':'—'))+'</div>';
+        else html+=hahaDepartures(h).map(hahaLegCompactHtml).join('') || '<div class="text-[10px] text-slate-500">便なし</div>';
         html+='<span data-memo-date="'+date+'" title="'+escapeHtml(preview)+'" class="mt-auto mb-0.5 w-full text-center truncate text-[9px] leading-tight text-slate-600">'+escapeHtml(preview?'▪ '+preview:'')+'</span></button>';
       }
       const info=getDayInfo(state.hahaSelected), h=info.haha;
       html+='</div><div class="mt-3 border-t border-slate-200 pt-3 text-xs space-y-1"><div class="font-bold text-sm text-slate-800">'+fmtDateShort(state.hahaSelected)+fmtWeekday(state.hahaSelected)+'</div>';
-      html+=h.status==='rest'?'運休日':h.status==='unknown'?'ダイヤ未収録':'<div>父島発　'+(h.out?hahaTimeHtml(h.out):'なし')+'</div><div>母島発　'+(h.back?hahaTimeHtml(h.back):'なし')+'</div>';
+      html+=h.status==='rest'?'運休日':h.status==='unknown'?'ダイヤ未収録':(hahaDepartures(h).map(leg=>'<div>'+hahaLegDetailHtml(leg)+'</div>').join('') || '便なし');
       if(h.liveChanged) html+='<div class="text-[10px] font-bold text-rose-700">変更あり</div>';
       html+='</div>';
       el.innerHTML=html;
@@ -1459,8 +1489,7 @@
         } else {
           timeHtml = `
             <div class="text-right space-y-0.5">
-              ${haha.out ? `<div><span class="text-slate-400">父島発</span> <strong class="text-slate-800">${hahaTimeHtml(haha.out)}</strong></div>` : ''}
-              ${haha.back ? `<div><span class="text-slate-400">母島発</span> <strong class="text-slate-800">${hahaTimeHtml(haha.back)}</strong></div>` : ''}
+              ${hahaDepartures(haha).map(leg=>`<div>${hahaLegDetailHtml(leg)}</div>`).join('') || '便なし'}
             </div>
           `;
         }
@@ -1586,9 +1615,57 @@
       });
     }
 
+    let deferredInstallPrompt = null;
+    let installedThisSession = false;
+    function isStandaloneApp() {
+      return installedThisSession || window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    }
+    function updateInstallPanel() {
+      document.getElementById('homeInstallPanel').classList.toggle('hidden',isStandaloneApp());
+    }
+    function setInstallGuide(open) {
+      document.getElementById('homeInstallGuide').classList.toggle('hidden',!open);
+      document.getElementById('homeInstallBtn').setAttribute('aria-expanded',String(open));
+    }
+    async function handleHomeInstall() {
+      if (isStandaloneApp()) { updateInstallPanel(); return; }
+      if (!deferredInstallPrompt) {
+        setInstallGuide(document.getElementById('homeInstallGuide').classList.contains('hidden'));
+        return;
+      }
+      const event = deferredInstallPrompt;
+      deferredInstallPrompt = null;
+      setInstallGuide(false);
+      const button = document.getElementById('homeInstallBtn');
+      button.disabled = true;
+      try {
+        await event.prompt();
+        const choice = await event.userChoice;
+        if (choice?.outcome === 'accepted') showToast('インストールが承認されました');
+      } catch (_) {
+        setInstallGuide(true);
+      } finally {
+        button.disabled = false;
+        updateInstallPanel();
+      }
+    }
+
     // =========================================================================
     // 5. Event Listeners & Init
     // =========================================================================
+    window.addEventListener('beforeinstallprompt', e=>{
+      e.preventDefault();
+      deferredInstallPrompt=e;
+      updateInstallPanel();
+    });
+    window.addEventListener('appinstalled', ()=>{
+      deferredInstallPrompt=null;
+      installedThisSession=true;
+      setInstallGuide(false);
+      updateInstallPanel();
+    });
+    document.getElementById('homeInstallBtn').addEventListener('click',handleHomeInstall);
+    updateInstallPanel();
     document.getElementById('dayMemo').addEventListener('input',e=>handleMemoInput('oga',e.target.value));
     document.getElementById('hahaDayMemo').addEventListener('input',e=>handleMemoInput('haha',e.target.value));
     window.addEventListener('storage', e => {
