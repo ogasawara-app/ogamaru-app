@@ -1,11 +1,11 @@
 // Network first; cached data is explicitly identified as unverified.
-const CACHE_NAME = 'ogamaru-app-v30';
-const SHELL = ['./', './index.html', './manifest.json', './manifest.json?v=13', './icon.jpg', './icon-192.png', './icon-512.png', './icon-192.png?v=12', './icon-512.png?v=12'];
+const CACHE_NAME = 'ogamaru-app-v31';
+const SHELL = ['./', './index.html', './manifest.json', './manifest.json?v=13', './manifest.json?v=12', './icon.jpg', './icon-192.png', './icon-512.png', './icon-192.png?v=12', './icon-512.png?v=12'];
 const EXTERNAL = ['https://cdn.tailwindcss.com/3.4.17', 'https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js'];
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    await Promise.allSettled(SHELL.map(url => cache.add(url)));
+    await Promise.allSettled(SHELL.map(url => cache.add(new Request(url,{cache:'reload'}))));
     await self.skipWaiting();
   })());
 });
@@ -20,17 +20,20 @@ self.addEventListener('fetch', event => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin && !EXTERNAL.includes(url.href)) return;
+  // Never answer release verification with a cached HTML response.
+  if (url.origin === self.location.origin && /\/index\.html$/.test(url.pathname) && url.searchParams.get('app-update-check') === '1') return;
   const isData = /\/(schedule_data\.json|schedule_history\.csv)$/.test(url.pathname);
   const key = isData ? new URL(url.pathname, url.origin).href : req;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
     try {
-      const response = await fetch(req);
+      const freshShell = req.mode === 'navigate' || (url.origin === self.location.origin && /\/(?:index\.html|manifest\.json)$/.test(url.pathname));
+      const response = await fetch(req, freshShell ? {cache:'no-store'} : undefined);
       if (response.ok || response.type === 'opaque') {
         try { await cache.put(key, response.clone()); } catch (_) {}
         return response;
       }
-      if (!isData) return response;
+      if (!isData && !(freshShell && response.status >= 500)) return response;
     } catch (_) {}
     const cached = await cache.match(key) || (req.mode === 'navigate' ? await cache.match('./index.html') : null);
     if (!cached) return new Response('Offline', {status: 503});
