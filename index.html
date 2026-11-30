@@ -78,7 +78,7 @@
   </header>
 
   <!-- Main Content -->
-  <main id="mainScroll" class="flex-1 max-w-2xl w-full mx-auto px-4 pt-3.5 pb-28 overflow-y-auto">
+  <main id="mainScroll" class="flex-1 min-h-0 max-w-2xl w-full mx-auto px-4 pt-3.5 pb-4 overflow-y-auto">
 
     <!-- ==================== HOME VIEW ==================== -->
     <section id="view-home" class="space-y-4">
@@ -414,7 +414,7 @@
   </div>
 
   <!-- Bottom Navigation Bar -->
-  <nav class="fixed bottom-3 left-3 right-3 max-w-xl mx-auto bg-white/95 backdrop-blur border border-slate-200/90 rounded-2xl shadow-xl z-40">
+  <nav class="shrink-0 max-w-xl mx-auto mt-1 bg-white/95 backdrop-blur border border-slate-200/90 rounded-2xl shadow-xl z-40" style="width:calc(100% - 1.5rem);margin-bottom:0.75rem">
     <div class="grid grid-cols-4 py-3">
       <button type="button" data-tab="home" class="nav-btn tab-active flex flex-col items-center justify-center gap-1.5 text-sm sm:text-base font-extrabold py-0.5">
         <i data-lucide="home" class="w-6 h-6"></i>
@@ -687,6 +687,18 @@
       if (!dataFresh() || h?.target_date !== getTodayStr()) return null;
       return h;
     }
+    function lastHahaAlert() {
+      const h=state.liveData?.hahajima_status;
+      if (h?.target_date !== getTodayStr() || h.is_alert !== 'true' || !h.status) return null;
+      if (!Number.isFinite(Date.parse(state.liveData.updated_iso))) return null;
+      return h;
+    }
+    function hahaDisplayAlert() {
+      const live=hahaLiveStatus();
+      if (live) return live;
+      const previous=lastHahaAlert();
+      return previous ? {...previous,status:'前回情報：'+previous.status+'（最新未確認）'} : null;
+    }
     function hahaLiveRows(date) {
       if (date!==getTodayStr() || !dataFresh() || !sourceOK('hahajima_operator')) return [];
       return (state.liveData?.hahajima_live_rows || []).filter(r=>r.target_date===date && ['out','back'].includes(r.direction));
@@ -922,8 +934,8 @@
       const hasUnresolved = ogaNotices(unresolvedNotices()).length > 0;
 
       // Hahajima live status from JSON
-      const hahaStatusObj = hahaLiveStatus();
-      let hahaStatusStr = '確認不能';
+      const hahaStatusObj = hahaDisplayAlert();
+      let hahaStatusStr = !dataFresh() && state.liveData ? '更新待ち（最新未確認）' : '確認不能';
       if (hahaStatusObj && hahaStatusObj.status) {
         hahaStatusStr = hahaStatusObj.status;
       }
@@ -959,7 +971,7 @@
         ogaDetailBtn.classList.remove('hidden');
       } else if (ogaUnknown) {
         ogaDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0 mt-1.5';
-        ogaText.textContent = '確認不能（一部情報未取得）';
+        ogaText.textContent = !dataFresh() && state.liveData ? '更新待ち（最新未確認）' : '確認不能（一部情報未取得）';
         ogaText.className = 'text-sm font-bold text-amber-900';
         ogaDetailText.textContent = '公式サイトで最新情報を確認してください。';
         ogaDetailText.classList.remove('hidden');
@@ -1010,11 +1022,11 @@
         if (hahaBannerDot) hahaBannerDot.className = 'w-2 h-2 rounded-full bg-rose-600 shrink-0 animate-pulse';
       } else {
         hahaDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0 mt-1.5';
-        hahaText.textContent = '確認不能（公式サイト要確認）';
+        hahaText.textContent = hahaStatusStr === '更新待ち（最新未確認）' ? hahaStatusStr : '確認不能（公式サイト要確認）';
         hahaText.className = 'text-xs sm:text-sm font-bold text-amber-900';
         if (hahaBanner) hahaBanner.className = 'mb-3 rounded-2xl bg-amber-50/80 border border-amber-300 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs';
         if (hahaBannerText) {
-          hahaBannerText.textContent = '確認不能（公式サイト要確認）';
+          hahaBannerText.textContent = hahaStatusStr === '更新待ち（最新未確認）' ? hahaStatusStr : '確認不能（公式サイト要確認）';
           hahaBannerText.className = 'font-bold text-amber-900';
         }
         if (hahaBannerDot) hahaBannerDot.className = 'w-2 h-2 rounded-full bg-amber-500 shrink-0';
@@ -1125,7 +1137,7 @@
       // Bottom nav dot indicator
       const activeChange = SCENARIOS[state.scenario];
       const navDot = document.getElementById('navChangeDot');
-      const hahaObjHome = hahaLiveStatus();
+      const hahaObjHome = hahaDisplayAlert();
       const hasHahaAlertHome = Boolean(hahaObjHome && hahaObjHome.status && hahaObjHome.status !== '通常運航' && hahaObjHome.status !== '確認不能' && (hahaObjHome.is_alert === 'true' || /欠航|運休|変更|繰り上げ|繰り下げ|条件付|遅延|延発|抜港/.test(hahaObjHome.status)));
 
       if (activeChange || hasHahaAlertHome || currentNotices().length || unresolvedNotices().length) {
@@ -1343,7 +1355,7 @@
 
       // Upcoming changed events & Hahajima concise alert
       const upcomingChanges = getEventsList().filter(ev => (ev.isChanged || ev.cancelled) && ev.date >= today);
-      const hahaObj = hahaLiveStatus();
+      const hahaObj = hahaDisplayAlert();
       const hahaAlertText = (hahaObj && hahaObj.status && hahaObj.status !== '通常運航' && hahaObj.status !== '確認不能' && (hahaObj.is_alert === 'true' || /欠航|運休|変更|繰り上げ|繰り下げ|条件付|遅延|延発|抜港/.test(hahaObj.status)))
         ? hahaObj.status
         : '';
@@ -1747,7 +1759,7 @@
         state.liveData = data;
         state.syncOK = resp.headers.get('X-Ogamaru-Offline') !== '1';
         if (warnEl) {
-          warnEl.textContent = `※最新情報を確認できません（最終取得: ${data.updated_at || '不明'}）`;
+          warnEl.textContent = `※更新待ち・一部未確認（最終取得: ${data.updated_at || '不明'}）`;
           warnEl.classList.toggle('hidden', ogaConfirmed() && hahaLiveStatus() && hahaLiveStatus().status !== '確認不能');
         }
 
