@@ -9,6 +9,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'index.html'
       - 'ogamaru_updater.py'
       - '.github/workflows/update.yml'
 
