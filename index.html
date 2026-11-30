@@ -183,6 +183,14 @@
       <p id="syncWarningNote" class="hidden text-center text-[11px] text-amber-700 font-medium pt-0.5">
         ※最新情報の取得を確認できていません（予定ダイヤを表示中）
       </p>
+      <div id="homeStartupSettings" class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px] text-slate-500 pt-1" role="group" aria-label="起動時の初期表示画面">
+        <span>起動時の初期表示画面：</span>
+        <div class="inline-flex flex-wrap justify-center gap-1">
+          <button type="button" data-start-tab="home" data-start-style="compact" class="start-tab-btn px-2 py-1.5 rounded-md border text-[11px]">ホーム</button>
+          <button type="button" data-start-tab="calendar" data-start-style="compact" class="start-tab-btn px-2 py-1.5 rounded-md border text-[11px]">カレンダー</button>
+          <button type="button" data-start-tab="hahajima" data-start-style="compact" class="start-tab-btn px-2 py-1.5 rounded-md border text-[11px]">はは丸</button>
+        </div>
+      </div>
       <p class="text-center text-xs text-slate-500 pt-0.5">
         ※非公式アプリです。船の位置は予定に基づく表示です。最新の運航情報は<a href="https://www.ogasawarakaiun.co.jp/" target="_blank" rel="noopener noreferrer" class="underline hover:text-slate-600">小笠原海運公式サイト</a>をご確認ください。
       </p>
@@ -1549,6 +1557,35 @@
       if (state.tab === 'changes') renderChanges();
     }
 
+    function getStartTab() {
+      try {
+        const value = localStorage.getItem('ogamaru_start_tab');
+        if (['home','calendar','hahajima'].includes(value)) return value;
+      } catch (_) {}
+      return 'home';
+    }
+    function saveStartTab(chosen) {
+      if (!['home','calendar','hahajima'].includes(chosen)) return false;
+      try {
+        localStorage.setItem('ogamaru_start_tab',chosen);
+        return true;
+      } catch (_) { return false; }
+    }
+    function updateStartTabButtons() {
+      const currentStart = getStartTab();
+      document.querySelectorAll('.start-tab-btn').forEach(btn => {
+        const selected = btn.dataset.startTab === currentStart;
+        btn.setAttribute('aria-pressed',String(selected));
+        if (btn.dataset.startStyle === 'compact') {
+          btn.className = 'start-tab-btn px-2 py-1.5 rounded-md border text-[11px] transition ' + (selected ? 'font-semibold border-slate-400 bg-slate-100 text-slate-700' : 'border-slate-200 text-slate-500 hover:bg-slate-100');
+        } else {
+          btn.className = selected
+            ? 'start-tab-btn px-2 py-2 rounded-xl text-xs font-extrabold border-2 border-sky-600 bg-sky-600 text-white transition text-center shadow-xs'
+            : 'start-tab-btn px-2 py-2 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition text-center';
+        }
+      });
+    }
+
     // =========================================================================
     // 5. Event Listeners & Init
     // =========================================================================
@@ -1693,29 +1730,17 @@
       }).join('');
     }
 
-    function updateStartTabButtons() {
-      let currentStart = 'home';
-      try {
-        currentStart = localStorage.getItem('ogamaru_start_tab') || 'home';
-      } catch (e) {}
-      document.querySelectorAll('.start-tab-btn').forEach(btn => {
-        const isSelected = btn.dataset.startTab === currentStart;
-        btn.className = isSelected
-          ? 'start-tab-btn px-2 py-2 rounded-xl text-xs font-extrabold border-2 border-sky-600 bg-sky-600 text-white transition text-center shadow-xs'
-          : 'start-tab-btn px-2 py-2 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition text-center';
-      });
-    }
-
     document.querySelectorAll('.start-tab-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const chosen = btn.dataset.startTab;
-        try {
-          localStorage.setItem('ogamaru_start_tab', chosen);
-        } catch (e) {}
+        const saved = saveStartTab(chosen);
         updateStartTabButtons();
         const labels = { home: 'ホーム画面', calendar: 'カレンダー', hahajima: 'ははじま丸' };
-        showToast(`次回から「${labels[chosen] || 'ホーム画面'}」を最初に開きます`);
+        showToast(saved ? `次回から「${labels[chosen]}」を最初に開きます` : '起動設定を保存できませんでした');
       });
+    });
+    window.addEventListener('storage', e => {
+      if (e.key === 'ogamaru_start_tab' || e.key === null) updateStartTabButtons();
     });
 
     document.getElementById('openInfoModalBtn').addEventListener('click', () => {
@@ -1741,12 +1766,8 @@
     // Init
     window.lucide?.createIcons();
     renderHome();
-    try {
-      const savedStartTab = localStorage.getItem('ogamaru_start_tab');
-      if (savedStartTab && TAB_ORDER.includes(savedStartTab)) {
-        switchTab(savedStartTab);
-      }
-    } catch (e) {}
+    updateStartTabButtons();
+    switchTab(getStartTab());
     syncScheduleData();
     setInterval(() => {
       refreshCurrentDate();
