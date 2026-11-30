@@ -112,7 +112,18 @@ assert.equal(run("applyHahaLive(getTodayStr(),{out:'7:30 → 9:30'}).out"),'欠�
 run("state.syncOK=false");
 assert.equal(run("hahaLiveStatus()"),null);
 assert.equal(run("hahaLiveRows(getTodayStr()).length"),0);
+assert.ok(run("hahaDisplayAlert().status").includes('最新未確認'));
+assert.ok(run("hahaDisplayAlert().status").includes('11:00'));
+run("state.syncOK=true;state.liveData.updated_iso=new Date(Date.now()-66*60000).toISOString()");
+assert.equal(run("hahaLiveStatus()"),null);
+assert.ok(run("hahaDisplayAlert().status").includes('前回情報'));
+assert.equal(run("hahaLiveRows(getTodayStr()).length"),0);
+run("state.liveData.hahajima_status.is_alert='false'");
+assert.equal(run("hahaDisplayAlert()"),null);
+run("state.liveData.hahajima_status.is_alert='true';state.liveData.updated_iso=new Date().toISOString()");
+assert.ok(!run("hahaDisplayAlert().status").includes('前回情報'));
 run("state.syncOK=true;state.liveData.hahajima_status.target_date='2000-01-01'");
+assert.equal(run("hahaDisplayAlert()"),null);
 assert.equal(run("hahaLiveStatus()"),null);
 console.log('8 operator live display assertions passed');
 
@@ -308,3 +319,6 @@ console.log('Compact history, matching notice and app icon assertions passed');
 assert.ok(!/tourist(?:SubPanel|TokyoDep|StayNights|HahajimaConn)/.test(html));
 assert.ok(html.includes('id="operationStatusBox"'));
 assert.ok(html.includes('id="homeInstallBtn"'));
+
+assert.ok(html.includes('id="mainScroll" class="flex-1 min-h-0'));
+assert.ok(html.includes('<nav class="shrink-0'));
