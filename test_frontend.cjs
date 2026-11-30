@@ -544,3 +544,7 @@ assert.equal(run("Boolean(applyHahaLive('2026-11-30',{status:'regular',out:'7:30
 
 assert.equal(run("activeHahaStatus(elapsedStatus,elapsedData,'2026-11-30','14:59').is_alert"),'true');
 assert.equal(run("activeHahaStatus(elapsedStatus,elapsedData,'2026-11-30','15:00').is_alert"),'false');
+
+assert.ok(!html.slice(html.indexOf('id="hahaLiveBanner"'),html.indexOf('id="hahaTodayBtn"')).includes('<a '));
+assert.ok(!html.includes('母＝母島発</span>　時刻順'));
+assert.ok(html.slice(html.indexOf('id="view-hahajima"'),html.indexOf('id="view-changes"')).includes('最新は公式情報へ'));
