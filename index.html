@@ -193,10 +193,11 @@
       </div>
       <div id="homeInstallPanel" class="text-center">
         <button type="button" id="homeInstallBtn" aria-controls="homeInstallGuide" aria-expanded="false" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 transition">
-          <i data-lucide="smartphone" class="w-4 h-4"></i> ホーム画面にアプリを追加
+          <i data-lucide="smartphone" class="w-4 h-4"></i> ホーム画面にアプリとして追加
         </button>
         <div id="homeInstallGuide" class="hidden mt-2 rounded-xl bg-white border border-slate-200 p-3 text-left text-xs text-slate-600 space-y-2">
           <p class="font-bold">ホーム画面に追加してアプリのように使う</p>
+          <p>すでにアプリとして起動している場合は、追加操作は不要です。</p>
           <p>iPhone・iPad：Safariの共有メニュー →「ホーム画面に追加」→「追加」（表示される場合は「Webアプリとして開く」をオン）。</p>
           <p>Android：Chromeのメニュー（⋮）→「ホーム画面に追加」→「インストール」（または「アプリをインストール」）。「ショートカットを作成」ではChromeのマークが付くことがあります。</p>
           <p>PC：対応ブラウザのアドレスバーやメニューにあるインストールを選択。</p>
@@ -1678,14 +1679,14 @@
       return installedThisSession || window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
     }
     function updateInstallPanel() {
-      document.getElementById('homeInstallPanel').classList.toggle('hidden',isStandaloneApp());
+      document.getElementById('homeInstallPanel').classList.remove('hidden');
     }
     function setInstallGuide(open) {
       document.getElementById('homeInstallGuide').classList.toggle('hidden',!open);
       document.getElementById('homeInstallBtn').setAttribute('aria-expanded',String(open));
     }
     async function handleHomeInstall() {
-      if (isStandaloneApp()) { updateInstallPanel(); return; }
+      if (isStandaloneApp()) { setInstallGuide(true); showToast('アプリとして起動済みです'); return; }
       if (!deferredInstallPrompt) {
         setInstallGuide(document.getElementById('homeInstallGuide').classList.contains('hidden'));
         return;
