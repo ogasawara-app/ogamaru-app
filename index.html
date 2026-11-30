@@ -1316,7 +1316,7 @@
           const old=format(...oldNew.slice(1,4)), next=format(...oldNew.slice(4,7));
           if(old&&next)return 'ははじま丸 '+port+'発 '+old+' → '+next;
         }
-        const nextOnly=body.match(new RegExp(port+'発(?:時刻)?\\s*を\\s*'+time+'\\s*(?:に|へ)'));
+        const nextOnly=body.match(new RegExp(port+'発(?:時刻)?\\s*を\\s*'+time+'\\s*(?:\\([^)]{1,80}\\)\\s*)?(?:に|へ)'));
         if(nextOnly){
           const next=format(...nextOnly.slice(1,4));
           if(next)return 'ははじま丸 '+port+'発 '+next+'に変更';
