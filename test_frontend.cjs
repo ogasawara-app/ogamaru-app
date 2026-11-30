@@ -495,3 +495,12 @@ assert.equal(manifest.id,'./index.html');
 assert.equal(manifest.name,'おがカレ');
 assert.ok(swSource.includes("url.searchParams.get('app-update-check') === '1'"));
 console.log('App release marker, identity and safe reload assertions passed');
+
+const canonical='https://ogasawara-app.github.io/ogamaru-app/';
+assert.ok(html.includes('<link rel="canonical" href="'+canonical+'" />'));
+assert.ok(html.includes('<title>おがカレ｜おがさわら丸・ははじま丸 入出港カレンダー（非公式）</title>'));
+assert.ok(html.includes('<meta name="description" content="小笠原諸島'));
+assert.ok(html.includes('<meta name="robots" content="index, follow" />'));
+assert.ok(html.includes('<meta property="og:url" content="'+canonical+'" />'));
+assert.ok(fs.readFileSync('sitemap.xml','utf8').includes('<loc>'+canonical+'</loc>'));
+console.log('Search metadata and sitemap assertions passed');
