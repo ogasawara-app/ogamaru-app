@@ -154,7 +154,7 @@
             <div class="min-w-0">
               <div class="flex items-center flex-wrap gap-x-1.5 gap-y-0.5">
                 <span class="text-xs font-bold text-slate-600 shrink-0">おがさわら丸：</span>
-                <span id="ogaStatusMainText" class="text-sm font-extrabold text-amber-900">確認中</span>
+                <span id="ogaStatusMainText" style="white-space:pre-line;overflow-wrap:anywhere" class="text-sm font-extrabold text-amber-900">確認中</span>
               </div>
               <p id="ogaStatusDetailText" class="hidden text-xs text-rose-900 mt-0.5 leading-snug"></p>
             </div>
@@ -169,7 +169,7 @@
             <div class="min-w-0">
               <div class="flex items-center flex-wrap gap-x-1.5 gap-y-0.5">
                 <span class="text-xs font-bold text-slate-600 shrink-0">ははじま丸：</span>
-                <span id="hahaStatusMainText" class="text-sm font-extrabold text-amber-900">確認中</span>
+                <span id="hahaStatusMainText" style="white-space:pre-line;overflow-wrap:anywhere" class="text-sm font-extrabold text-amber-900">確認中</span>
               </div>
             </div>
           </div>
@@ -283,7 +283,7 @@
           <div class="flex items-center gap-2">
             <span id="hahaBannerDot" class="w-2 h-2 rounded-full bg-teal-600 shrink-0"></span>
             <span class="font-bold text-teal-950">運航状況：</span>
-            <span id="hahaBannerText" class="font-extrabold text-amber-900">確認中</span>
+            <span id="hahaBannerText" style="white-space:pre-line;overflow-wrap:anywhere" class="font-extrabold text-amber-900">確認中</span>
           </div>
           <a href="https://www.tokaikisen.co.jp/schedule/" target="_blank" rel="noopener noreferrer" class="text-[11px] text-teal-700 underline shrink-0">公式確認</a>
         </div>
@@ -291,8 +291,8 @@
         <div class="flex items-center gap-2 mb-2 text-xs">
           <button type="button" id="hahaTodayBtn" class="px-3 py-1.5 rounded-lg bg-teal-600 text-white font-bold">今日</button>
           <div class="flex ml-auto rounded-lg border border-slate-200 p-0.5">
-            <button type="button" data-haha-view="list" class="px-3 py-1 rounded-md">一覧</button>
             <button type="button" data-haha-view="calendar" class="px-3 py-1 rounded-md">カレンダー</button>
+            <button type="button" data-haha-view="list" class="px-3 py-1 rounded-md">一覧</button>
           </div>
         </div>
         <div id="hahaCalendar" class="hidden"></div>
@@ -896,6 +896,66 @@
     // =========================================================================
     // 4. Render Functions
     // =========================================================================
+    // Target sailing dates, never the publication or retrieval date.
+    function validOperationDate(date) {
+      if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date))return false;
+      const ms=Date.parse(date+'T00:00:00Z');
+      return Number.isFinite(ms)&&new Date(ms).toISOString().slice(0,10)===date;
+    }
+    function operationDateLabel(dates,today=getTodayStr()) {
+      const valid=[...new Set((Array.isArray(dates)?dates:[]).filter(validOperationDate))].sort();
+      if(!valid.length)return '対象日未判定';
+      return valid.map(date=>{
+        const delta=Math.round((Date.parse(date+'T00:00:00Z')-Date.parse(today+'T00:00:00Z'))/86400000);
+        const [y,m,d]=date.split('-').map(Number);
+        const short=(date.slice(0,4)!==today.slice(0,4)?y+'/':'')+m+'/'+d;
+        if(delta===0)return '今日（'+short+'）';
+        if(delta===1)return '明日（'+short+'）';
+        return short+fmtWeekday(date);
+      }).join('・');
+    }
+    function alertStatus(h) {
+      return Boolean(h?.status && h.status!=='通常運航' && h.status!=='確認不能' && (h.is_alert==='true'||/欠航|運休|変更|繰り上げ|繰り下げ|条件付|遅延|延発|抜港/.test(h.status)));
+    }
+    function datedHahaAlert(h,today=getTodayStr()) {
+      return alertStatus(h)?operationDateLabel([h.target_date],today)+' '+h.status:'';
+    }
+    function hahaChangeLines(h,today=getTodayStr(),notices=hahaNotices(currentNotices())) {
+      const lines=[];
+      if(datedHahaAlert(h,today))lines.push({date:h.target_date||'',text:datedHahaAlert(h,today)});
+      for(const n of notices){
+        const dates=(n.target_dates||[]).filter(d=>validOperationDate(d)&&d>=today).sort();
+        if(!dates.length||coveredHahaNotice(n,h,today))continue;
+        const change=compactNoticeChange(n).replace(/^ははじま丸\s+/,'');
+        lines.push({date:dates[0],text:operationDateLabel(dates,today)+' '+change});
+      }
+      return [...new Set(lines.sort((a,b)=>a.date.localeCompare(b.date)).map(x=>x.text))];
+    }
+    function activeOgaDates(change) {
+      if(!change)return [];
+      return Array.isArray(change.targetDates)?change.targetDates:[change.targetDate].filter(Boolean);
+    }
+    function ogaChangeLines(change,today=getTodayStr(),notices=ogaNotices(currentNotices()),events=getEventsList()) {
+      const lines=[];
+      for(const n of notices){
+        if(change&&n.title===change.title&&safeNoticeUrl(n.url)===change.url)continue;
+        const dates=(n.target_dates||[]).filter(d=>validOperationDate(d)&&d>=today).sort();
+        if(!dates.length)continue;
+        lines.push({date:dates[0],text:operationDateLabel(dates,today)+' '+compactNoticeChange(n)});
+      }
+      if(change){
+        const dates=activeOgaDates(change).filter(d=>validOperationDate(d)&&d>=today).sort();
+        // An expired dated notice must not be presented as a new unknown-date notice.
+        if(dates.length||!activeOgaDates(change).some(validOperationDate)){
+            lines.push({date:dates[0]||'9999',text:operationDateLabel(dates,today)+' '+(change.title||'運航変更あり')});
+        }
+      }
+      for(const ev of events){
+        if(!validOperationDate(ev.date)||ev.date<today||!(ev.isChanged||ev.cancelled) )continue;
+        lines.push({date:ev.date,text:operationDateLabel([ev.date],today)+' 父島'+ev.label+' '+(ev.cancelled?'欠航情報':ev.time+'に変更')});
+      }
+      return [...new Set(lines.sort((a,b)=>a.date.localeCompare(b.date)).map(x=>x.text))];
+    }
     function renderOperationStatus() {
       const box = document.getElementById('operationStatusBox');
       const ogaDot = document.getElementById('ogaStatusDot');
@@ -911,7 +971,8 @@
 
       renderUpdateTimestamp();
       const activeChange = SCENARIOS[state.scenario];
-      const hasOgaAlert = Boolean(activeChange);
+      const ogaLines = ogaChangeLines(activeChange);
+      const hasOgaAlert = ogaLines.length > 0;
       const ogaUnknown = !ogaConfirmed() || state.liveData?.notice_schema !== 1;
       const hasUnresolved = ogaNotices(unresolvedNotices()).length > 0;
 
@@ -922,11 +983,10 @@
         hahaStatusStr = hahaStatusObj.status;
       }
 
-      if (hahaStatusStr === '通常運航' && hahaNotices(currentNotices()).length) hahaStatusStr = '運航変更のお知らせあり';
+      const hahaLines=hahaChangeLines(hahaStatusObj);
+      const isHahaAlert=hahaLines.length>0;
+      if(isHahaAlert)hahaStatusStr=hahaLines.join('\n');
       const isHahaNormal = hahaStatusStr === '通常運航';
-      const hahaNoticeAlert = hahaNotices(currentNotices()).length > 0;
-      const isHahaAlert = hahaNoticeAlert || (hahaStatusObj && hahaStatusObj.is_alert === 'true')
-        || /欠航|運休|変更|繰り上げ|繰り下げ|条件付|遅延|延発|抜港/.test(hahaStatusStr);
 
       if (hasOgaAlert || isHahaAlert) {
         box.className = 'rounded-2xl bg-rose-50/90 border-2 border-rose-300 px-4 py-3 shadow-xs space-y-2';
@@ -941,9 +1001,9 @@
 
       if (hasOgaAlert) {
         ogaDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-600 shrink-0 mt-1.5 animate-pulse';
-        ogaText.textContent = (ogaUnknown ? '未確認・前回情報：' : '要確認：') + (activeChange.title || '運航変更あり');
+        ogaText.textContent = (ogaUnknown ? '前回：' : '') + ogaLines.join('\n');
         ogaText.className = 'text-sm font-extrabold text-rose-950';
-        if (activeChange.desc) {
+        if (activeChange?.desc) {
           ogaDetailText.textContent = activeChange.desc;
           ogaDetailText.classList.remove('hidden');
         } else {
@@ -1120,11 +1180,12 @@
       const activeChange = SCENARIOS[state.scenario];
       const navDot = document.getElementById('navChangeDot');
       const hahaObjHome = hahaDisplayAlert();
-      const hasHahaAlertHome = Boolean(hahaObjHome && hahaObjHome.status && hahaObjHome.status !== '通常運航' && hahaObjHome.status !== '確認不能' && (hahaObjHome.is_alert === 'true' || /欠航|運休|変更|繰り上げ|繰り下げ|条件付|遅延|延発|抜港/.test(hahaObjHome.status)));
+      const hasHahaAlertHome = hahaChangeLines(hahaObjHome,today).length>0;
 
-      if (activeChange || hasHahaAlertHome || currentNotices().length || unresolvedNotices().length) {
-        navDot.classList.toggle('bg-rose-600', Boolean(activeChange || hasHahaAlertHome || currentNotices().length));
-        navDot.classList.toggle('bg-amber-500', !activeChange && !hasHahaAlertHome && !currentNotices().length);
+      const hasOgaAlertHome=ogaChangeLines(activeChange,today).length>0;
+      if (hasOgaAlertHome || hasHahaAlertHome || currentNotices().length || unresolvedNotices().length) {
+        navDot.classList.toggle('bg-rose-600', Boolean(hasOgaAlertHome || hasHahaAlertHome || currentNotices().length));
+        navDot.classList.toggle('bg-amber-500', !hasOgaAlertHome && !hasHahaAlertHome && !currentNotices().length);
         navDot.classList.remove('hidden');
       } else {
         navDot.classList.add('hidden');
@@ -1309,11 +1370,11 @@
     function compactNoticeRows(items) {
       return items.map(n=>{
         const dates=(n.target_dates||[]).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
-        return {date:dates.join(' / ')||'対象日未判定', sortDate:dates.at(-1)||'', change:compactNoticeChange(n), url:safeNoticeUrl(n.url)};
+        return {date:dates.join(' / ')||'対象日未判定', dates, sortDate:dates.at(-1)||'', change:compactNoticeChange(n), url:safeNoticeUrl(n.url)};
       }).sort((a,b)=>b.sortDate.localeCompare(a.sortDate));
     }
-    function compactNoticeRow(row) {
-      return '<div class="py-2 border-b border-slate-100 last:border-b-0 flex items-start gap-2 text-xs"><div class="min-w-0 flex-1"><div class="text-[11px] text-slate-500">'+escapeHtml(row.date)+'</div><div class="font-semibold text-slate-700">'+escapeHtml(row.change)+'</div></div>'+(row.url?'<a class="text-[11px] text-sky-700 underline shrink-0" href="'+escapeHtml(row.url)+'" target="_blank" rel="noopener noreferrer">公式</a>':'')+'</div>';
+    function compactNoticeRow(row,today=null) {
+      return '<div class="py-2 border-b border-slate-100 last:border-b-0 flex items-start gap-2 text-xs"><div class="min-w-0 flex-1"><div class="text-[11px] text-slate-500">'+escapeHtml(typeof today==='string'?operationDateLabel(row.dates,today):row.date)+'</div><div class="font-semibold text-slate-700">'+escapeHtml(row.change)+'</div></div>'+(row.url?'<a class="text-[11px] text-sky-700 underline shrink-0" href="'+escapeHtml(row.url)+'" target="_blank" rel="noopener noreferrer">公式</a>':'')+'</div>';
     }
     function coveredHahaNotice(n,hahaObj,today) {
       if(!hahaObj || hahaObj.is_alert!=='true' || noticeShip(n)!=='haha')return false;
@@ -1338,9 +1399,7 @@
       // Upcoming changed events & Hahajima concise alert
       const upcomingChanges = getEventsList().filter(ev => (ev.isChanged || ev.cancelled) && ev.date >= today);
       const hahaObj = hahaDisplayAlert();
-      const hahaAlertText = (hahaObj && hahaObj.status && hahaObj.status !== '通常運航' && hahaObj.status !== '確認不能' && (hahaObj.is_alert === 'true' || /欠航|運休|変更|繰り上げ|繰り下げ|条件付|遅延|延発|抜港/.test(hahaObj.status)))
-        ? hahaObj.status
-        : '';
+      const hahaAlertText = datedHahaAlert(hahaObj,today);
 
       let html = '';
       if (activeChange || upcomingChanges.length > 0 || hahaAlertText || currentNotices().length) {
@@ -1361,7 +1420,7 @@
             return `
               <div class="flex items-center justify-between py-2 border-b border-rose-200/70 last:border-b-0 text-xs sm:text-sm">
                 <div class="flex items-center gap-2">
-                  <span class="font-extrabold text-rose-950">${fmtDateShort(ev.date)}${fmtWeekday(ev.date)}</span>
+                  <span class="font-extrabold text-rose-950">${escapeHtml(operationDateLabel([ev.date],today))}</span>
                   <span class="px-2 py-0.5 rounded bg-rose-600 text-white text-[11px] font-bold">父島${ev.label}</span>
                 </div>
                 <div class="font-extrabold text-rose-700">
@@ -1387,7 +1446,7 @@
                 <span>${escapeHtml(activeChange.publishedDate || activeChange.updatedAt)}</span>
               </div>
               <div class="text-sm font-bold text-rose-950">${escapeHtml(activeChange.title)}</div>
-              ${activeChange.targetDates?.length ? `<p class="text-xs text-rose-800">対象日候補：${escapeHtml(activeChange.targetDates.join("、"))}</p>` : ""}
+              <p class="text-xs font-bold text-rose-800">対象日：${escapeHtml(operationDateLabel(activeOgaDates(activeChange),today))}</p>
               <p class="text-xs text-rose-900 mt-1 leading-relaxed">${escapeHtml(activeChange.desc)}</p>
               ${activeChange.url ? `<a class="text-xs text-sky-700 underline" href="${escapeHtml(activeChange.url)}" target="_blank" rel="noopener noreferrer">元の記事を確認</a>` : ''}
             </div>
@@ -1410,7 +1469,7 @@
       }
       // The top official-source summary already links to these rows; do not repeat a second card.
       const other = currentNotices().filter(n => (!activeChange || n.url !== activeChange.url || n.title !== activeChange.title) && !coveredHahaNotice(n,hahaObj,today));
-      if (other.length) html += '<div class="divide-y divide-slate-100">'+compactNoticeRows(other).map(compactNoticeRow).join('')+'</div>';
+      if (other.length) html += '<div class="divide-y divide-slate-100">'+compactNoticeRows(other).map(row=>compactNoticeRow(row,today)).join('')+'</div>';
       const pending = unresolvedNotices();
       if (pending.length) html += '<details class="space-y-2"><summary class="text-xs font-medium text-amber-800">対象日未判定のお知らせ（'+pending.length+'件）</summary>' + compactNoticeRows(pending).map(compactNoticeRow).join('') + '</details>';
       const history = state.liveData?.notice_history || [];
@@ -1764,7 +1823,7 @@
             title: topAlert ? topAlert.title : (ov ? `${ov.target_date} 運航時刻変更のお知らせ` : '運航変更・欠航情報（要確認）'),
             desc: topAlert ? (topAlert.body || '元の記事で詳細をご確認ください。') : (data.next_summary || '公式サイトで詳細をご確認ください。'),
             publishedDate: topAlert?.published_date || null,
-            targetDates: topAlert?.target_dates || [],
+            targetDates: topAlert ? (topAlert.target_dates || []) : ov ? [ov.target_date] : [],
             url: safeNoticeUrl(topAlert?.url || 'https://www.ogasawarakaiun.co.jp/info/?page_id=9'),
             updatedAt: data.updated_at || '不明'
           };
