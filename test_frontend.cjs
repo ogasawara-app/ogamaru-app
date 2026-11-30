@@ -504,3 +504,11 @@ assert.ok(html.includes('<meta name="robots" content="index, follow" />'));
 assert.ok(html.includes('<meta property="og:url" content="'+canonical+'" />'));
 assert.ok(fs.readFileSync('sitemap.xml','utf8').includes('<loc>'+canonical+'</loc>'));
 console.log('Search metadata and sitemap assertions passed');
+
+const shareQr=fs.readFileSync('share-qr.svg','utf8');
+assert.ok(html.includes('id="shareQrCode" src="./share-qr.svg"'));
+assert.ok(html.indexOf('id="infoModal"')<html.indexOf('id="shareQrCode"'));
+assert.ok(html.indexOf('id="shareQrCode"')<html.indexOf('<!-- Terms & Privacy -->'));
+assert.ok(shareQr.includes('viewBox="0 0 41 41"'));
+assert.ok(swSource.includes("'./share-qr.svg'"));
+console.log('Local share QR and offline cache assertions passed');
