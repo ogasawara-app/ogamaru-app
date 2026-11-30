@@ -402,3 +402,20 @@ assert.equal(run("withOperationDate(['2026-11-30'],'2026-11-30','欠航')"),'欠
 assert.equal(run("withOperationDate(['2026-11-30','2026-12-01'],'2026-11-30','欠航')"),'11/30・12/1 欠航');
 assert.ok(!run("compactNoticeRow({dates:['2026-11-30'],date:'2026-11-30',change:'父島発変更'},'2026-11-30')").includes('text-[11px] text-slate-500'));
 assert.equal(run("ogaChangeLines(null,'2026-11-30',[],[{date:'2026-11-30',label:'出港',isChanged:true,time:'13:00'}])[0]"),'父島出港 13:00に変更');
+
+context.departureExample={out:'11:00発（着時刻未確認）',back:'14:00 → 16:00',changedDirections:['out']};
+const exampleLegs=run('hahaDepartures(departureExample)');
+assert.equal(exampleLegs[0].changed,true);
+assert.equal(exampleLegs[1].changed,false);
+const exampleDetails=run("hahaDepartures(departureExample).map(hahaLegDetailHtml)");
+assert.ok(exampleDetails[0].includes('11:00に変更'));
+assert.ok(exampleDetails[0].includes('text-rose-700'));
+assert.ok(exampleDetails[1].includes('14:00'));
+assert.ok(!exampleDetails[1].includes('16:00'));
+assert.ok(!exampleDetails[1].includes('変更'));
+assert.ok(!exampleDetails[1].includes('text-rose-700'));
+assert.ok(run("hahaDepartures(departureExample).map(hahaLegCompactHtml)[0]").includes('text-rose-700'));
+assert.ok(run("hahaDepartures({out:'欠航・運休',changedDirections:['out']}).map(hahaLegDetailHtml)[0]").includes('欠航・運休'));
+run("state.syncOK=true;state.liveData.updated_iso=new Date().toISOString();state.liveData.source_status.hahajima_operator='ok';state.liveData.hahajima_status={target_date:getTodayStr(),is_alert:'true',status:'父島発11:00に変更'};state.liveData.hahajima_live_rows=[{target_date:getTodayStr(),direction:'out',departure:'11:00',is_alert:true,cancelled:false},{target_date:getTodayStr(),direction:'back',departure:'14:00',is_alert:false,cancelled:false}]");
+assert.equal(run("applyHahaLive(getTodayStr(),{out:'7:30 → 9:30',back:'14:00 → 16:00'}).changedDirections.join(',')"),'out');
+console.log('Departure-only and changed-leg display assertions passed');
