@@ -299,3 +299,7 @@ for(const size of [192,512]){
   assert.equal(buf.readUInt32BE(20),size);
 }
 console.log('Compact history, matching notice and app icon assertions passed');
+
+assert.ok(!/tourist(?:SubPanel|TokyoDep|StayNights|HahajimaConn)/.test(html));
+assert.ok(html.includes('id="operationStatusBox"'));
+assert.ok(html.includes('id="homeInstallBtn"'));

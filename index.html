@@ -142,21 +142,7 @@
 
         </div>
 
-        <!-- Always-Visible Connection & Stay Panel -->
-        <div id="touristSubPanel" class="mt-4 pt-3.5 border-t border-slate-100 text-xs text-slate-600 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
-          <span class="inline-flex items-center gap-1">
-            <i data-lucide="anchor" class="w-3.5 h-3.5 text-sky-600"></i>
-            東京(竹芝)発: <strong id="touristTokyoDep" class="text-slate-800">11/27(金) 11:00</strong>
-          </span>
-          <span class="inline-flex items-center gap-1">
-            <i data-lucide="moon" class="w-3.5 h-3.5 text-sky-600"></i>
-            父島滞在: <strong id="touristStayNights" class="text-slate-800">3泊4日</strong>
-          </span>
-          <span class="inline-flex items-center gap-1">
-            <i data-lucide="navigation" class="w-3.5 h-3.5 text-teal-600"></i>
-            ははじま丸接続: <strong id="touristHahajimaConn" class="text-slate-800">11/28 12:00発</strong>
-          </span>
-        </div>
+
       </div>
 
       <!-- Unified Operation Status & Change Summary Card -->
@@ -1056,7 +1042,6 @@
       document.getElementById('nextEventBox').classList.remove('opacity-60');
       document.getElementById('prevEventBox').classList.toggle('invisible', !prevEvt);
       document.getElementById('afterEventBox').classList.toggle('invisible', !afterEvt);
-      document.getElementById('touristSubPanel').classList.toggle('hidden', !nextEvt);
       if (!nextEvt) {
         for (const id of ['nextDate','nextWeekday','nextTimeNormal','nextTimeChanged']) document.getElementById(id).textContent = '';
         document.getElementById('nextTypeBadge').textContent = '未収録';
@@ -1134,13 +1119,6 @@
           aNorm.textContent = afterEvt.time;
         }
       }
-
-      // Always-visible Connection & Stay Info
-      const v = nextEvt.voyage;
-      document.getElementById('touristTokyoDep').textContent = `${fmtDateShort(v.tokyoDep)}${fmtWeekday(v.tokyoDep)} 11:00`;
-      document.getElementById('touristStayNights').textContent = `${v.stayDates.length + 1}泊${v.stayDates.length + 2}日`;
-      const arrHaha = getDayInfo(v.chichiArr).haha;
-      document.getElementById('touristHahajimaConn').textContent = arrHaha.liveChanged ? fmtDateShort(v.chichiArr)+' '+(arrHaha.out || '要確認') : arrHaha.out ? `${fmtDateShort(v.chichiArr)} ${arrHaha.out.split(' ')[0]}発（予定）` : (arrHaha.status === 'unknown' ? '未収録' : '便なし（予定）');
 
       renderOperationStatus();
 
