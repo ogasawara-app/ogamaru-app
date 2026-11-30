@@ -530,3 +530,14 @@ assert.equal(run("completedHahaNotice(elapsedFixture,{...elapsedData,hahajima_li
 assert.equal(run("completedHahaNotice(elapsedFixture,{...elapsedData,source_status:{hahajima_operator:'error'}},'2026-11-30','16:07')"),null);
 assert.ok(html.includes('...completedHahaNotices()'));
 console.log('Elapsed Hahajima notice, separate later leg and unknown arrival assertions passed');
+
+assert.equal(run("alertStatus(activeHahaStatus(elapsedStatus,elapsedData,'2026-11-30','16:07'))"),false);
+assert.equal(run("datedHahaAlert(activeHahaStatus(elapsedStatus,elapsedData,'2026-11-30','16:07'),'2026-11-30')"),'');
+run("state.liveData={...elapsedData,updated_iso:new Date().toISOString(),notice_schema:1};state.syncOK=true;getTodayStr=()=> '2026-11-30';getJstTimeStr=()=> '16:07'");
+assert.equal(run("hahaDisplayAlert().status"),'変更情報なし');
+assert.equal(run("hahaChangeLines(hahaDisplayAlert()).length"),0);
+assert.equal(run("currentNotices().length"),0);
+assert.equal(run("completedHahaNotices().length"),1);
+assert.equal(run("applyHahaLive('2026-11-30',{status:'regular',out:'7:30 → 9:30',back:'14:00 → 16:00'}).out"),'11:00発（着時刻未確認）');
+assert.equal(run("applyHahaLive('2026-11-30',{status:'regular',out:'7:30 → 9:30',back:'14:00 → 16:00'}).changedDirections.length"),0);
+assert.equal(run("Boolean(applyHahaLive('2026-11-30',{status:'regular',out:'7:30 → 9:30',back:'14:00 → 16:00'}).liveChanged)"),false);
