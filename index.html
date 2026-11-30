@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="42" />
+  <meta name="ogacale-release" content="43" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -2367,7 +2367,7 @@
 
       const months = Object.keys(byMonth).sort();
       container.className = 'max-h-56 overflow-y-auto space-y-2.5 text-xs';
-      container.innerHTML = '<p class="text-xs text-amber-700">収録済みの過去の予定ダイヤです。実際の入出港実績ではありません。</p>' + months.map((ym, idx) => {
+      container.innerHTML = months.map((ym, idx) => {
         const [y, m] = ym.split('-').map(Number);
         const list = byMonth[ym];
         const chgCount = list.filter(e => e.isChanged).length;
