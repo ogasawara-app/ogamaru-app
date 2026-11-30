@@ -143,14 +143,26 @@ const {chromium}=require('playwright');
       await page.locator('#afterEventBox').click();
       assert.equal(await page.locator('#nextDate').textContent(),next);
       assert.equal(await page.locator('#prevDate').textContent(),oldCenter);
-      assert.ok(await page.locator('#homeReturnNext').isVisible());
+      assert.equal(await page.locator('#homeReturnNext,#homeTimelineLabel').count(),0);
+      const timelineDimensions=await page.evaluate(()=>{
+        const card=document.getElementById('homeTimelineCard');
+        const center=document.getElementById('nextEventBox');
+        const left=document.getElementById('prevEventBox');
+        const right=document.getElementById('afterEventBox');
+        return {cardHeight:card.getBoundingClientRect().height,centerHeight:center.getBoundingClientRect().height,sideHeight:left.getBoundingClientRect().height,cardWidth:card.clientWidth,cardScrollWidth:card.scrollWidth,sideWidth:right.clientWidth,sideScrollWidth:right.scrollWidth,dateSize:parseFloat(getComputedStyle(document.getElementById('nextDate')).fontSize)};
+      });
+      assert.ok(timelineDimensions.cardHeight>=300,JSON.stringify(timelineDimensions));
+      assert.ok(timelineDimensions.centerHeight>=180&&timelineDimensions.sideHeight>=130,JSON.stringify(timelineDimensions));
+      assert.ok(timelineDimensions.dateSize>=40,JSON.stringify(timelineDimensions));
+      assert.ok(timelineDimensions.cardScrollWidth<=timelineDimensions.cardWidth+2,JSON.stringify(timelineDimensions));
+      assert.ok(timelineDimensions.sideScrollWidth<=timelineDimensions.sideWidth+2,JSON.stringify(timelineDimensions));
       await page.locator('#prevEventBox').click();
       assert.equal(await page.locator('#nextDate').textContent(),oldCenter);
       const prev=await page.locator('#prevDate').textContent();
       await page.locator('#prevEventBox').click();
       assert.equal(await page.locator('#nextDate').textContent(),prev);
       assert.equal(await page.locator('#afterDate').textContent(),oldCenter);
-      await page.locator('#homeReturnNext').click();
+      await page.locator('#homeTodayReset').click();
       assert.equal(await page.locator('#nextDate').textContent(),oldCenter);
       await page.evaluate(()=>{
         state.liveData={schema_version:2,notice_schema:1,updated_iso:new Date().toISOString(),source_status:{ogamaru_next:'ok',ogamaru_info:'ok',ogamaru_blog_feed:'ogamaru_blog_feed: ok (5 items)',hahajima_operator:'ok'},alerts:[],persisted_overrides:[{target_date:'2026-12-01',type:'dep',new_time:'13:00'}],hahajima_status:{target_date:'2026-12-01',status:'通常運航',is_alert:'false'}};
