@@ -587,3 +587,5 @@ assert.ok(!html.includes('公式発表の記録（運航実績ではありませ
 assert.ok(html.includes('>過去の変更</summary>'));
 assert.ok(html.includes('#homeTimelineCard { padding-top: clamp('));
 console.log('Simplified home labels, history heading and responsive spacing assertions passed');
+
+assert.ok(!html.includes('収録済みの過去の予定ダイヤです。'));
