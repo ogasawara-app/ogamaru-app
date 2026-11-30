@@ -517,8 +517,8 @@ const elapsedFixture={title:'11月30日(月)ははじま丸の父島発時刻変
 const elapsedStatus={target_date:'2026-11-30',status:'父島発 11:00（変更情報あり）',is_alert:'true'};
 const elapsedData={source_status:{hahajima_operator:'ok'},hahajima_status:elapsedStatus,alerts:[elapsedFixture],hahajima_live_rows:[{target_date:'2026-11-30',direction:'out',departure:'11:00',is_alert:true,cancelled:false,status:'就航',remarks:'海上不良に伴い運航時刻が変更になります'},{target_date:'2026-11-30',direction:'back',departure:'14:00',is_alert:false,cancelled:false}]};
 context.elapsedFixture=elapsedFixture;context.elapsedStatus=elapsedStatus;context.elapsedData=elapsedData;
-assert.equal(run("completedHahaNotice(elapsedFixture,elapsedData,'2026-11-30','13:29')"),null);
-assert.equal(run("completedHahaNotice(elapsedFixture,elapsedData,'2026-11-30','13:30').direction"),'out');
+assert.equal(run("completedHahaNotice(elapsedFixture,elapsedData,'2026-11-30','14:59')"),null);
+assert.equal(run("completedHahaNotice(elapsedFixture,elapsedData,'2026-11-30','15:00').direction"),'out');
 assert.equal(run("activeHahaStatus(elapsedStatus,elapsedData,'2026-11-30','12:00').is_alert"),'true');
 assert.equal(run("activeHahaStatus(elapsedStatus,elapsedData,'2026-11-30','16:07').status"),'変更情報なし');
 assert.equal(run("activeHahaStatus({...elapsedStatus,status:elapsedStatus.status+'／母島発 15:00（変更情報あり）'},elapsedData,'2026-11-30','16:07').status"),'母島発 15:00（変更情報あり）');
@@ -541,3 +541,6 @@ assert.equal(run("completedHahaNotices().length"),1);
 assert.equal(run("applyHahaLive('2026-11-30',{status:'regular',out:'7:30 → 9:30',back:'14:00 → 16:00'}).out"),'11:00発（着時刻未確認）');
 assert.equal(run("applyHahaLive('2026-11-30',{status:'regular',out:'7:30 → 9:30',back:'14:00 → 16:00'}).changedDirections.length"),0);
 assert.equal(run("Boolean(applyHahaLive('2026-11-30',{status:'regular',out:'7:30 → 9:30',back:'14:00 → 16:00'}).liveChanged)"),false);
+
+assert.equal(run("activeHahaStatus(elapsedStatus,elapsedData,'2026-11-30','14:59').is_alert"),'true');
+assert.equal(run("activeHahaStatus(elapsedStatus,elapsedData,'2026-11-30','15:00').is_alert"),'false');
