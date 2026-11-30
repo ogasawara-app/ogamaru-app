@@ -580,3 +580,10 @@ const allOfficialLinks=[...html.matchAll(/<a\b[^>]*href="https:\/\/www\.(?:ogasa
 assert.equal(allOfficialLinks.length,2);
 assert.ok(allOfficialLinks.every(i=>i>html.indexOf('id="changesOfficialLinks"')&&i<html.indexOf('id="memoFullDialog"')));
 console.log('Home timeline selection, single event summary and official link placement assertions passed');
+
+assert.ok(!html.includes('id="homeTimelineLabel"')&&!html.includes('id="homeReturnNext"'));
+assert.ok(html.includes('id="homeTodayReset"'));
+assert.ok(!html.includes('公式発表の記録（運航実績ではありません）'));
+assert.ok(html.includes('>過去の変更</summary>'));
+assert.ok(html.includes('#homeTimelineCard { padding-top: clamp('));
+console.log('Simplified home labels, history heading and responsive spacing assertions passed');
