@@ -522,13 +522,14 @@
 
   <dialog id="memoFullDialog" aria-labelledby="memoFullTitle" class="rounded-2xl border border-slate-200 shadow-xl bg-white text-slate-800">
     <div class="memo-dialog-content">
-      <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
         <h2 id="memoFullTitle" class="font-bold text-sm">予定メモ</h2>
-        <button type="button" id="memoFullDone" class="bg-sky-700 text-white font-bold rounded-lg px-4 py-2 text-sm">完了</button>
       </div>
       <textarea id="memoFullText" autofocus placeholder="予定を入力" aria-label="予定メモの全文" maxlength="1000" class="w-full flex-1 min-h-0 rounded-xl border border-slate-300 bg-slate-50 p-3 text-base resize-none" ></textarea>
-      <div class="flex items-center justify-between text-[11px] text-slate-500">
-        <span id="memoFullStatus" role="status" aria-live="polite"></span><span id="memoFullCount">0 / 1000</span>
+      <div class="flex items-center gap-3 shrink-0 text-[11px] text-slate-500">
+        <span id="memoFullStatus" role="status" aria-live="polite" class="flex-1 min-w-0"></span>
+        <span id="memoFullCount" class="whitespace-nowrap">0 / 1000</span>
+        <button type="button" id="memoFullDone" class="bg-sky-700 text-white font-bold rounded-lg px-4 py-2 text-sm shrink-0">完了</button>
       </div>
     </div>
   </dialog>
