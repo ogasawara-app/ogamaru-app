@@ -1,6 +1,6 @@
 {
-  "name": "おが丸・はは丸 入出港カレンダー",
-  "short_name": "おが丸・はは丸",
+  "name": "おがカレ",
+  "short_name": "おがカレ",
   "description": "小笠原諸島（おがさわら丸・ははじま丸）の入出港予定・運航状況確認カレンダー（非公式）",
   "start_url": "./index.html",
   "display": "standalone",
