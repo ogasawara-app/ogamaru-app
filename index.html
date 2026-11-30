@@ -89,7 +89,7 @@
 
           <!-- Left: Previous Event -->
           <div id="prevEventBox" class="col-span-3 flex flex-col items-center justify-center px-1 py-2 rounded-2xl bg-slate-50/80 border border-slate-100">
-            <span class="text-xs font-semibold text-slate-400 mb-0.5">前回予定</span>
+            
             <span id="prevDate" class="text-base sm:text-lg font-bold text-slate-700 leading-tight">11月23日</span>
             <span id="prevWeekday" class="text-sm text-slate-500">(月)</span>
             <span id="prevTypeBadge" class="mt-1.5 inline-block px-2.5 py-0.5 rounded-md text-sm font-bold bg-amber-50 text-amber-700">出港</span>
@@ -119,7 +119,7 @@
 
           <!-- Right: Event After Next -->
           <div id="afterEventBox" class="col-span-3 flex flex-col items-center justify-center px-1 py-2 rounded-2xl bg-slate-50/80 border border-slate-100">
-            <span class="text-xs font-semibold text-slate-400 mb-0.5">その次予定</span>
+            
             <span id="afterDate" class="text-base sm:text-lg font-bold text-slate-700 leading-tight">12月1日</span>
             <span id="afterWeekday" class="text-sm text-slate-500">(火)</span>
             <span id="afterTypeBadge" class="mt-1.5 inline-block px-2.5 py-0.5 rounded-md text-sm font-bold bg-amber-50 text-amber-700">出港</span>
@@ -184,7 +184,7 @@
         ※最新情報の取得を確認できていません（予定ダイヤを表示中）
       </p>
       <p class="text-center text-xs text-slate-500 pt-0.5">
-        ※非公式アプリです。最新の正確な運航情報は<a href="https://www.ogasawarakaiun.co.jp/" target="_blank" rel="noopener noreferrer" class="underline hover:text-slate-600">小笠原海運公式サイト</a>をご確認ください。
+        ※非公式アプリです。船の位置は予定に基づく表示です。最新の運航情報は<a href="https://www.ogasawarakaiun.co.jp/" target="_blank" rel="noopener noreferrer" class="underline hover:text-slate-600">小笠原海運公式サイト</a>をご確認ください。
       </p>
     </section>
 
@@ -236,7 +236,7 @@
             <label for="dayMemo" class="text-xs sm:text-sm font-bold text-slate-700">予定メモ</label>
             <span id="memoStatus" role="status" aria-live="polite" class="text-[10px] text-slate-500">この端末に保存</span>
           </div>
-          <textarea id="dayMemo" rows="2" maxlength="1000" placeholder="タップして予定を入力（例：14:30 荷物受け取り）" class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-400 resize-y" style="box-sizing:border-box; min-height:3.5rem; font-size:16px"></textarea>
+          <textarea id="dayMemo" rows="2" maxlength="1000"  class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-400 resize-y" style="box-sizing:border-box; min-height:3.5rem; font-size:16px"></textarea>
         </div>
       </div>
       <p class="text-[10px] text-slate-500 text-right px-1">※予定表です。<a class="underline" href="https://www.ogasawarakaiun.co.jp/" target="_blank" rel="noopener noreferrer">最新は公式情報へ</a></p>
@@ -251,7 +251,7 @@
               <i data-lucide="compass" class="w-4 h-4 text-teal-600"></i>
               ははじま丸（父島 ⇄ 母島）
             </h2>
-            <p class="text-[11px] text-slate-500 mt-0.5">予約不要・当日窓口購入（おが丸待合所の隣）</p>
+            
           </div>
           <select id="hahaMonthSelect" class="text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-700">
             <option value="2026-11">2026年11月</option>
@@ -263,7 +263,7 @@
           </select>
         </div>
 
-        <p class="text-[11px] text-amber-800 mb-2">以下は予定ダイヤです。実際の運航は公式情報をご確認ください。</p>
+        
         <!-- Live Hahajima Status Banner -->
         <div id="hahaLiveBanner" class="mb-3 rounded-2xl bg-teal-50/80 border border-teal-200 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
           <div class="flex items-center gap-2">
@@ -289,11 +289,19 @@
           </div>
         </div>
         <div id="hahaCalendar" class="hidden"></div>
+        <div id="hahaMemoPanel" class="hidden mt-3 pt-3 border-t border-slate-100">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <label for="hahaDayMemo" class="text-xs sm:text-sm font-bold text-slate-700">予定メモ</label>
+            <span id="hahaMemoStatus" role="status" aria-live="polite" class="text-[10px] text-slate-500">この端末に自動保存</span>
+          </div>
+          <textarea id="hahaDayMemo" rows="2" maxlength="1000" class="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-400 resize-y" style="box-sizing:border-box; min-height:3.5rem; font-size:16px"></textarea>
+        </div>
         <!-- Schedule List -->
         <div id="hahajimaList" class="divide-y divide-slate-100">
           <!-- Populated by JS -->
         </div>
       </div>
+      <p class="text-[10px] text-slate-500 text-right px-1"><a href="https://www.tokaikisen.co.jp/schedule/" target="_blank" rel="noopener noreferrer" class="underline">実際の運行は公式情報をご確認ください。</a></p>
     </section>
 
     <!-- ==================== CHANGES VIEW ==================== -->
@@ -511,7 +519,7 @@
       selectedDate: INITIAL_TODAY,
       hahaMonth: ((initY === 2026 && initM >= 11) || (initY === 2027 && initM <= 4)) ? `${initY}-${String(initM).padStart(2, '0')}` : '2026-11',
       hahaFilter: 'all',
-      hahaView: 'list',
+      hahaView: 'calendar',
       hahaSelected: null,
       liveData: null,
       syncOK: false
@@ -519,6 +527,7 @@
 
     const MEMO_KEY = 'ogamaru_day_memos_v1';
     let memoDate = null;
+    let hahaMemoDate = null;
     let memoStorageProblem = false;
     const memoDrafts = Object.create(null);
     function readMemos() {
@@ -552,23 +561,45 @@
       return String(value || '').trim().split(/\r?\n/)[0].trim();
     }
     function updateMemoPreview(date) {
-      const cell = document.querySelector(`#calendarGrid [data-memo-date="${date}"]`);
-      if (!cell) return;
       const preview = memoPreview(getMemo(date));
-      cell.textContent = preview ? '▪ ' + preview : '';
-      cell.title = preview;
+      document.querySelectorAll('[data-memo-date="'+date+'"]').forEach(cell=>{
+        cell.textContent = preview ? '▪ ' + preview : '';
+        cell.title = preview;
+      });
     }
-    function renderMemoEditor() {
-      const field = document.getElementById('dayMemo');
-      const status = document.getElementById('memoStatus');
-      if (!field || !status) return;
-      if (memoDate !== state.selectedDate) {
-        memoDate = state.selectedDate;
-        field.value = getMemo(memoDate);
-      }
-      memoStorageProblem = readMemos() === null || Object.prototype.hasOwnProperty.call(memoDrafts,memoDate);
-      status.textContent = memoStorageProblem ? '未保存・端末の保存設定を確認' : 'この端末に自動保存';
-      status.classList.toggle('text-rose-700', memoStorageProblem);
+    function renderMemoEditor(kind = 'oga') {
+      const isHaha = kind === 'haha';
+      const field = document.getElementById(isHaha?'hahaDayMemo':'dayMemo');
+      const status = document.getElementById(isHaha?'hahaMemoStatus':'memoStatus');
+      const date = isHaha ? state.hahaSelected : state.selectedDate;
+      if (!field || !status || !date) return;
+      const previous = isHaha ? hahaMemoDate : memoDate;
+      if (previous !== date || document.activeElement !== field) field.value = getMemo(date);
+      if (isHaha) hahaMemoDate = date;
+      else memoDate = date;
+      const problem = readMemos() === null || Object.prototype.hasOwnProperty.call(memoDrafts,date);
+      if (!isHaha) memoStorageProblem = problem;
+      status.textContent = problem ? '未保存・端末の保存設定を確認' : 'この端末に自動保存';
+      status.classList.toggle('text-rose-700', problem);
+    }
+    function handleMemoInput(kind, value) {
+      const date = kind === 'haha' ? hahaMemoDate : memoDate;
+      if (!date) return false;
+      const saved = saveMemo(date,value);
+      updateMemoPreview(date);
+      const status = document.getElementById(kind==='haha'?'hahaMemoStatus':'memoStatus');
+      status.textContent = saved ? '自動保存済み' : '未保存・端末の保存設定を確認';
+      status.classList.toggle('text-rose-700', !saved);
+      return saved;
+    }
+    // Keep the unconfirmed arrival state in the underlying data. Compact UI
+    // shows just the known departure; never invent an arrival time.
+    function compactHahaTime(value) {
+      return String(value || '').replace('（着時刻未確認）','').replace(/^(\d{1,2}:\d{2})発$/,'$1');
+    }
+    function hahaTimeHtml(value) {
+      const v = String(value || '');
+      return v.includes('着時刻未確認') ? '<span title="到着時刻未確認" aria-label="'+escapeHtml(v)+'">'+escapeHtml(compactHahaTime(v))+'</span>' : escapeHtml(v);
     }
 
     function refreshCurrentDate() {
@@ -907,7 +938,8 @@
         ogaDetailBtn.classList.remove('hidden');
       } else {
         ogaDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-600 shrink-0 mt-1.5';
-        ogaText.textContent = '変更情報なし（取得範囲内）';
+        ogaText.textContent = '変更情報なし';
+        ogaText.title = '取得範囲内の変更情報';
         ogaText.className = 'text-sm font-extrabold text-emerald-950';
         ogaDetailText.textContent = '';
         ogaDetailText.classList.add('hidden');
@@ -970,7 +1002,8 @@
 
       // Today's Date & Ship Status Badge
       document.getElementById('homeTodayDate').textContent = `${fmtDateShort(today)}${fmtWeekday(today)}`;
-      document.getElementById('shipStatusText').textContent = '予定上：' + getShipStatus(today);
+      document.getElementById('shipStatusText').textContent = getShipStatus(today);
+      document.getElementById('shipStatusText').title = '予定ダイヤに基づく位置の推定です';
       document.getElementById('nextEventBox').classList.remove('opacity-60');
       document.getElementById('prevEventBox').classList.toggle('invisible', !prevEvt);
       document.getElementById('afterEventBox').classList.toggle('invisible', !afterEvt);
@@ -1179,7 +1212,7 @@
           : `父島 出港（${og.time}発）`;
         ogBadge = `<span class="px-2 py-0.5 rounded-md ${og.isChanged ? 'bg-rose-600 text-white' : 'bg-amber-500 text-white'} text-[11px] font-bold">${og.isChanged ? '時間変更' : '出港日'}</span>`;
       } else if (og.role === 'stay') {
-        ogText = '父島 停泊中（終日停泊）';
+        ogText = '父島 停泊中';
         ogBadge = '<span class="px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 text-[11px] font-bold">父島泊</span>';
       } else if (og.role === 'tokyoDep') {
         ogText = '東京(竹芝) 11:00発 → 翌日父島着';
@@ -1194,8 +1227,8 @@
         haHtml = '<span class="text-slate-400 font-medium">運休日</span>';
       } else {
         const parts = [];
-        if (ha.out) parts.push(`父島発 ${ha.out}`);
-        if (ha.back) parts.push(`母島発 ${ha.back}`);
+        if (ha.out) parts.push(`父島発 ${hahaTimeHtml(ha.out)}`);
+        if (ha.back) parts.push(`母島発 ${hahaTimeHtml(ha.back)}`);
         haHtml = `<span class="text-slate-800 font-semibold">${parts.join(' ／ ')}</span>`;
       }
 
@@ -1208,7 +1241,7 @@
         <div class="pt-3 space-y-2.5 text-xs sm:text-sm">
           <div class="flex items-start gap-2.5">
             <span class="font-bold text-sky-800 w-24 shrink-0">おがさわら丸</span>
-            <span class="text-slate-700">${ogText}${ogaNeedsCheck(state.selectedDate) && state.selectedDate >= state.simDate && og.role !== 'none' ? ' <strong class="text-amber-700">（要公式確認）</strong>' : '（予定）'}</span>
+            <span class="text-slate-700">${ogText}${ogaNeedsCheck(state.selectedDate) && state.selectedDate >= state.simDate && og.role !== 'none' ? ' <strong class="text-amber-700">（要公式確認）</strong>' : ''}</span>
           </div>
           <div class="flex items-start gap-2.5">
             <span class="font-bold text-teal-800 w-24 shrink-0">ははじま丸</span>
@@ -1298,10 +1331,9 @@
       if (activeChange || upcomingChanges.length || hahaAlertText || !ogaConfirmed() || !hahaLiveStatus() || hahaLiveStatus().status === '確認不能') {
         html = '<p class="text-xs text-amber-800 bg-amber-50 p-3 rounded-xl">未確認または変更情報あり。欠航・日付変更は予定表に自動反映されない場合があります。公式情報をご確認ください。</p>' + html;
       }
-      const liveRows = hahaLiveRows(today).filter(r=>r.is_alert || r.cancelled);
-      if(liveRows.length) html += liveRows.map(r=>`<div class="rounded-xl border border-rose-200 p-3 text-xs space-y-1"><div class="font-bold text-rose-800">${r.direction==='out'?'父島発':'母島発'} ${escapeHtml(r.cancelled?'欠航・運休':r.departure||'時刻未確認')}</div><div>${escapeHtml(r.remarks||r.status)}</div><div class="text-slate-500">発表：${escapeHtml((r.published_at||'').slice(0,16).replace('T',' '))} JST</div><a class="underline text-sky-700" href="https://www.tokaikisen.co.jp/schedule/" target="_blank" rel="noopener noreferrer">運航情報の原文</a></div>`).join('');
+      // The top official-source summary already links to these rows; do not repeat a second card.
       const other = currentNotices().filter(n => !activeChange || n.url !== activeChange.url || n.title !== activeChange.title);
-      if (other.length) html += '<h3 class="font-bold text-sm">その他の対象日付きのお知らせ</h3>' + other.map(n => noticeCard(n)).join('');
+      if (other.length) html += other.map(n => noticeCard(n)).join('');
       const pending = unresolvedNotices();
       if (pending.length) html += '<details class="space-y-2"><summary class="text-xs font-medium text-amber-800">対象日未判定のお知らせ（'+pending.length+'件）</summary>' + pending.map(n => noticeCard(n)).join('') + '</details>';
       const history = state.liveData?.notice_history || [];
@@ -1316,28 +1348,48 @@
         (state.hahaFilter === 'cancel' && info.haha.status === 'rest');
     }
     function hahaDateKey(y,m,d) { return y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'); }
+    function hahaMonthCells(y,m) {
+      const first = new Date(y,m-1,1).getDay();
+      const count = new Date(y,m,0).getDate();
+      const total = Math.ceil((first+count)/7)*7;
+      return Array.from({length:total},(_,i)=>{
+        const d=new Date(y,m-1,1-first+i);
+        return {date:hahaDateKey(d.getFullYear(),d.getMonth()+1,d.getDate()),day:d.getDate(),outside:d.getMonth()!==m-1};
+      });
+    }
     function renderHahaCalendar(y,m,daysInMonth) {
       const el = document.getElementById('hahaCalendar');
-      const first = new Date(y,m-1,1).getDay();
       const month = hahaDateKey(y,m,1).slice(0,7);
-      if (!state.hahaSelected?.startsWith(month)) state.hahaSelected = state.simDate.startsWith(month) ? state.simDate : month+'-01';
-      let html = '<p class="text-[10px] text-slate-500 text-center mb-2">上段：父島発　下段：母島発（予定）</p><div class="grid grid-cols-7 gap-1 text-center">';
-      html += WEEKDAYS.map(w=>'<div class="text-[11px] text-slate-500 font-bold">'+w+'</div>').join('');
-      for (let i=0;i<first;i++) html += '<div></div>';
-      for(let day=1;day<=daysInMonth;day++) {
-        const date=hahaDateKey(y,m,day), info=getDayInfo(date), h=info.haha;
+      const cells = hahaMonthCells(y,m);
+      if (!cells.some(cell=>cell.date===state.hahaSelected)) state.hahaSelected = state.simDate.startsWith(month) ? state.simDate : month+'-01';
+      let html = '<p class="text-[10px] text-slate-500 text-center mb-2">上段：父島発　下段：母島発</p><div class="grid grid-cols-7 gap-1 text-center">';
+      html += WEEKDAYS.map((w,i)=>'<div class="text-[11px] font-bold '+(i===0?'text-rose-500':i===6?'text-sky-600':'text-slate-500')+'">'+w+'</div>').join('');
+      for(const cell of cells) {
+        const {date,day,outside}=cell, info=getDayInfo(date), h=info.haha;
         const today=date===state.simDate, selected=date===state.hahaSelected, match=hahaMatchesFilter(info);
-        html += '<button type="button" data-haha-day="'+date+'" aria-pressed="'+selected+'" class="min-w-0 rounded-lg border h-16 text-center '+(h.liveChanged?'border-2 border-rose-500 bg-rose-50 ':today?'border-2 border-teal-600 bg-teal-50 ':selected?'border-teal-500 bg-teal-50 ':'border-slate-100 ')+(match?'':'opacity-30')+'"><div class="font-bold text-xs '+(today?'text-teal-800':'text-slate-700')+'">'+day+(today?'・今日':'')+'</div>';
+        const preview=memoPreview(getMemo(date));
+        const dateColor=today?'text-teal-800':parseDate(date).getDay()===0?'text-rose-500':parseDate(date).getDay()===6?'text-sky-600':'text-slate-700';
+        html += '<button type="button" data-haha-day="'+date+'" aria-label="'+date+(today?' 今日':'')+'" aria-pressed="'+selected+'" class="relative min-w-0 overflow-hidden rounded-lg border h-[76px] flex flex-col items-center justify-start pt-1 px-0.5 text-center '+(h.liveChanged?'border-rose-500 bg-rose-50 ':today?'border-teal-600 bg-teal-100 ':'border-slate-100 ')+(selected?'ring-2 ring-teal-600 ':'')+(today?'border-2 ':'')+(outside?'opacity-40 ':match?'':'opacity-30 ')+'"><div class="font-bold text-xs '+dateColor+'">'+day+(today?'・今日':'')+'</div>';
         if(h.status==='rest'||h.status==='unknown') html+='<div class="text-[10px] text-slate-500 mt-1">'+(h.status==='rest'?'運休':'未収録')+'</div>';
         else html+='<div class="text-[10px] leading-tight font-bold text-sky-800">'+escapeHtml(h.out?.match(/^\d{1,2}:\d{2}/)?.[0] || (h.out?'要確認':'—'))+'</div><div class="text-[10px] leading-tight font-bold text-teal-800">'+escapeHtml(h.back?.match(/^\d{1,2}:\d{2}/)?.[0] || (h.back?'要確認':'—'))+'</div>';
-        html+='</button>';
+        html+='<span data-memo-date="'+date+'" title="'+escapeHtml(preview)+'" class="mt-auto mb-0.5 w-full text-center truncate text-[9px] leading-tight text-slate-600">'+escapeHtml(preview?'▪ '+preview:'')+'</span></button>';
       }
       const info=getDayInfo(state.hahaSelected), h=info.haha;
       html+='</div><div class="mt-3 border-t border-slate-200 pt-3 text-xs space-y-1"><div class="font-bold text-sm text-slate-800">'+fmtDateShort(state.hahaSelected)+fmtWeekday(state.hahaSelected)+'</div>';
-      html+=h.status==='rest'?'運休日':h.status==='unknown'?'ダイヤ未収録':'<div>父島発　'+escapeHtml(h.out||'なし')+'</div><div>母島発　'+escapeHtml(h.back||'なし')+'</div>';
+      html+=h.status==='rest'?'運休日':h.status==='unknown'?'ダイヤ未収録':'<div>父島発　'+(h.out?hahaTimeHtml(h.out):'なし')+'</div><div>母島発　'+(h.back?hahaTimeHtml(h.back):'なし')+'</div>';
+      if(h.liveChanged) html+='<div class="text-[10px] font-bold text-rose-700">変更あり</div>';
       html+='</div>';
       el.innerHTML=html;
-      el.querySelectorAll('[data-haha-day]').forEach(btn=>btn.addEventListener('click',()=>{state.hahaSelected=btn.dataset.hahaDay;renderHahaCalendar(y,m,daysInMonth);}));
+      el.querySelectorAll('[data-haha-day]').forEach(btn=>btn.addEventListener('click',()=>{
+        state.hahaSelected=btn.dataset.hahaDay;
+        const targetMonth=state.hahaSelected.slice(0,7);
+        const select=document.getElementById('hahaMonthSelect');
+        if(targetMonth!==month && [...select.options].some(o=>o.value===targetMonth)){
+          state.hahaMonth=targetMonth;
+          renderHahajima();
+        }else renderHahaCalendar(y,m,daysInMonth);
+      }));
+      renderMemoEditor('haha');
     }
     function renderHahajima() {
       refreshCurrentDate();
@@ -1364,6 +1416,7 @@
       });
       const calendar=document.getElementById('hahaCalendar');
       calendar.classList.toggle('hidden',state.hahaView!=='calendar');
+      document.getElementById('hahaMemoPanel').classList.toggle('hidden',state.hahaView!=='calendar');
       list.classList.toggle('hidden',state.hahaView==='calendar');
       if(state.hahaView==='calendar'){renderHahaCalendar(y,m,daysInMonth);return;}
       let count = 0;
@@ -1398,8 +1451,8 @@
         } else {
           timeHtml = `
             <div class="text-right space-y-0.5">
-              ${haha.out ? `<div><span class="text-slate-400">父島発</span> <strong class="text-slate-800">${haha.out}</strong></div>` : ''}
-              ${haha.back ? `<div><span class="text-slate-400">母島発</span> <strong class="text-slate-800">${haha.back}</strong></div>` : ''}
+              ${haha.out ? `<div><span class="text-slate-400">父島発</span> <strong class="text-slate-800">${hahaTimeHtml(haha.out)}</strong></div>` : ''}
+              ${haha.back ? `<div><span class="text-slate-400">母島発</span> <strong class="text-slate-800">${hahaTimeHtml(haha.back)}</strong></div>` : ''}
             </div>
           `;
         }
@@ -1499,21 +1552,12 @@
     // =========================================================================
     // 5. Event Listeners & Init
     // =========================================================================
-    document.getElementById('dayMemo').addEventListener('input', e => {
-      if (!memoDate) return;
-      const saved = saveMemo(memoDate, e.target.value);
-      updateMemoPreview(memoDate);
-      const status = document.getElementById('memoStatus');
-      status.textContent = saved ? '自動保存済み' : '未保存・端末の保存設定を確認';
-      status.classList.toggle('text-rose-700', !saved);
-    });
+    document.getElementById('dayMemo').addEventListener('input',e=>handleMemoInput('oga',e.target.value));
+    document.getElementById('hahaDayMemo').addEventListener('input',e=>handleMemoInput('haha',e.target.value));
     window.addEventListener('storage', e => {
       if (e.key !== MEMO_KEY && e.key !== null) return;
-      if (state.tab === 'calendar') {
-        const field = document.getElementById('dayMemo');
-        if (document.activeElement !== field && !Object.prototype.hasOwnProperty.call(memoDrafts, memoDate)) memoDate = null;
-        renderCalendar();
-      }
+      if (state.tab === 'calendar') renderCalendar();
+      if (state.tab === 'hahajima' && state.hahaView === 'calendar') renderHahajima();
     });
     document.querySelectorAll('.nav-btn').forEach(btn => {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
@@ -1594,6 +1638,7 @@
     });
     document.getElementById('hahaMonthSelect').addEventListener('change', (e) => {
       state.hahaMonth = e.target.value;
+      state.hahaSelected = state.simDate.startsWith(state.hahaMonth) ? state.simDate : state.hahaMonth+'-01';
       renderHahajima();
     });
 
