@@ -130,6 +130,31 @@ const {chromium}=require('playwright');
       await page.evaluate(()=>switchTab('changes'));
       await swipe('#view-changes > div > div:first-child',110);
       assert.equal(await page.evaluate(()=>state.tab),'changes');
+      // Simulate an already-open app waking up just after JST midnight.
+      await page.evaluate(()=>{
+        state.simDate='2026-11-30';getTodayStr=()=> '2026-11-30';
+        state.hahaMonth='2026-11';state.hahaSelected='2026-11-30';
+        state.calYear=2026;state.calMonth=11;state.selectedDate='2026-11-30';
+        switchTab('hahajima');
+        getTodayStr=()=> '2026-12-01';
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      assert.equal(await page.locator('#hahaMonthSelect').inputValue(),'2026-12');
+      assert.equal(await page.locator('[data-haha-day="2026-12-01"]').getAttribute('aria-pressed'),'true');
+      await page.evaluate(()=>switchTab('calendar'));
+      assert.equal(await page.locator('#calMonthTitle').textContent(),'2026年 12月');
+      // Older app versions may save the stale previous month on automatic reload.
+      await page.evaluate(()=>{
+        const view={tab:'hahajima',calYear:2026,calMonth:11,selectedDate:'2026-12-01',hahaMonth:'2026-11',hahaSelected:'2026-11-30',hahaView:'calendar'};
+        const originalNow=Date.now;
+        Date.now=()=>Date.parse('2026-12-01T04:00:00+09:00');
+        try {
+          sessionStorage.setItem(APP_RESUME_KEY,JSON.stringify({at:Date.now(),release:currentAppRelease(),view}));
+          switchTab(restoreUpdateView());
+        } finally {Date.now=originalNow;}
+      });
+      assert.equal(await page.locator('#hahaMonthSelect').inputValue(),'2026-12');
+      assert.equal(await page.locator('[data-haha-day="2026-12-01"]').getAttribute('aria-pressed'),'true');
       await cdp.detach();
       await page.close();
     }

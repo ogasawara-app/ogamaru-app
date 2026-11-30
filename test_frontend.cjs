@@ -548,3 +548,20 @@ assert.equal(run("activeHahaStatus(elapsedStatus,elapsedData,'2026-11-30','15:00
 assert.ok(!html.slice(html.indexOf('id="hahaLiveBanner"'),html.indexOf('id="hahaTodayBtn"')).includes('<a '));
 assert.ok(!html.includes('母＝母島発</span>　時刻順'));
 assert.ok(html.slice(html.indexOf('id="view-hahajima"'),html.indexOf('id="view-changes"')).includes('最新は公式情報へ'));
+
+ // Calendar dates follow the Japanese date across a month boundary.
+run("fullMemoDate=null;pendingCalendarDates.oga=null;pendingCalendarDates.haha=null;state.tab='hahajima';state.simDate='2026-11-30';state.hahaMonth='2026-11';state.hahaSelected='2026-11-30';state.calYear=2026;state.calMonth=11;state.selectedDate='2026-11-30';getTodayStr=()=> '2026-12-01';refreshCurrentDate()");
+assert.equal(run("state.hahaMonth+' '+state.hahaSelected"),'2026-12 2026-12-01');
+assert.equal(run("state.calYear+'-'+state.calMonth+' '+state.selectedDate"),'2026-12 2026-12-01');
+run("state.simDate='2026-12-31';state.hahaMonth='2026-11';state.hahaSelected='2026-11-15';state.calYear=2027;state.calMonth=2;state.selectedDate='2027-02-01';getTodayStr=()=> '2027-01-01';refreshCurrentDate()");
+assert.equal(run("state.hahaMonth+' '+state.hahaSelected"),'2026-11 2026-11-15');
+assert.equal(run("state.calYear+'-'+state.calMonth+' '+state.selectedDate"),'2027-2 2027-02-01');
+run("state.simDate='2026-12-31';state.hahaMonth='2026-12';state.hahaSelected='2026-12-31';fullMemoDate='2026-12-31';refreshCurrentDate()");
+assert.equal(run("state.hahaMonth+' '+state.hahaSelected"),'2026-12 2026-12-31');
+run("fullMemoDate=null;refreshCurrentDate()");
+assert.equal(run("state.hahaMonth+' '+state.hahaSelected"),'2027-01 2027-01-01');
+run("state.simDate='2027-01-01';state.hahaMonth='2027-01';state.hahaSelected='2027-01-01';getTodayStr=()=> '2027-01-02';refreshCurrentDate()");
+assert.equal(run("state.hahaSelected"),'2027-01-02');
+run("state.simDate='2027-04-30';state.hahaMonth='2027-04';state.hahaSelected='2027-04-30';getTodayStr=()=> '2027-05-01';refreshCurrentDate()");
+assert.equal(run("state.hahaMonth"),'2027-04');
+console.log('Calendar month rollover, manual browsing and memo protection assertions passed');
