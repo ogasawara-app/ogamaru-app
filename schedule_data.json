@@ -106,8 +106,8 @@
       "notice_state": "past_target"
     }
   ],
-  "updated_at": "2026-12-01 23:40 JST",
-  "updated_iso": "2026-12-01T23:40:26.688059+09:00",
+  "updated_at": "2026-12-02 01:34 JST",
+  "updated_iso": "2026-12-02T01:34:27.913507+09:00",
   "next_summary": "次のおがさわら丸の運航は、12/4(金) 東京 11時00分発、12/8(火) 父島 15時00分発 の予定です。ご乗船をお待ちしております。",
   "alerts": [],
   "recent_info": [
@@ -263,33 +263,33 @@
     }
   ],
   "hahajima_status": {
-    "target_date": "2026-12-01",
+    "target_date": "2026-12-02",
     "source_url": "https://www.tokaikisen.co.jp/schedule/",
-    "published_at": "2026-12-01T16:40:00+09:00",
-    "status": "通常運航",
-    "is_alert": "false"
+    "published_at": "2026-12-02T01:00:00+09:00",
+    "status": "父島発 変更情報あり／母島発 変更情報あり",
+    "is_alert": "true"
   },
   "hahajima_live_rows": [
     {
-      "target_date": "2026-12-01",
+      "target_date": "2026-12-02",
       "direction": "out",
-      "departure": "07:30",
+      "departure": null,
       "cancelled": false,
-      "is_alert": false,
-      "status": "就航",
-      "remarks": "",
-      "published_at": "2026-12-01T16:40:00+09:00",
+      "is_alert": true,
+      "status": "---",
+      "remarks": "運休日",
+      "published_at": "2026-12-02T01:00:00+09:00",
       "source_url": "https://www.tokaikisen.co.jp/schedule/"
     },
     {
-      "target_date": "2026-12-01",
+      "target_date": "2026-12-02",
       "direction": "back",
-      "departure": "12:00",
+      "departure": null,
       "cancelled": false,
-      "is_alert": false,
-      "status": "就航",
-      "remarks": "",
-      "published_at": "2026-12-01T16:40:00+09:00",
+      "is_alert": true,
+      "status": "---",
+      "remarks": "運休日",
+      "published_at": "2026-12-02T01:00:00+09:00",
       "source_url": "https://www.tokaikisen.co.jp/schedule/"
     }
   ],
@@ -309,7 +309,7 @@
   "source_status": {
     "ogamaru_next": "ok",
     "ogamaru_info": "ok",
-    "hahajima_status": "ok",
+    "hahajima_status": "stale_or_uncertain",
     "hahajima_operator": "ok",
     "ogamaru_blog_feed": "ogamaru_blog_feed_http: ok (5 items)"
   },
@@ -324,5 +324,5 @@
     "hahajima_status": "https://www.islandaccess.metro.tokyo.lg.jp/traffic/hahajima/",
     "hahajima_operator": "https://www.tokaikisen.co.jp/schedule/"
   },
-  "fingerprint": "5041c5d0a47b53d27167afc87f32d955c7d6e327fd5c501d0dd12d5e850a388f"
+  "fingerprint": "3bd2c622e51cadae54b213930e1181be26345a4d440a0f83f655a2d5b352e3cd"
 }
