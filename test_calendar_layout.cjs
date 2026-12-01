@@ -145,6 +145,7 @@ const {chromium}=require('playwright');
       await page.locator('#afterEventBox').click();
       assert.equal(await page.locator('#nextDate').textContent(),next);
       assert.equal(await page.locator('#prevDate').textContent(),oldCenter);
+      assert.equal(await page.locator('#nextTypeBadge').textContent(),'父島入港');
       assert.equal(await page.locator('#homeReturnNext,#homeTimelineLabel').count(),0);
       const timelineDimensions=await page.evaluate(()=>{
         const card=document.getElementById('homeTimelineCard');
@@ -181,10 +182,20 @@ const {chromium}=require('playwright');
       await page.evaluate(()=>switchTab('changes'));
       await swipe('#view-changes > div > div:first-child',110);
       assert.equal(await page.evaluate(()=>state.tab),'changes');
+      // The current official holiday is a normal rest day, even with legacy false-alert data.
+      await page.evaluate(()=>{
+        getTodayStr=()=> '2026-12-02';
+        state.homeEventKey=null;state.scenario='none';state.syncOK=true;
+        state.liveData={schema_version:2,notice_schema:1,updated_iso:new Date().toISOString(),alerts:[],source_status:{hahajima_operator:'ok'},hahajima_status:{target_date:'2026-12-02',status:'父島発 変更情報あり／母島発 変更情報あり',is_alert:'true'},hahajima_live_rows:['out','back'].map(direction=>({target_date:'2026-12-02',direction,departure:null,cancelled:false,is_alert:true,status:'---',remarks:'運休日'}))};
+        switchTab('home');
+      });
+      assert.ok(!await page.locator('#operationStatusBox').isVisible());
+      assert.equal(await page.locator('#nextTypeBadge').textContent(),'父島入港');
+      assert.equal(await page.evaluate(()=>getDayInfo('2026-12-02').haha.status),'rest');
       // Simulate an already-open app waking up just after JST midnight.
       await page.evaluate(()=>{
         state.simDate='2026-11-30';getTodayStr=()=> '2026-11-30';
-        state.hahaMonth='2026-11';state.hahaSelected='2026-11-30';
+        state.hahaView='calendar';state.hahaMonth='2026-11';state.hahaSelected='2026-11-30';
         state.calYear=2026;state.calMonth=11;state.selectedDate='2026-11-30';
         switchTab('hahajima');
         getTodayStr=()=> '2026-12-01';

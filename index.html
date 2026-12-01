@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="46" />
+  <meta name="ogacale-release" content="47" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -1485,7 +1485,7 @@
       document.getElementById('nextDate').textContent=center?fmtDateShort(center.date):'未収録';
       document.getElementById('nextWeekday').textContent=center?fmtWeekday(center.date):'';
       const centerBadge=document.getElementById('nextTypeBadge');
-      centerBadge.textContent=center?center.label:'';
+      centerBadge.textContent=center?(center.type==='arr'?'父島入港':center.label):'';
       centerBadge.className=center?'mt-1.5 inline-block px-2.5 py-0.5 rounded-md text-sm sm:text-base font-bold '+(center.type==='arr'?'bg-sky-50 text-sky-700':'bg-amber-50 text-amber-700'):'hidden';
       const summary=document.getElementById('nextCountdown');
       summary.textContent=center?homeEventSummary(center,today,false):'公式時刻表を確認';
