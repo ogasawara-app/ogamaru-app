@@ -374,7 +374,6 @@
 
       <div class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px]">
         <span id="syncWarningNote" class="text-slate-500" role="status" aria-live="polite">最終更新：—</span>
-        <button id="homeUnverified" type="button" data-goto="changes" class="hidden text-amber-800 font-semibold underline">一部の運航情報は未確認</button>
       </div>
       <div id="homeStartupSettings" class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs font-semibold text-slate-600 pt-1" role="group" aria-label="起動時の初期表示画面">
         <span>起動時の初期表示画面：</span>
@@ -474,7 +473,7 @@
 
         
         <!-- Live Hahajima Status Banner -->
-        <div id="hahaLiveBanner" class="mb-3 rounded-2xl bg-teal-50/80 border border-teal-200 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+        <div id="hahaLiveBanner" class="hidden mb-3 rounded-2xl bg-teal-50/80 border border-teal-200 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
           <div class="flex items-center gap-2">
             <span id="hahaBannerDot" class="w-2 h-2 rounded-full bg-teal-600 shrink-0"></span>
             <span class="font-bold text-teal-950">運航状況：</span>
@@ -1373,128 +1372,49 @@
       return [...new Set(lines.sort((a,b)=>a.date.localeCompare(b.date)).map(x=>x.text))];
     }
     function renderOperationStatus() {
-      const box = document.getElementById('operationStatusBox');
-      const ogaDot = document.getElementById('ogaStatusDot');
-      const ogaText = document.getElementById('ogaStatusMainText');
-      const ogaDetailText = document.getElementById('ogaStatusDetailText');
-      const ogaDetailBtn = document.getElementById('ogaStatusDetailBtn');
-      const hahaDivider = document.getElementById('hahaStatusDivider');
-      const hahaDot = document.getElementById('hahaStatusDot');
-      const hahaText = document.getElementById('hahaStatusMainText');
-      const hahaDetailBtn = document.getElementById('hahaStatusDetailBtn');
-      const hahaBanner = document.getElementById('hahaLiveBanner');
-      const hahaBannerText = document.getElementById('hahaBannerText');
-      const hahaBannerDot = document.getElementById('hahaBannerDot');
-
+      const box=document.getElementById('operationStatusBox');
+      const ogaDot=document.getElementById('ogaStatusDot');
+      const ogaText=document.getElementById('ogaStatusMainText');
+      const ogaDetailText=document.getElementById('ogaStatusDetailText');
+      const ogaDetailBtn=document.getElementById('ogaStatusDetailBtn');
+      const ogaRow=ogaDot.parentElement.parentElement;
+      const hahaRow=document.getElementById('hahaStatusDivider');
+      const hahaDot=document.getElementById('hahaStatusDot');
+      const hahaText=document.getElementById('hahaStatusMainText');
+      const hahaDetailBtn=document.getElementById('hahaStatusDetailBtn');
+      const hahaBanner=document.getElementById('hahaLiveBanner');
+      const hahaBannerText=document.getElementById('hahaBannerText');
+      const hahaBannerDot=document.getElementById('hahaBannerDot');
       renderUpdateTimestamp();
-      const activeChange = SCENARIOS[state.scenario];
-      const ogaLines = ogaChangeLines(activeChange);
-      const hasOgaAlert = ogaLines.length > 0;
-      const ogaUnknown = !ogaConfirmed() || state.liveData?.notice_schema !== 1;
-      const hasUnresolved = ogaNotices(unresolvedNotices()).length > 0;
-
-      // Hahajima live status from JSON
-      const hahaStatusObj = hahaDisplayAlert();
-      let hahaStatusStr = !dataFresh() && state.liveData ? '—' : '確認不能';
-      if (hahaStatusObj && hahaStatusObj.status) {
-        hahaStatusStr = hahaStatusObj.status;
-      }
-
-      const hahaLines=hahaChangeLines(hahaStatusObj);
-      const isHahaAlert=hahaLines.length>0;
-      if(isHahaAlert)hahaStatusStr=hahaLines.join('\n');
-      const isHahaNormal = ['通常運航','変更情報なし'].includes(hahaStatusStr);
-      const showChanges=hasOgaAlert||isHahaAlert;
-      const unverified=ogaUnknown||(!isHahaNormal&&hahaStatusStr!=='運航なし'&&!isHahaAlert)||hasUnresolved;
-
-      if (hasOgaAlert || isHahaAlert) {
-        box.className = 'rounded-2xl bg-rose-50/90 border-2 border-rose-300 px-4 py-3 shadow-xs space-y-2';
-        if (hahaDivider) hahaDivider.className = 'flex items-start justify-between gap-2 pt-2 border-t border-rose-200/80';
-      } else if (!isHahaNormal || ogaUnknown || hasUnresolved) {
-        box.className = 'rounded-2xl bg-amber-50/80 border border-amber-300/80 px-4 py-3 shadow-xs space-y-2';
-        if (hahaDivider) hahaDivider.className = 'flex items-start justify-between gap-2 pt-2 border-t border-amber-200/80';
-      } else {
-        box.className = 'rounded-2xl bg-emerald-50/90 border border-emerald-300/90 px-4 py-3 shadow-xs space-y-2';
-        if (hahaDivider) hahaDivider.className = 'flex items-start justify-between gap-2 pt-2 border-t border-emerald-200/70';
-      }
-
-      if (hasOgaAlert) {
-        ogaDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-600 shrink-0 mt-1.5 animate-pulse';
-        ogaText.textContent = (ogaUnknown ? '前回：' : '') + ogaLines.join('\n');
-        ogaText.className = 'text-xs sm:text-sm font-extrabold text-rose-950';
-        if (activeChange?.desc) {
-          ogaDetailText.textContent = activeChange.desc;
-          ogaDetailText.classList.remove('hidden');
-        } else {
-          ogaDetailText.textContent = '';
-          ogaDetailText.classList.add('hidden');
-        }
+      const activeChange=SCENARIOS[state.scenario];
+      const ogaLines=ogaChangeLines(activeChange);
+      const hahaLines=hahaChangeLines(hahaDisplayAlert());
+      const hasOgaAlert=ogaLines.length>0;
+      const hasHahaAlert=hahaLines.length>0;
+      box.className='rounded-2xl bg-rose-50/90 border-2 border-rose-300 px-4 py-3 shadow-xs space-y-2';
+      box.classList.toggle('hidden',!hasOgaAlert&&!hasHahaAlert);
+      ogaRow.classList.toggle('hidden',!hasOgaAlert);
+      hahaRow.className='flex items-start justify-between gap-2'+(hasOgaAlert?' pt-2 border-t border-rose-200/80':'');
+      hahaRow.classList.toggle('hidden',!hasHahaAlert);
+      if(hasOgaAlert) {
+        ogaDot.className='w-2.5 h-2.5 rounded-full bg-rose-600 shrink-0 mt-1.5 animate-pulse';
+        ogaText.textContent=(!ogaConfirmed()?'前回：':'')+ogaLines.join('\n');
+        ogaText.className='text-xs sm:text-sm font-extrabold text-rose-950';
+        ogaDetailText.textContent=activeChange?.desc||'';
+        ogaDetailText.classList.toggle('hidden',!activeChange?.desc);
         ogaDetailBtn.classList.remove('hidden');
-      } else if (ogaUnknown) {
-        ogaDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0 mt-1.5';
-        ogaText.textContent = !dataFresh() && state.liveData ? '—' : '確認不能（一部情報未取得）';
-        ogaText.className = 'text-sm font-bold text-amber-900';
-        ogaDetailText.textContent = '';
-        ogaDetailText.classList.add('hidden');
-        ogaDetailBtn.classList.add('hidden');
-      } else if (hasUnresolved) {
-        ogaDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0 mt-1.5';
-        ogaText.textContent = '対象日未判定のお知らせあり';
-        ogaText.className = 'text-sm font-bold text-amber-900';
-        ogaDetailText.textContent = '過去の告知を含む可能性があります。公式情報をご確認ください。';
-        ogaDetailText.classList.remove('hidden');
-        ogaDetailBtn.classList.remove('hidden');
-      } else {
-        ogaDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-600 shrink-0 mt-1.5';
-        ogaText.textContent = '変更情報なし';
-        ogaText.title = '取得範囲内の変更情報';
-        ogaText.className = 'text-sm font-extrabold text-emerald-950';
-        ogaDetailText.textContent = '';
-        ogaDetailText.classList.add('hidden');
-        ogaDetailBtn.classList.add('hidden');
       }
-
-      if (hahaStatusStr === '運航なし') {
-        hahaDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500 shrink-0 mt-1.5';
-        hahaText.textContent = '運航なし';
-        hahaText.className = 'text-sm font-bold text-slate-700';
-        if (hahaBannerText) { hahaBannerText.textContent = '運航なし'; hahaBannerText.className = 'font-bold text-slate-700'; }
-        if (hahaBanner) hahaBanner.className = 'mb-3 rounded-2xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs';
-        if (hahaBannerDot) hahaBannerDot.className = 'w-2 h-2 rounded-full bg-slate-500 shrink-0';
-      } else if (isHahaNormal) {
-        hahaDot.className = 'w-2.5 h-2.5 rounded-full bg-teal-600 shrink-0 mt-1.5';
-        hahaText.textContent = hahaStatusStr;
-        hahaText.className = 'text-sm font-extrabold text-teal-950';
-        if (hahaBanner) hahaBanner.className = 'mb-3 rounded-2xl bg-teal-50/80 border border-teal-200 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs';
-        if (hahaBannerText) {
-          hahaBannerText.textContent = hahaStatusStr;
-          hahaBannerText.className = 'font-extrabold text-teal-800';
-        }
-        if (hahaBannerDot) hahaBannerDot.className = 'w-2 h-2 rounded-full bg-teal-600 shrink-0';
-      } else if (isHahaAlert) {
-        hahaDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-600 shrink-0 mt-1.5 animate-pulse';
-        hahaText.textContent = hahaStatusStr;
-        hahaText.className = 'text-xs sm:text-sm font-extrabold text-rose-800';
-        if (hahaBanner) hahaBanner.className = 'mb-3 rounded-2xl bg-rose-50 border border-rose-300 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs';
-        if (hahaBannerText) {
-          hahaBannerText.textContent = hahaStatusStr;
-          hahaBannerText.className = 'font-extrabold text-rose-800';
-        }
-        if (hahaBannerDot) hahaBannerDot.className = 'w-2 h-2 rounded-full bg-rose-600 shrink-0 animate-pulse';
-      } else {
-        hahaDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0 mt-1.5';
-        hahaText.textContent = hahaStatusStr === '—' ? '—' : '確認不能（公式サイト要確認）';
-        hahaText.className = 'text-xs sm:text-sm font-bold text-amber-900';
-        if (hahaBanner) hahaBanner.className = 'mb-3 rounded-2xl bg-amber-50/80 border border-amber-300 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs';
-        if (hahaBannerText) {
-          hahaBannerText.textContent = hahaStatusStr === '—' ? '—' : '確認不能（公式サイト要確認）';
-          hahaBannerText.className = 'font-bold text-amber-900';
-        }
-        if (hahaBannerDot) hahaBannerDot.className = 'w-2 h-2 rounded-full bg-amber-500 shrink-0';
+      if(hasHahaAlert) {
+        hahaDot.className='w-2.5 h-2.5 rounded-full bg-rose-600 shrink-0 mt-1.5 animate-pulse';
+        hahaText.textContent=hahaLines.join('\n');
+        hahaText.className='text-xs sm:text-sm font-extrabold text-rose-800';
+        hahaDetailBtn.classList.remove('hidden');
+        hahaBannerText.textContent=hahaLines.join('\n');
+        hahaBannerText.className='font-extrabold text-rose-800';
+        hahaBannerDot.className='w-2 h-2 rounded-full bg-rose-600 shrink-0 animate-pulse';
       }
-      box.classList.toggle('hidden',!showChanges);
-      hahaDetailBtn.classList.toggle('hidden',!isHahaAlert);
-      document.getElementById('homeUnverified').classList.toggle('hidden',!unverified);
+      hahaBanner.className='mb-3 rounded-2xl bg-rose-50 border border-rose-300 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs';
+      hahaBanner.classList.toggle('hidden',!hasHahaAlert);
     }
 
     function homeEventKey(ev){return ev?ev.date+'_'+ev.type:null;}
@@ -1552,7 +1472,7 @@
       summary.textContent=center?homeEventSummary(center,today,false):'公式時刻表を確認';
       summary.className='text-sm sm:text-base font-extrabold '+(center?.isChanged?'text-rose-800':center?.type==='dep'?'text-amber-800':'text-sky-800');
       document.getElementById('nextTimeContainer').classList.toggle('hidden',!center?.isChanged);
-      document.getElementById('nextTimeChanged').textContent='時刻変更'+(center?.isChanged&&ogaNeedsCheck(center.date)?'・要確認':'');
+      document.getElementById('nextTimeChanged').textContent='時刻変更';
       renderOperationStatus();
 
       // Bottom nav dot indicator
@@ -1562,9 +1482,9 @@
       const hasHahaAlertHome = hahaChangeLines(hahaObjHome,today).length>0;
 
       const hasOgaAlertHome=ogaChangeLines(activeChange,today).length>0;
-      if (hasOgaAlertHome || hasHahaAlertHome || currentNotices().length || unresolvedNotices().length) {
-        navDot.classList.toggle('bg-rose-600', Boolean(hasOgaAlertHome || hasHahaAlertHome || currentNotices().length));
-        navDot.classList.toggle('bg-amber-500', !hasOgaAlertHome && !hasHahaAlertHome && !currentNotices().length);
+      if (hasOgaAlertHome || hasHahaAlertHome || currentNotices().length) {
+        navDot.classList.add('bg-rose-600');
+        navDot.classList.remove('bg-amber-500');
         navDot.classList.remove('hidden');
       } else {
         navDot.classList.add('hidden');
@@ -1701,7 +1621,7 @@
         <div class="pt-3 space-y-2.5 text-xs sm:text-sm">
           <div class="flex items-start gap-2.5">
             <span class="font-bold text-sky-800 w-24 shrink-0">おがさわら丸</span>
-            <span class="text-slate-700">${ogText}${ogaNeedsCheck(state.selectedDate) && state.selectedDate >= state.simDate && og.role !== 'none' ? ' <strong class="text-amber-700">（要公式確認）</strong>' : ''}</span>
+            <span class="text-slate-700">${ogText}</span>
           </div>
           <div class="flex items-start gap-2.5">
             <span class="font-bold text-teal-800 w-24 shrink-0">ははじま丸</span>
@@ -1833,25 +1753,12 @@
           `;
         }
       } else {
-        html += `
-          <div class="rounded-2xl ${ogaNeedsCheck() || !hahaLiveStatus() || hahaLiveStatus().status === '確認不能' ? "bg-amber-50 border-amber-200" : "bg-emerald-50/70 border-emerald-200"} border p-4 flex items-center gap-3">
-            <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600 shrink-0"></i>
-            <div class="text-xs text-emerald-900">
-              <div class="font-bold">${!ogaNeedsCheck() && hahaLiveStatus() && hahaLiveStatus().status !== '確認不能' && !pendingNoticeCount() ? "現在、変更情報なし（取得範囲内）" : "未確認の情報があります"}</div>
-              <div class="mt-0.5">実際の運航は公式サイトでご確認ください。</div>
-            </div>
-          </div>
-        `;
+        html += '<p class="text-sm text-slate-500 py-2">掲載中の変更情報はありません。</p>';
       }
 
-      if (activeChange || upcomingChanges.length || hahaAlertText || !ogaConfirmed() || !hahaLiveStatus() || hahaLiveStatus().status === '確認不能') {
-        html = '<p class="text-xs text-amber-800 bg-amber-50 p-3 rounded-xl">未確認または変更情報あり。欠航・日付変更は予定表に自動反映されない場合があります。公式情報をご確認ください。</p>' + html;
-      }
       // The top official-source summary already links to these rows; do not repeat a second card.
       const other = currentNotices().filter(n => (!activeChange || n.url !== activeChange.url || n.title !== activeChange.title) && !coveredHahaNotice(n,hahaObj,today));
       if (other.length) html += '<div class="divide-y divide-slate-100">'+compactNoticeRows(other).map(row=>compactNoticeRow(row,today)).join('')+'</div>';
-      const pending = unresolvedNotices();
-      if (pending.length) html += '<details class="space-y-2"><summary class="text-xs font-medium text-amber-800">対象日未判定のお知らせ（'+pending.length+'件）</summary>' + compactNoticeRows(pending).map(compactNoticeRow).join('') + '</details>';
       const history = [...(state.liveData?.notice_history || []),...completedHahaNotices()];
       if (history.length) html += '<details class="space-y-1 pt-2 border-t border-slate-100"><summary class="font-bold text-xs text-slate-600">過去の変更</summary>'+compactNoticeRows(history).map(compactNoticeRow).join('')+'</details>';
       feed.innerHTML = html;
@@ -2121,9 +2028,8 @@
       const el=document.getElementById('syncWarningNote');
       if(!el)return;
       el.textContent=updateTimestampText(state.liveData);
-      const warning=!ogaConfirmed() || !hahaLiveStatus() || hahaLiveStatus().status==='確認不能' || hahaLiveStatus().stale===true;
-      el.className='text-[11px] '+(warning?'text-amber-700 font-medium':'text-slate-500');
-      el.title=warning?'最終取得したデータの日時です。公式情報をご確認ください。':'公式情報の最終取得日時（日本時間）';
+      el.className='text-[11px] text-slate-500';
+      el.title='最終取得したデータの日時（日本時間）';
     }
     function getStartTab() {
       try {
