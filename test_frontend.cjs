@@ -391,7 +391,7 @@ assert.equal(run("compactNoticeRow(compactNoticeRows([futureNotice])[0],'2026-11
 assert.equal(run("ogaChangeLines({title:'日付不明の変更',targetDates:[],targetDate:'2026-12-01'},'2026-11-30',[],[])[0]"),'対象日未判定 日付不明の変更');
 assert.equal(run("ogaChangeLines(null,'2026-11-30',[],[{date:'2026-12-01',label:'出港',isChanged:true,time:'13:00'}])[0]"),'12/1 父島出港 13:00に変更');
 assert.equal(run("ogaChangeLines({title:'欠航',targetDates:['2026-11-29']},'2026-11-30',[],[]).length"),0);
-assert.ok(html.includes('const hahaLines=hahaChangeLines(hahaStatusObj)'));
+assert.ok(html.includes('const hahaLines=hahaChangeLines(hahaDisplayAlert())'));
 assert.ok(html.includes('const hahaAlertText = datedHahaAlert(hahaObj,today)'));
 assert.ok(html.includes("targetDates: topAlert ? (topAlert.target_dates || []) : ov ? [ov.target_date] : []"));
 console.log('Dated ferry alerts and view button ordering assertions passed');
@@ -399,7 +399,7 @@ console.log('Dated ferry alerts and view button ordering assertions passed');
 assert.equal(run("datedHahaAlert({target_date:'2026-11-30',status:'父島発 11:00（変更情報あり）／母島発 15:00（変更情報あり）',is_alert:'true'},'2026-11-30')"),'父島発11:00に変更／母島発15:00に変更');
 assert.equal(run("datedHahaAlert({target_date:'2026-11-30',status:'父島発 欠航・運休',is_alert:'true'},'2026-11-30')"),'父島発 欠航・運休');
 assert.ok(html.includes('class="text-xs leading-snug"'));
-assert.ok(html.includes("hahaText.className = 'text-xs sm:text-sm font-extrabold text-rose-800'"));
+assert.ok(html.includes("hahaText.className='text-xs sm:text-sm font-extrabold text-rose-800'"));
 
 assert.equal(run("withOperationDate(['2026-11-30'],'2026-11-30','欠航')"),'欠航');
 assert.equal(run("withOperationDate(['2026-11-30','2026-12-01'],'2026-11-30','欠航')"),'11/30・12/1 欠航');
