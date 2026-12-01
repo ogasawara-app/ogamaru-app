@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="47" />
+  <meta name="ogacale-release" content="48" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -1599,8 +1599,8 @@
       const og = selInfo.ogamaru;
       const ha = selInfo.haha;
 
-      let ogText = 'おがさわら丸の父島入出港はありません';
-      let ogBadge = '<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-xs font-bold">運航なし / 航海中</span>';
+      let ogText = '';
+      let ogBadge = '';
       if (og.role === 'arr') {
         ogText = og.isChanged
           ? `<span class="font-extrabold text-rose-700">父島 入港 ${og.time}着</span> <span class="text-xs text-slate-400">（通常 11:00）</span>`
