@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="45" />
+  <meta name="ogacale-release" content="46" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -1069,7 +1069,23 @@
     function completedHahaLegs(data=state.liveData,today=getTodayStr(),clock=getJstTimeStr()) {
       return completedHahaNotices(data,today,clock).map(n=>completedHahaNotice(n,data,today,clock));
     }
+    function explicitHahaRestRow(row) {
+      if(row.cancelled||row.departure)return false;
+      const status=String(row.status||'').trim(), remarks=String(row.remarks||'').trim();
+      return (status==='運休日'&&['','運休日'].includes(remarks))||
+        (['','---','--','-'].includes(status)&&remarks==='運休日');
+    }
+    function scheduledHahaRestConfirmed(data,today) {
+      if(!HAHAJIMA_REST_DAYS.has(today)||data?.source_status?.hahajima_operator!=='ok')return false;
+      const rows=(data.hahajima_live_rows||[]).filter(r=>r.target_date===today);
+      return rows.length===2&&new Set(rows.map(r=>r.direction)).size===2&&
+        rows.every(r=>['out','back'].includes(r.direction)&&explicitHahaRestRow(r));
+    }
     function activeHahaStatus(h,data=state.liveData,today=getTodayStr(),clock=getJstTimeStr()) {
+      // Compatibility with older downloaded data which treated 運休日 as a change.
+      if(h?.target_date===today&&scheduledHahaRestConfirmed(data,today)&&
+        ['父島発 変更情報あり／母島発 変更情報あり','母島発 変更情報あり／父島発 変更情報あり'].includes(h.status))
+        return {...h,status:'運航なし',is_alert:'false'};
       if(h?.target_date!==today||h.is_alert!=='true'||h.stale)return h;
       const done=completedHahaLegs(data,today,clock);
       if(!done.length)return h;
@@ -1099,6 +1115,7 @@
       const result={...haha,changedDirections:[]};
       for(const row of rows){
         const direction=row.direction;
+        if(haha.status==='rest'&&explicitHahaRestRow(row))continue;
         if(row.cancelled){result[direction]='欠航・運休';result.liveChanged=true;result.changedDirections.push(direction);continue;}
         if(row.departure && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(row.departure)){
           const original=(result[direction]||'').split('→')[0].trim();
