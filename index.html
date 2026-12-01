@@ -75,7 +75,7 @@
     #nextEventBox { min-height: clamp(156px, 27dvh, 232px); padding: 20px 5px; }
     #nextDate { font-size: clamp(34px, 10.8vw, 54px); }
     #nextWeekday { font-size: clamp(19px, 5.5vw, 25px); }
-    #nextCountdown { font-size: clamp(13px, 4.2vw, 18px); margin-bottom: 12px; line-height: 1.4; }
+    #nextCountdown { font-size: clamp(13px, 4.2vw, 18px); margin-top: 4px; line-height: 1.4; }
     #prevDate, #afterDate { font-size: clamp(14px, 4.3vw, 20px); white-space: nowrap; }
     #prevTypeBadge, #afterTypeBadge { padding-left: 6px; padding-right: 6px; }
     #prevTime, #afterTimeNormal { font-size: 15px; }
@@ -309,11 +309,10 @@
 
           <!-- Center: Next Event (MAIN FOCUS) -->
           <div id="nextEventBox" class="col-span-6 flex flex-col items-center justify-center px-2 py-4 rounded-2xl bg-gradient-to-b from-sky-50/70 to-white border-2 border-sky-200 shadow-sm relative">
-            <span id="nextCountdown" class="text-sm sm:text-base font-extrabold text-sky-800 mb-1.5"></span>
-            <div class="flex items-baseline justify-center gap-1 flex-wrap">
-              <span id="nextDate" class="text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight leading-none whitespace-nowrap"></span>
-              <span id="nextWeekday" class="text-lg sm:text-2xl font-bold text-slate-500"></span>
-            </div>
+            <span id="nextDate" class="text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight leading-none whitespace-nowrap"></span>
+            <span id="nextWeekday" class="text-lg sm:text-2xl font-bold text-slate-500 leading-tight"></span>
+            <span id="nextTypeBadge" class="hidden mt-1.5 px-2.5 py-0.5 rounded-md text-sm font-bold"></span>
+            <span id="nextCountdown" class="text-sm sm:text-base font-extrabold text-sky-800"></span>
             <div id="nextTimeContainer" class="hidden mt-2">
               <div id="nextTimeChanged" class="px-3 py-1 rounded-xl bg-rose-600 text-white text-sm font-extrabold">時刻変更</div>
             </div>
@@ -1467,10 +1466,10 @@
       const index=selected>=0?selected:automatic;
       return {prev:events[index-1]||null,center:events[index]||null,after:events[index+1]||null,browsing:selected>=0&&index!==automatic};
     }
-    function homeEventSummary(ev,today){
+    function homeEventSummary(ev,today,includeType=true){
       const days=diffDays(today,ev.date);
       const when=days===0?'本日':days===1?'明日':days===-1?'昨日':days>1?'あと'+days+'日':(-days)+'日前';
-      return when+' '+ev.time+' '+ev.label;
+      return when+' '+ev.time+(includeType?' '+ev.label:'');
     }
     function renderHome() {
       refreshCurrentDate();
@@ -1507,9 +1506,12 @@
       }
       document.getElementById('nextDate').textContent=center?fmtDateShort(center.date):'未収録';
       document.getElementById('nextWeekday').textContent=center?fmtWeekday(center.date):'';
+      const centerBadge=document.getElementById('nextTypeBadge');
+      centerBadge.textContent=center?center.label:'';
+      centerBadge.className=center?'mt-1.5 inline-block px-2.5 py-0.5 rounded-md text-sm sm:text-base font-bold '+(center.type==='arr'?'bg-sky-50 text-sky-700':'bg-amber-50 text-amber-700'):'hidden';
       const summary=document.getElementById('nextCountdown');
-      summary.textContent=center?homeEventSummary(center,today):'公式時刻表を確認';
-      summary.className='text-sm sm:text-base font-extrabold mb-1.5 '+(center?.isChanged?'text-rose-800':center?.type==='dep'?'text-amber-800':'text-sky-800');
+      summary.textContent=center?homeEventSummary(center,today,false):'公式時刻表を確認';
+      summary.className='text-sm sm:text-base font-extrabold '+(center?.isChanged?'text-rose-800':center?.type==='dep'?'text-amber-800':'text-sky-800');
       document.getElementById('nextTimeContainer').classList.toggle('hidden',!center?.isChanged);
       document.getElementById('nextTimeChanged').textContent='時刻変更'+(center?.isChanged&&ogaNeedsCheck(center.date)?'・要確認':'');
       renderOperationStatus();
