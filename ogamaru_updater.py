@@ -254,11 +254,11 @@ def parse_hahajima_status(html: str) -> Dict[str, str]:
     plain_remarks = re.sub(r"\s+", " ", plain_remarks).strip()
 
     # Check if any icon tag indicates cancellation or conditional/time change
-    has_cancel_tag = any(re.search(r"(欠航|運休)", t) for t in icon_tags)
+    has_cancel_tag = any(re.search(r"(欠航|運休(?!日))", t) for t in icon_tags)
     has_change_tag = any(re.search(r"(条件付|時間変更|時刻変更|ダイヤ変更|繰り上げ|繰り下げ|遅延)", t) for t in icon_tags)
     has_normal_tag = any(re.search(r"^(?:通常)?運航(?:\(予定\))?$", t) for t in icon_tags)
 
-    if has_cancel_tag or re.search(r"(全便欠航|本日欠航|欠航決定|欠航|運休)", plain_remarks):
+    if has_cancel_tag or re.search(r"(全便欠航|本日欠航|欠航決定|欠航|運休(?!日))", plain_remarks):
         summary = plain_remarks if plain_remarks else "欠航・運休"
         if len(summary) > 40:
             summary = summary[:39].rstrip() + "…"
@@ -321,23 +321,27 @@ def parse_hahajima_operator(html, now):
         if not published: continue
         raw_status = cells[4]
         remarks = " ".join(cells[5:]).strip()
-        cancelled = bool(HAHA_CANCEL_RE.search(raw_status))
-        changed = bool(HAHA_CHANGE_RE.search(raw_status+" "+remarks) or HAHA_CANCEL_RE.search(remarks))
+        # A scheduled holiday is not a cancellation or a time change.
+        rest = (cells[0] in ("", "---", "--", "-") and
+                (raw_status == "運休日" and remarks in ("", "運休日") or
+                 raw_status in ("", "---", "--", "-") and remarks == "運休日"))
+        cancelled = not rest and bool(HAHA_CANCEL_RE.search(raw_status))
+        changed = not rest and bool(HAHA_CHANGE_RE.search(raw_status+" "+remarks) or HAHA_CANCEL_RE.search(remarks))
         normal = bool(re.fullmatch(r"(?:就航|運航|通常運航)(?:\s*\([^)]*\))?",raw_status))
         # Keep an unknown row if it contains an actual alert; never infer a departure.
-        if not (normal or cancelled or changed): continue
+        if not (normal or cancelled or changed or rest): continue
         m = re.fullmatch(r"(\d{1,2}):(\d{2})",cells[0])
         departure = None
         if m and int(m[1])<24 and int(m[2])<60 and normal and not cancelled:
             departure = f"{int(m[1]):02d}:{m[2]}"
         record = {"target_date":now.date().isoformat(),"direction":direction,"departure":departure,
-                  "cancelled":cancelled,"is_alert":cancelled or changed,"status":raw_status,
+                  "cancelled":cancelled,"is_alert":cancelled or changed,"scheduled_rest":rest,"status":raw_status,
                   "remarks":remarks[:500],"published_at":published,"source_url":SOURCES["hahajima_operator"]}
         old=records.get(direction)
         if not old or published>old["published_at"]: records[direction]=record
         elif published==old["published_at"] and record!=old:
             # Multiple or conflicting rows cannot be collapsed into a guessed sailing.
-            records[direction]={**record,"departure":None,"cancelled":False,"is_alert":True,"remarks":"同時刻の複数便・異なる情報あり。原文を確認"}
+            records[direction]={**record,"departure":None,"cancelled":False,"scheduled_rest":False,"is_alert":True,"remarks":"同時刻の複数便・異なる情報あり。原文を確認"}
     return list(records.values())
 
 def summarize_hahajima(operator_rows, metro, metro_current, previous, now):
@@ -349,6 +353,15 @@ def summarize_hahajima(operator_rows, metro, metro_current, previous, now):
     if alerts:
         parts = [("父島発" if r["direction"] == "out" else "母島発") + " " + ("欠航・運休" if r["cancelled"] else (r["departure"] + "（変更情報あり）" if r["departure"] else "変更情報あり")) for r in alerts]
         return {**primary, "status": "／".join(parts), "is_alert": "true"}
+    # Both directions explicitly report a holiday. Correct the old generic
+    # false alert even when the publication timestamp has not changed.
+    rest_day = {r["direction"] for r in rows if r.get("scheduled_rest")} == {"out", "back"}
+    if rest_day and not (metro_current and metro.get("is_alert") == "true"):
+        prior_status = previous.get("status", "")
+        legacy_false_alert = prior_status in ("父島発 変更情報あり／母島発 変更情報あり", "母島発 変更情報あり／父島発 変更情報あり")
+        prior_current_alert = previous.get("target_date") == today and previous.get("is_alert") == "true"
+        if not prior_current_alert or legacy_false_alert or published > (previous.get("published_at") or ""):
+            return {**primary, "status": "運航なし", "is_alert": "false"}
     # An incomplete or older primary report cannot clear an existing alert.
     prior_alert = previous.get("target_date") == today and previous.get("is_alert") == "true"
     complete = {r["direction"] for r in rows if r.get("departure")} == {"out", "back"}

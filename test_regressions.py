@@ -163,6 +163,17 @@ class HahajimaOperatorTests(unittest.TestCase):
         self.assertTrue(rows[0]['cancelled'])
         self.assertIsNone(rows[0]['departure'])
         self.assertEqual(parse_hahajima_operator(self.fixture(status='---',remarks=''),self.now),[])
+    def test_scheduled_rest_is_not_a_change(self):
+        html=self.fixture(time='---',status='---',remarks='運休日')
+        rows=parse_hahajima_operator(html+html.replace('父島発','父島行'),self.now)
+        self.assertEqual(len(rows),2)
+        self.assertTrue(all(r['scheduled_rest'] and not r['is_alert'] and not r['cancelled'] for r in rows))
+        old={'target_date':'2026-11-30','is_alert':'true','status':'父島発 変更情報あり／母島発 変更情報あり','published_at':rows[0]['published_at']}
+        self.assertEqual(summarize_hahajima(rows,{},False,old,self.now)['status'],'運航なし')
+        self.assertEqual(summarize_hahajima(rows,{},False,old,self.now)['is_alert'],'false')
+        conflict=parse_hahajima_operator(self.fixture(time='---',status='欠航',remarks='運休日'),self.now)
+        self.assertTrue(conflict[0]['is_alert'])
+        self.assertTrue(conflict[0]['cancelled'])
     def test_return_direction_and_other_ship(self):
         html=self.fixture().replace('父島発','父島行')
         self.assertEqual(parse_hahajima_operator(html,self.now)[0]['direction'],'back')
