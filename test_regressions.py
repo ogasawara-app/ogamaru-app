@@ -46,6 +46,38 @@ class RegressionTests(unittest.TestCase):
             self.assertEqual(data['hahajima_status']['status'],'確認不能')
             self.assertEqual(data['persisted_overrides'],[])
 
+class FetchRetryTests(unittest.TestCase):
+    def test_temporary_failure_then_success(self):
+        from unittest.mock import patch, MagicMock
+        import ogamaru_updater as updater
+        response = MagicMock()
+        response.__enter__.return_value = response
+        response.read.return_value = '正常'.encode('utf-8')
+        response.headers.get_content_charset.return_value = 'utf-8'
+        with patch.object(updater, 'urlopen', side_effect=[URLError('temporary'), response]) as request, patch.object(updater.time, 'sleep') as sleep:
+            self.assertEqual(updater.fetch_html('https://example.org/'), '正常')
+            self.assertEqual(request.call_count, 2)
+            sleep.assert_called_once_with(1)
+
+    def test_permanent_http_error_not_retried(self):
+        from unittest.mock import patch
+        import ogamaru_updater as updater
+        error = HTTPError('https://example.org/', 429, 'Too Many Requests', {}, None)
+        with patch.object(updater, 'urlopen', side_effect=error) as request, patch.object(updater.time, 'sleep') as sleep:
+            with self.assertRaises(HTTPError):
+                updater.fetch_html('https://example.org/')
+            self.assertEqual(request.call_count, 1)
+            sleep.assert_not_called()
+
+    def test_retry_exhaustion(self):
+        from unittest.mock import patch
+        import ogamaru_updater as updater
+        with patch.object(updater, 'urlopen', side_effect=TimeoutError('test')) as request, patch.object(updater.time, 'sleep') as sleep:
+            with self.assertRaises(TimeoutError):
+                updater.fetch_html('https://example.org/')
+            self.assertEqual(request.call_count, 3)
+            self.assertEqual(sleep.call_count, 2)
+
 class NoticeTests(unittest.TestCase):
     def item(self, title, body='', published='2026-11-09'):
         return {'title':title,'body':body,'published_date':published,'is_alert':True,'url':'https://example.org/'}
