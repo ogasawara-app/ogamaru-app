@@ -20,6 +20,7 @@ import json
 import os
 import re
 import sys
+import time
 import unicodedata
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone, timedelta
@@ -56,11 +57,21 @@ USER_AGENT = "Mozilla/5.0 (compatible; OgamaruScheduleBot/1.6; +https://ogasawar
 
 
 def fetch_html(url: str, timeout: int = 15) -> str:
-    req = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*", "Cache-Control": "no-cache", "Pragma": "no-cache"})
-    with urlopen(req, timeout=timeout) as resp:
-        raw = resp.read()
-        charset = resp.headers.get_content_charset() or "utf-8"
-        return raw.decode(charset, errors="replace")
+    # Retry temporary network/server errors, not permanent client errors or 429.
+    for attempt in range(3):
+        try:
+            req = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*", "Cache-Control": "no-cache", "Pragma": "no-cache"})
+            with urlopen(req, timeout=timeout) as resp:
+                raw = resp.read()
+                charset = resp.headers.get_content_charset() or "utf-8"
+                return raw.decode(charset, errors="replace")
+        except HTTPError as exc:
+            if exc.code not in (408, 500, 502, 503, 504) or attempt == 2:
+                raise
+        except (URLError, TimeoutError, ConnectionError):
+            if attempt == 2:
+                raise
+        time.sleep(2 ** attempt)
 
 
 def parse_ogamaru_next(html: str) -> str:
