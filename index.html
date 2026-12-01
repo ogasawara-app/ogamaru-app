@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="44" />
+  <meta name="ogacale-release" content="45" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -314,6 +314,7 @@
 
           <!-- Center: Next Event (MAIN FOCUS) -->
           <div id="nextEventBox" class="col-span-6 flex flex-col items-center justify-center px-2 py-4 rounded-2xl bg-gradient-to-b from-sky-50/70 to-white border-2 border-sky-200 shadow-sm relative">
+            <span id="nextEventLabel" class="mb-1 text-xs font-bold text-slate-500 leading-none">次回</span>
             <span id="nextDate" class="text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight leading-none whitespace-nowrap"></span>
             <span id="nextWeekday" class="text-lg sm:text-2xl font-bold text-slate-500 leading-tight"></span>
             <span id="nextTypeBadge" class="hidden mt-1.5 px-2.5 py-0.5 rounded-md text-sm font-bold"></span>
@@ -1463,6 +1464,7 @@
           normal.textContent=ev.time;changed.textContent='変更 '+ev.time;
         }
       }
+      document.getElementById('nextEventLabel').classList.toggle('hidden',!center||browsing);
       document.getElementById('nextDate').textContent=center?fmtDateShort(center.date):'未収録';
       document.getElementById('nextWeekday').textContent=center?fmtWeekday(center.date):'';
       const centerBadge=document.getElementById('nextTypeBadge');
