@@ -185,7 +185,9 @@
     .memo-record:not([hidden]) { display: flex; align-items: center; gap: 8px; }
     .memo-record[hidden], .memo-record-list[hidden] { display: none; }
     .memo-record-list:not([hidden]) { display: flex; flex-direction: column; gap: 4px; max-height: 120px; overflow-y: auto; overscroll-behavior: contain; }
-    .memo-record-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .memo-record { background: #e0f2fe; border: 1px solid #bae6fd; border-left: 3px solid #38bdf8; color: #0c4a6e; }
+    #hahaMemoRecord .memo-record { background: #ccfbf1; border-color: #99f6e4; border-left-color: #14b8a6; color: #134e4a; }
+    .memo-record-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
     #mainScroll[data-calendar-layout="oga"] #calDetailCard > div:first-child {
       padding-bottom: 5px;
     }
@@ -817,7 +819,7 @@
       record.hidden=!entries.length;
       for(const item of entries) {
         const row=document.createElement('div');
-        row.className='memo-record px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800';
+        row.className='memo-record px-2 py-1 rounded-lg text-sm';
         const label=document.createElement('span');
         label.className='memo-record-text';
         label.textContent=item.text.trim().replace(/\s+/g,' ');
