@@ -106,11 +106,20 @@
       "notice_state": "past_target"
     }
   ],
-  "updated_at": "2026-12-01 14:31 JST",
-  "updated_iso": "2026-12-01T14:31:32.451076+09:00",
+  "updated_at": "2026-12-01 16:45 JST",
+  "updated_iso": "2026-12-01T16:45:40.059249+09:00",
   "next_summary": "次のおがさわら丸の運航は、11/27(金) 東京 11時00分発、12/1(火) 父島 15時00分発 の予定です。ご乗船をお待ちしております。",
   "alerts": [],
   "recent_info": [
+    {
+      "title": "【空き状況のお知らせ】1月ご予約受付中！～おがまるパック空室状況～（12月1日 16:00時点）",
+      "url": "https://www.ogasawarakaiun.co.jp/info/?p=13647",
+      "body": "",
+      "published_date": null,
+      "source": "official_info",
+      "is_alert": false,
+      "matched_keywords": []
+    },
     {
       "title": "1便（2026.12.22発）限定プラン！謝恩ツアー小笠原５泊６日",
       "url": "https://www.ogasawarakaiun.co.jp/info/?p=13627",
@@ -193,15 +202,6 @@
       "matched_keywords": []
     },
     {
-      "title": "【お知らせ】本社事務所の移転について",
-      "url": "https://www.ogasawarakaiun.co.jp/info/?p=12748",
-      "body": "",
-      "published_date": null,
-      "source": "official_info",
-      "is_alert": false,
-      "matched_keywords": []
-    },
-    {
       "title": "11月30日(月)ははじま丸の父島発時刻変更について",
       "url": "http://blog.livedoor.jp/ogasawarakaiun/archives/1083867378.html",
       "body": "11月30日(月)のははじま丸は海上模様が悪いため、父島発を午前11時00分（母島着午後1時00分）に遅らせて運航いたします。折返し母島発は午後2時00分（父島着午後4時）で変更はありません。ご不便をおかけいたしますがよろしくお願いいたします。",
@@ -265,7 +265,7 @@
   "hahajima_status": {
     "target_date": "2026-12-01",
     "source_url": "https://www.tokaikisen.co.jp/schedule/",
-    "published_at": "2026-12-01T13:45:00+09:00",
+    "published_at": "2026-12-01T16:40:00+09:00",
     "status": "通常運航",
     "is_alert": "false"
   },
@@ -278,7 +278,7 @@
       "is_alert": false,
       "status": "就航",
       "remarks": "",
-      "published_at": "2026-12-01T13:45:00+09:00",
+      "published_at": "2026-12-01T16:40:00+09:00",
       "source_url": "https://www.tokaikisen.co.jp/schedule/"
     },
     {
@@ -289,7 +289,7 @@
       "is_alert": false,
       "status": "就航",
       "remarks": "",
-      "published_at": "2026-12-01T13:45:00+09:00",
+      "published_at": "2026-12-01T16:40:00+09:00",
       "source_url": "https://www.tokaikisen.co.jp/schedule/"
     }
   ],
@@ -319,5 +319,5 @@
     "hahajima_status": "https://www.islandaccess.metro.tokyo.lg.jp/traffic/hahajima/",
     "hahajima_operator": "https://www.tokaikisen.co.jp/schedule/"
   },
-  "fingerprint": "e592339a21746de7c3021d7afc74a1eb9339ea39a14be1aa9bce5aa869b6b890"
+  "fingerprint": "de851ae30edbdb193d21a28ed2273ee4a6fd62033217f1c1d651d886c5862040"
 }
