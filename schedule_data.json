@@ -106,11 +106,20 @@
       "notice_state": "past_target"
     }
   ],
-  "updated_at": "2026-12-01 16:45 JST",
-  "updated_iso": "2026-12-01T16:45:40.059249+09:00",
-  "next_summary": "次のおがさわら丸の運航は、11/27(金) 東京 11時00分発、12/1(火) 父島 15時00分発 の予定です。ご乗船をお待ちしております。",
+  "updated_at": "2026-12-01 18:04 JST",
+  "updated_iso": "2026-12-01T18:04:35.112429+09:00",
+  "next_summary": "次のおがさわら丸の運航は、12/4(金) 東京 11時00分発、12/8(火) 父島 15時00分発 の予定です。ご乗船をお待ちしております。",
   "alerts": [],
   "recent_info": [
+    {
+      "title": "船内キャッシュレス決済サービス開始のご案内",
+      "url": "https://www.ogasawarakaiun.co.jp/info/?p=13656",
+      "body": "",
+      "published_date": null,
+      "source": "official_info",
+      "is_alert": false,
+      "matched_keywords": []
+    },
     {
       "title": "【空き状況のお知らせ】1月ご予約受付中！～おがまるパック空室状況～（12月1日 16:00時点）",
       "url": "https://www.ogasawarakaiun.co.jp/info/?p=13647",
@@ -186,15 +195,6 @@
     {
       "title": "〖2026年10月～毎便実施〗小笠原ロングバケーション",
       "url": "https://www.ogasawarakaiun.co.jp/info/?p=13424",
-      "body": "",
-      "published_date": null,
-      "source": "official_info",
-      "is_alert": false,
-      "matched_keywords": []
-    },
-    {
-      "title": "【速報】2027年1～6月おがさわら丸時刻表（7/1発表）",
-      "url": "https://www.ogasawarakaiun.co.jp/info/?p=13411",
       "body": "",
       "published_date": null,
       "source": "official_info",
@@ -299,6 +299,11 @@
       "target_date": "2026-12-01",
       "type": "dep",
       "new_time": "15:00"
+    },
+    {
+      "target_date": "2026-12-08",
+      "type": "dep",
+      "new_time": "15:00"
     }
   ],
   "source_status": {
@@ -319,5 +324,5 @@
     "hahajima_status": "https://www.islandaccess.metro.tokyo.lg.jp/traffic/hahajima/",
     "hahajima_operator": "https://www.tokaikisen.co.jp/schedule/"
   },
-  "fingerprint": "de851ae30edbdb193d21a28ed2273ee4a6fd62033217f1c1d651d886c5862040"
+  "fingerprint": "5041c5d0a47b53d27167afc87f32d955c7d6e327fd5c501d0dd12d5e850a388f"
 }
