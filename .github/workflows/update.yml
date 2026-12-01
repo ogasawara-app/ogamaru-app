@@ -11,6 +11,10 @@ on:
     paths:
       - 'index.html'
       - 'ogamaru_updater.py'
+      - 'test_frontend.cjs'
+      - 'test_calendar_layout.cjs'
+      - 'test_regressions.py'
+      - 'sw.js'
       - '.github/workflows/update.yml'
 
 permissions:
@@ -41,10 +45,16 @@ jobs:
         with:
           node-version: 22
 
-      - name: Run unit tests
+      - name: Run schedule parser tests
         run: |
           python ogamaru_updater.py --test
           python -m unittest -v test_regressions.py
+
+      # Scheduled data updates must not be blocked by unrelated UI regressions.
+      # Frontend checks still run on changes to code or tests and on pull requests.
+      - name: Run frontend tests
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
+        run: |
           node test_frontend.cjs
           node --check sw.js
 
