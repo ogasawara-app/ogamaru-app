@@ -182,6 +182,9 @@
       text-overflow: ellipsis;
     }
     .memo-tap-field[data-empty="true"] { color: #94a3b8; }
+    .memo-record:not([hidden]) { display: flex; align-items: center; gap: 8px; }
+    .memo-record[hidden] { display: none; }
+    .memo-record-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #mainScroll[data-calendar-layout="oga"] #calDetailCard > div:first-child {
       padding-bottom: 5px;
     }
@@ -429,6 +432,10 @@
           <!-- Populated by JS -->
         </div>
         <div class="calendar-memo-panel mt-3 pt-3 border-t border-slate-100">
+          <div id="memoRecord" class="memo-record mb-1.5 px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800" hidden>
+            <span id="memoRecordText" class="memo-record-text"></span>
+            <button type="button" data-memo-delete="oga" aria-label="選択日の予定メモを削除" class="shrink-0 px-2 py-1 rounded text-xs font-medium text-slate-600 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400">削除</button>
+          </div>
           <div class="flex items-center justify-between gap-2 mb-1.5">
             <span class="text-xs sm:text-sm font-bold text-slate-700">予定メモ</span>
             <span id="memoStatus" role="status" aria-live="polite" class="text-[10px] text-slate-500"></span>
@@ -483,6 +490,10 @@
         </div>
         <div id="hahaCalendar" class="hidden"></div>
         <div id="hahaMemoPanel" class="hidden mt-3 pt-3 border-t border-slate-100">
+          <div id="hahaMemoRecord" class="memo-record mb-1.5 px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800" hidden>
+            <span id="hahaMemoRecordText" class="memo-record-text"></span>
+            <button type="button" data-memo-delete="haha" aria-label="選択日の予定メモを削除" class="shrink-0 px-2 py-1 rounded text-xs font-medium text-slate-600 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400">削除</button>
+          </div>
           <div class="flex items-center justify-between gap-2 mb-1.5">
             <span class="text-xs sm:text-sm font-bold text-slate-700">予定メモ</span>
             <span id="hahaMemoStatus" role="status" aria-live="polite" class="text-[10px] text-slate-500"></span>
@@ -797,15 +808,35 @@
       const date = isHaha ? state.hahaSelected : state.selectedDate;
       if (!field || !status || !date) return;
       const value=getMemo(date);
-      field.textContent=value.trim()?value.replace(/\r?\n/g,' '):'タップして入力';
-      field.dataset.empty=String(!value.trim());
-      field.title=value;
+      const hasMemo=Boolean(value.trim());
+      const record=document.getElementById(isHaha?'hahaMemoRecord':'memoRecord');
+      const recordText=document.getElementById(isHaha?'hahaMemoRecordText':'memoRecordText');
+      record.hidden=!hasMemo;
+      recordText.textContent=hasMemo?value.trim().replace(/\s+/g,' '):'';
+      recordText.title=hasMemo?value:'';
+      field.textContent=hasMemo?'タップして編集':'タップして入力';
+      field.dataset.empty='true';
+      field.title='';
       if (isHaha) hahaMemoDate = date;
       else memoDate = date;
       const problem = readMemos() === null || Object.prototype.hasOwnProperty.call(memoDrafts,date);
       if (!isHaha) memoStorageProblem = problem;
       status.textContent = problem ? '未保存・端末の保存設定を確認' : '';
       status.classList.toggle('text-rose-700', problem);
+    }
+    function deleteSelectedMemo(kind) {
+      const date=kind==='haha'?hahaMemoDate:memoDate;
+      if(!date)return;
+      const previous=getMemo(date);
+      if(!previous.trim() || !window.confirm('この日の予定メモを削除しますか？'))return;
+      if(!saveMemo(date,'')) {
+        // Keep the memo visible when storage fails instead of falsely showing deletion.
+        memoDrafts[date]=previous;
+      }
+      updateMemoPreview(date);
+      for(const [view,selected] of [['oga',memoDate],['haha',hahaMemoDate]]) {
+        if(selected===date)renderMemoEditor(view);
+      }
     }
     let fullMemoDate=null;
     function updateFullMemoViewport() {
@@ -2277,6 +2308,7 @@
     document.getElementById('homeInstallBtn').addEventListener('click',handleHomeInstall);
     updateInstallPanel();
     document.querySelectorAll('[data-memo-open]').forEach(btn=>btn.addEventListener('click',()=>openFullMemo(btn.dataset.memoOpen)));
+    document.querySelectorAll('[data-memo-delete]').forEach(btn=>btn.addEventListener('click',()=>deleteSelectedMemo(btn.dataset.memoDelete)));
     document.getElementById('memoFullText').addEventListener('input',saveFullMemo);
     document.getElementById('memoFullDone').addEventListener('click',finishFullMemo);
     document.getElementById('memoFullDialog').addEventListener('cancel',e=>{e.preventDefault();finishFullMemo();});
