@@ -182,11 +182,13 @@
       text-overflow: ellipsis;
     }
     .memo-tap-field[data-empty="true"] { color: #94a3b8; }
-    .memo-record:not([hidden]) { display: flex; align-items: center; gap: 8px; }
+    .memo-record:not([hidden]) { display: flex; align-items: center; gap: 6px; }
     .memo-record[hidden], .memo-record-list[hidden] { display: none; }
     .memo-record-list:not([hidden]) { display: flex; flex-direction: column; gap: 4px; max-height: 120px; overflow-y: auto; overscroll-behavior: contain; }
-    .memo-record { background: #e0f2fe; border: 1px solid #bae6fd; border-left: 3px solid #38bdf8; color: #0c4a6e; }
-    #hahaMemoRecord .memo-record { background: #ccfbf1; border-color: #99f6e4; border-left-color: #14b8a6; color: #134e4a; }
+    .memo-record { background: transparent; border: 0; color: #334155; }
+    .memo-record-actions { display: flex; flex: 0 0 auto; align-items: center; justify-content: flex-end; gap: 2px; margin-left: auto; }
+    .memo-record-actions button { min-height: 28px; padding: 4px 6px; white-space: nowrap; }
+    .memo-record-text::before { content: "・"; }
     .memo-record-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
     #mainScroll[data-calendar-layout="oga"] #calDetailCard > div:first-child {
       padding-bottom: 5px;
@@ -819,7 +821,7 @@
       record.hidden=!entries.length;
       for(const item of entries) {
         const row=document.createElement('div');
-        row.className='memo-record px-2 py-1 rounded-lg text-sm';
+        row.className='memo-record pl-1 pr-0 text-sm';
         const label=document.createElement('span');
         label.className='memo-record-text';
         label.textContent=item.text.trim().replace(/\s+/g,' ');
@@ -837,7 +839,10 @@
         del.setAttribute('aria-label','予定メモを削除');
         del.className='shrink-0 px-2 py-1 rounded text-xs font-medium text-slate-600 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400';
         del.addEventListener('click',()=>deleteSelectedMemo(kind,item.id));
-        row.append(label,edit,del);
+        const actions=document.createElement('div');
+        actions.className='memo-record-actions';
+        actions.append(edit,del);
+        row.append(label,actions);
         record.append(row);
       }
       field.textContent='タップして入力';
@@ -858,7 +863,6 @@
     function deleteSelectedMemo(kind,id) {
       const date=kind==='haha'?hahaMemoDate:memoDate;
       if(!date||!getMemoEntries(date).some(item=>item.id===id))return;
-      if(!window.confirm('この予定メモを削除しますか？'))return;
       if(saveMemoEntry(date,id,''))refreshMemoViews(date);
       else {
         const status=document.getElementById(kind==='haha'?'hahaMemoStatus':'memoStatus');
