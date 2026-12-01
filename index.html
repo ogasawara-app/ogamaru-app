@@ -183,7 +183,8 @@
     }
     .memo-tap-field[data-empty="true"] { color: #94a3b8; }
     .memo-record:not([hidden]) { display: flex; align-items: center; gap: 8px; }
-    .memo-record[hidden] { display: none; }
+    .memo-record[hidden], .memo-record-list[hidden] { display: none; }
+    .memo-record-list:not([hidden]) { display: flex; flex-direction: column; gap: 4px; max-height: 120px; overflow-y: auto; overscroll-behavior: contain; }
     .memo-record-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #mainScroll[data-calendar-layout="oga"] #calDetailCard > div:first-child {
       padding-bottom: 5px;
@@ -431,16 +432,12 @@
           <!-- Populated by JS -->
         </div>
         <div class="calendar-memo-panel mt-3 pt-3 border-t border-slate-100">
-          <div id="memoRecord" class="memo-record mb-1.5 px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800" hidden>
-            <span id="memoRecordText" class="memo-record-text"></span>
-            <button type="button" data-memo-open="oga" aria-haspopup="dialog" aria-label="記録済みの予定メモを編集" class="shrink-0 px-2 py-1 rounded text-xs font-medium text-sky-700 hover:bg-sky-100 focus-visible:ring-sky-400 focus-visible:outline-none focus-visible:ring-2">編集</button>
-            <button type="button" data-memo-delete="oga" aria-label="選択日の予定メモを削除" class="shrink-0 px-2 py-1 rounded text-xs font-medium text-slate-600 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400">削除</button>
-          </div>
+          <div id="memoRecord" class="memo-record-list mb-1.5" hidden></div>
           <div class="flex items-center justify-between gap-2 mb-1.5">
             <span class="text-xs sm:text-sm font-bold text-slate-700">予定メモ</span>
             <span id="memoStatus" role="status" aria-live="polite" class="text-[10px] text-slate-500"></span>
           </div>
-          <button type="button" id="dayMemo" data-memo-open="oga" aria-haspopup="dialog" aria-label="選択日の予定メモを編集" class="memo-tap-field w-full rounded-xl bg-slate-50 border border-slate-200 text-left text-sm text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400">タップして入力</button>
+          <button type="button" id="dayMemo" data-memo-open="oga" aria-haspopup="dialog" aria-label="選択日に新しい予定メモを追加" class="memo-tap-field w-full rounded-xl bg-slate-50 border border-slate-200 text-left text-sm text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400">タップして入力</button>
         </div>
       </div>
       <!-- Selected Day Detail Card -->
@@ -490,16 +487,12 @@
         </div>
         <div id="hahaCalendar" class="hidden"></div>
         <div id="hahaMemoPanel" class="hidden mt-3 pt-3 border-t border-slate-100">
-          <div id="hahaMemoRecord" class="memo-record mb-1.5 px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800" hidden>
-            <span id="hahaMemoRecordText" class="memo-record-text"></span>
-            <button type="button" data-memo-open="haha" aria-haspopup="dialog" aria-label="記録済みの予定メモを編集" class="shrink-0 px-2 py-1 rounded text-xs font-medium text-teal-700 hover:bg-teal-100 focus-visible:ring-teal-400 focus-visible:outline-none focus-visible:ring-2">編集</button>
-            <button type="button" data-memo-delete="haha" aria-label="選択日の予定メモを削除" class="shrink-0 px-2 py-1 rounded text-xs font-medium text-slate-600 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400">削除</button>
-          </div>
+          <div id="hahaMemoRecord" class="memo-record-list mb-1.5" hidden></div>
           <div class="flex items-center justify-between gap-2 mb-1.5">
             <span class="text-xs sm:text-sm font-bold text-slate-700">予定メモ</span>
             <span id="hahaMemoStatus" role="status" aria-live="polite" class="text-[10px] text-slate-500"></span>
           </div>
-          <button type="button" id="hahaDayMemo" data-memo-open="haha" aria-haspopup="dialog" aria-label="選択日の予定メモを編集" class="memo-tap-field w-full rounded-xl bg-slate-50 border border-slate-200 text-left text-sm text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400">タップして入力</button>
+          <button type="button" id="hahaDayMemo" data-memo-open="haha" aria-haspopup="dialog" aria-label="選択日に新しい予定メモを追加" class="memo-tap-field w-full rounded-xl bg-slate-50 border border-slate-200 text-left text-sm text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400">タップして入力</button>
         </div>
         <div id="hahaDetailCard" class="hidden mt-3 border-t border-slate-200 pt-3 text-xs space-y-1"></div>
         <!-- Schedule List -->
@@ -764,24 +757,34 @@
         return saved;
       } catch (_) { return null; }
     }
-    function getMemo(date) {
-      if (Object.prototype.hasOwnProperty.call(memoDrafts,date)) return memoDrafts[date];
-      const saved = readMemos();
-      return typeof saved?.[date] === 'string' ? saved[date] : '';
+    // Legacy single-string entries remain readable and are converted on write.
+    function memoEntries(saved,date) {
+      const value=saved?.[date];
+      if(typeof value==='string')return value.trim()?[{id:'legacy',text:value}]:[];
+      if(!Array.isArray(value))return [];
+      return value.filter(item=>item && typeof item.id==='string' && typeof item.text==='string' && item.text.trim());
     }
-    function saveMemo(date, value) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return false;
-      value = String(value).slice(0,1000);
-      memoDrafts[date] = value;
-      const saved = readMemos();
+    function getMemoEntries(date) { return memoEntries(readMemos(),date); }
+    function getMemo(date) { return getMemoEntries(date).map(item=>item.text).join('\n'); }
+    function saveMemoEntry(date,id,value) {
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(date||'')||!id)return false;
+      value=String(value).slice(0,1000);
       try {
-        if (!saved) throw new Error('storage_unavailable');
-        if (value.trim()) saved[date] = value;
-        else delete saved[date];
-        localStorage.setItem(MEMO_KEY, JSON.stringify(saved));
-        delete memoDrafts[date];
+        const saved=readMemos();
+        if(!saved)throw new Error('storage_unavailable');
+        const entries=memoEntries(saved,date);
+        const index=entries.findIndex(item=>item.id===id);
+        if(value.trim()) {
+          const item={id,text:value};
+          if(index<0)entries.push(item);else entries[index]=item;
+        } else if(index>=0)entries.splice(index,1);
+        if(entries.length)saved[date]=entries;else delete saved[date];
+        localStorage.setItem(MEMO_KEY,JSON.stringify(saved));
         return true;
-      } catch (_) { return false; }
+      }catch(_){return false;}
+    }
+    function newMemoId() {
+      return window.crypto?.randomUUID?.() || 'memo-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
     }
     function memoPreview(value) {
       const text=String(value||'').trim();
@@ -802,55 +805,81 @@
         cell.title = getMemo(date);
       });
     }
-    function renderMemoEditor(kind = 'oga') {
-      const isHaha = kind === 'haha';
-      const field = document.getElementById(isHaha?'hahaDayMemo':'dayMemo');
-      const status = document.getElementById(isHaha?'hahaMemoStatus':'memoStatus');
-      const date = isHaha ? state.hahaSelected : state.selectedDate;
-      if (!field || !status || !date) return;
-      const value=getMemo(date);
-      const hasMemo=Boolean(value.trim());
+    function renderMemoEditor(kind='oga') {
+      const isHaha=kind==='haha';
+      const field=document.getElementById(isHaha?'hahaDayMemo':'dayMemo');
+      const status=document.getElementById(isHaha?'hahaMemoStatus':'memoStatus');
       const record=document.getElementById(isHaha?'hahaMemoRecord':'memoRecord');
-      const recordText=document.getElementById(isHaha?'hahaMemoRecordText':'memoRecordText');
-      record.hidden=!hasMemo;
-      recordText.textContent=hasMemo?value.trim().replace(/\s+/g,' '):'';
-      recordText.title=hasMemo?value:'';
-      field.textContent=hasMemo?'タップして編集':'タップして入力';
+      const date=isHaha?state.hahaSelected:state.selectedDate;
+      if(!field||!status||!record||!date)return;
+      const entries=getMemoEntries(date);
+      record.replaceChildren();
+      record.hidden=!entries.length;
+      for(const item of entries) {
+        const row=document.createElement('div');
+        row.className='memo-record px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800';
+        const label=document.createElement('span');
+        label.className='memo-record-text';
+        label.textContent=item.text.trim().replace(/\s+/g,' ');
+        label.title=item.text;
+        const edit=document.createElement('button');
+        edit.type='button';
+        edit.textContent='編集';
+        edit.setAttribute('aria-label','予定メモを編集');
+        edit.setAttribute('aria-haspopup','dialog');
+        edit.className='shrink-0 px-2 py-1 rounded text-xs font-medium focus-visible:outline-none focus-visible:ring-2 '+(isHaha?'text-teal-700 hover:bg-teal-100 focus-visible:ring-teal-400':'text-sky-700 hover:bg-sky-100 focus-visible:ring-sky-400');
+        edit.addEventListener('click',()=>openFullMemo(kind,item.id));
+        const del=document.createElement('button');
+        del.type='button';
+        del.textContent='削除';
+        del.setAttribute('aria-label','予定メモを削除');
+        del.className='shrink-0 px-2 py-1 rounded text-xs font-medium text-slate-600 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400';
+        del.addEventListener('click',()=>deleteSelectedMemo(kind,item.id));
+        row.append(label,edit,del);
+        record.append(row);
+      }
+      field.textContent='タップして入力';
       field.dataset.empty='true';
       field.title='';
-      if (isHaha) hahaMemoDate = date;
-      else memoDate = date;
-      const problem = readMemos() === null || Object.prototype.hasOwnProperty.call(memoDrafts,date);
-      if (!isHaha) memoStorageProblem = problem;
-      status.textContent = problem ? '未保存・端末の保存設定を確認' : '';
-      status.classList.toggle('text-rose-700', problem);
+      if(isHaha)hahaMemoDate=date;else memoDate=date;
+      const problem=readMemos()===null;
+      if(!isHaha)memoStorageProblem=problem;
+      status.textContent=problem?'未保存・端末の保存設定を確認':'';
+      status.classList.toggle('text-rose-700',problem);
     }
-    function deleteSelectedMemo(kind) {
-      const date=kind==='haha'?hahaMemoDate:memoDate;
-      if(!date)return;
-      const previous=getMemo(date);
-      if(!previous.trim() || !window.confirm('この日の予定メモを削除しますか？'))return;
-      if(!saveMemo(date,'')) {
-        // Keep the memo visible when storage fails instead of falsely showing deletion.
-        memoDrafts[date]=previous;
-      }
+    function refreshMemoViews(date) {
       updateMemoPreview(date);
-      for(const [view,selected] of [['oga',memoDate],['haha',hahaMemoDate]]) {
-        if(selected===date)renderMemoEditor(view);
+      for(const [kind,selected] of [['oga',memoDate],['haha',hahaMemoDate]]) {
+        if(selected===date)renderMemoEditor(kind);
+      }
+    }
+    function deleteSelectedMemo(kind,id) {
+      const date=kind==='haha'?hahaMemoDate:memoDate;
+      if(!date||!getMemoEntries(date).some(item=>item.id===id))return;
+      if(!window.confirm('この予定メモを削除しますか？'))return;
+      if(saveMemoEntry(date,id,''))refreshMemoViews(date);
+      else {
+        const status=document.getElementById(kind==='haha'?'hahaMemoStatus':'memoStatus');
+        status.textContent='削除できません・端末の保存設定を確認';
+        status.classList.add('text-rose-700');
       }
     }
     let fullMemoDate=null;
+    let fullMemoId=null;
     function updateFullMemoViewport() {
       const dialog=document.getElementById('memoFullDialog');
       if(dialog?.open)dialog.style.setProperty('--memo-visible-height',(window.visualViewport?.height||window.innerHeight)+'px');
     }
-    function openFullMemo(kind) {
+    function openFullMemo(kind,id=null) {
       const date=kind==='haha'?hahaMemoDate:memoDate;
       if(!date)return;
+      const existing=id?getMemoEntries(date).find(item=>item.id===id):null;
+      if(id&&!existing)return;
       fullMemoDate=date;
+      fullMemoId=id||newMemoId();
       const dialog=document.getElementById('memoFullDialog');
       const full=document.getElementById('memoFullText');
-      full.value=getMemo(date);
+      full.value=existing?.text||'';
       document.getElementById('memoFullTitle').textContent=fmtDateShort(date)+' の予定メモ';
       document.getElementById('memoFullCount').textContent=full.value.length+' / 1000';
       document.getElementById('memoFullStatus').textContent='';
@@ -858,24 +887,26 @@
       updateFullMemoViewport();
       full.focus({preventScroll:true});
     }
-    function saveFullMemo() {
-      if(!fullMemoDate)return false;
-      const full=document.getElementById('memoFullText');
-      const saved=saveMemo(fullMemoDate,full.value);
-      updateMemoPreview(fullMemoDate);
-      document.getElementById('memoFullCount').textContent=full.value.length+' / 1000';
-      document.getElementById('memoFullStatus').textContent=saved?'':'未保存・端末の保存設定を確認';
-      for(const [kind,date] of [['oga',memoDate],['haha',hahaMemoDate]]){
-        if(date===fullMemoDate)renderMemoEditor(kind);
-      }
-      return saved;
+    function updateFullMemoCount() {
+      if(!fullMemoDate)return;
+      const value=document.getElementById('memoFullText').value;
+      memoDrafts[fullMemoDate]=value;
+      document.getElementById('memoFullCount').textContent=value.length+' / 1000';
     }
     function finishFullMemo() {
-      document.getElementById('memoFullText').blur();
-      if(saveFullMemo()){
-        fullMemoDate=null;
-        document.getElementById('memoFullDialog').close();
+      if(!fullMemoDate||!fullMemoId)return;
+      const full=document.getElementById('memoFullText');
+      if(!saveMemoEntry(fullMemoDate,fullMemoId,full.value)) {
+        document.getElementById('memoFullStatus').textContent='未保存・端末の保存設定を確認';
+        return;
       }
+      const date=fullMemoDate;
+      delete memoDrafts[date];
+      full.blur();
+      fullMemoDate=null;
+      fullMemoId=null;
+      document.getElementById('memoFullDialog').close();
+      refreshMemoViews(date);
     }
     // Keep the unconfirmed arrival state in the underlying data. Compact UI
     // shows just the known departure; never invent an arrival time.
@@ -2312,11 +2343,10 @@
     document.getElementById('homeInstallBtn').addEventListener('click',handleHomeInstall);
     updateInstallPanel();
     document.querySelectorAll('[data-memo-open]').forEach(btn=>btn.addEventListener('click',()=>openFullMemo(btn.dataset.memoOpen)));
-    document.querySelectorAll('[data-memo-delete]').forEach(btn=>btn.addEventListener('click',()=>deleteSelectedMemo(btn.dataset.memoDelete)));
-    document.getElementById('memoFullText').addEventListener('input',saveFullMemo);
+    document.getElementById('memoFullText').addEventListener('input',updateFullMemoCount);
     document.getElementById('memoFullDone').addEventListener('click',finishFullMemo);
     document.getElementById('memoFullDialog').addEventListener('cancel',e=>{e.preventDefault();finishFullMemo();});
-    document.getElementById('memoFullDialog').addEventListener('close',()=>{if(!document.getElementById('memoFullDialog').open)fullMemoDate=null;});
+    document.getElementById('memoFullDialog').addEventListener('close',()=>{if(!document.getElementById('memoFullDialog').open){if(fullMemoDate)delete memoDrafts[fullMemoDate];fullMemoDate=null;fullMemoId=null;}});
     window.visualViewport?.addEventListener('resize',updateFullMemoViewport);
     window.addEventListener('storage', e => {
       if (e.key !== MEMO_KEY && e.key !== null) return;
