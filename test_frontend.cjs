@@ -341,11 +341,12 @@ assert.ok(html.includes('id="syncWarningNote"'));
 assert.ok(html.includes('setInterval(syncScheduleData, 2 * 60 * 1000)'));
 assert.ok(html.includes('id="homeInstallBtn"'));
 assert.ok(html.includes("cache: 'no-store'"));
-const refreshSource=app.slice(app.indexOf('    let scheduleSyncPromise=null;'),app.indexOf("    document.getElementById('calPrevMonth').addEventListener"));
+const refreshSource=app.slice(app.indexOf('    // Reject malformed snapshots'),app.indexOf("    document.getElementById('calPrevMonth').addEventListener"));
 assert.ok(!refreshSource.includes('manualRefreshBtn'));
 const refreshFixture={updated_iso:'2026-11-30T01:27:00Z',source_status:{},alerts:[]};
 let fetchCount=0;
 const refreshContext=vm.createContext({
+  AbortController,setTimeout,clearTimeout,
   state:{liveData:{updated_iso:'2026-11-30T00:17:00Z'},syncOK:false},SCENARIOS:{},
   refreshCurrentDate(){},getTodayStr(){return '2026-11-30'},ogaNotices(){return []},currentNotices(){return []},nextSummaryWarning(){return false},applyCurrentScenario(){},
   fetch:async()=>{fetchCount++;return {ok:true,json:async()=>refreshFixture,headers:{get(){return null}}}}
