@@ -1,5 +1,6 @@
 // Network first; cached data is explicitly identified as unverified.
-const CACHE_NAME = 'ogamaru-app-v49';
+const CACHE_NAME = 'ogamaru-app-v50';
+const DATA_CACHE = 'ogacale-data-v1';
 const SHELL = ['./', './index.html', './manifest.json', './manifest.json?v=13', './manifest.json?v=12', './share-qr.svg', './icon.jpg', './icon-192.png', './icon-512.png', './icon-192.png?v=12', './icon-512.png?v=12'];
 const EXTERNAL = ['https://cdn.tailwindcss.com/3.4.17', 'https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js'];
 self.addEventListener('install', event => {
@@ -11,7 +12,34 @@ self.addEventListener('install', event => {
 });
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
-    for (const key of await caches.keys()) if (key.startsWith('ogamaru-app-') && key !== CACHE_NAME) await caches.delete(key);
+    const dataCache = await caches.open(DATA_CACHE);
+    const shellCache = await caches.open(CACHE_NAME);
+    const keys = (await caches.keys()).filter(key => key.startsWith('ogamaru-app-')).sort((a,b)=>Number(b.match(/v(\d+)$/)?.[1]||0)-Number(a.match(/v(\d+)$/)?.[1]||0));
+    for (const key of keys) {
+      const old = await caches.open(key);
+      let migrated = true;
+      try {
+        for (const request of await old.keys()) {
+          const url = new URL(request.url);
+          const isData = /\/(schedule_data\.json|schedule_history\.csv)$/.test(url.pathname);
+          if (!isData && !EXTERNAL.includes(url.href)) continue;
+          const target = isData ? dataCache : shellCache;
+          const cacheKey = isData ? new URL(url.pathname,url.origin).href : request;
+          const saved = await old.match(request);
+          if (!saved) continue;
+          const existing = await target.match(cacheKey);
+          if (existing) {
+            if (!url.pathname.endsWith('/schedule_data.json')) continue;
+            const prior = await existing.clone().json();
+            const candidate = await saved.clone().json();
+            if (!(Date.parse(candidate.updated_iso) > Date.parse(prior.updated_iso))) continue;
+          }
+          await target.put(cacheKey,saved);
+        }
+      } catch (_) { migrated = false; }
+      // Keep the source cache if copying failed (for example storage is full).
+      if (migrated && key !== CACHE_NAME) await caches.delete(key);
+    }
     await self.clients.claim();
   })());
 });
@@ -25,7 +53,7 @@ self.addEventListener('fetch', event => {
   const isData = /\/(schedule_data\.json|schedule_history\.csv)$/.test(url.pathname);
   const key = isData ? new URL(url.pathname, url.origin).href : req;
   event.respondWith((async () => {
-    const cache = await caches.open(CACHE_NAME);
+    const cache = await caches.open(isData ? DATA_CACHE : CACHE_NAME);
     const controller = new AbortController();
     let timer;
     try {
