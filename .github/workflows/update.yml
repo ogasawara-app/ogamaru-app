@@ -12,6 +12,7 @@ on:
       - 'index.html'
       - 'ogamaru_updater.py'
       - 'test_frontend.cjs'
+      - 'test_resilience.cjs'
       - 'test_calendar_layout.cjs'
       - 'test_regressions.py'
       - 'sw.js'
@@ -56,6 +57,7 @@ jobs:
         if: github.event_name == 'push' || github.event_name == 'pull_request'
         run: |
           node test_frontend.cjs
+          node test_resilience.cjs
           node --check sw.js
 
       - name: Test calendar layout in Chrome

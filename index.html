@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="48" />
+  <meta name="ogacale-release" content="49" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -2299,6 +2299,42 @@
       btn.addEventListener('click', () => switchTab(btn.dataset.goto));
     });
 
+    // Reject malformed snapshots before replacing the last usable data.
+    function validScheduleSnapshot(data) {
+      const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+      if (Date.parse(data?.updated_iso) > Date.now() + 5 * 60000) return false;
+      if (!object(data) || !Array.isArray(data.alerts) || !object(data.source_status) || !Number.isFinite(Date.parse(data.updated_iso))) return false;
+      for (const key of ['alerts','unresolved_notices','notice_history','persisted_overrides','cancellations','hahajima_live_rows']) {
+        if (data[key] == null) continue;
+        if (!Array.isArray(data[key]) || !data[key].every(object)) return false;
+        for (const row of data[key]) {
+          if (row.target_dates != null && (!Array.isArray(row.target_dates) || !row.target_dates.every(d => typeof d === 'string'))) return false;
+          for (const field of ['cancelled','is_alert','scheduled_rest']) {
+            if (row[field] != null && typeof row[field] !== 'boolean') return false;
+          }
+          for (const field of ['title','body','status','remarks','target_date','departure','type','new_time']) {
+            if (row[field] != null && typeof row[field] !== 'string') return false;
+          }
+        }
+      }
+      if (data.hahajima_status != null && (!object(data.hahajima_status) || (data.hahajima_status.status != null && typeof data.hahajima_status.status !== 'string'))) return false;
+      return true;
+    }
+    async function readScheduleResponse() {
+      const controller = new AbortController();
+      let timer;
+      try {
+        return await Promise.race([
+          (async () => {
+            const resp = await fetch(`./schedule_data.json?t=${Date.now()}`, { cache: 'no-store', signal: controller.signal });
+            if (!resp.ok) throw new Error('not_found');
+            return {data: await resp.json(), online: resp.headers.get('X-Ogamaru-Offline') !== '1'};
+          })(),
+          new Promise((_, reject) => { timer = setTimeout(() => { controller.abort(); reject(new Error('timeout')); }, 15000); })
+        ]);
+      } finally { clearTimeout(timer); }
+    }
+
     let scheduleSyncPromise=null;
     function syncScheduleData() {
       if(!scheduleSyncPromise) scheduleSyncPromise=fetchScheduleData().finally(()=>{scheduleSyncPromise=null;});
@@ -2307,12 +2343,11 @@
     async function fetchScheduleData() {
       refreshCurrentDate();
       try {
-        const resp = await fetch(`./schedule_data.json?t=${Date.now()}`, { cache: 'no-store' });
-        if (!resp.ok) throw new Error('not_found');
-        const data = await resp.json();
-        if (!data || !Array.isArray(data.alerts) || !data.source_status || !Number.isFinite(Date.parse(data.updated_iso))) throw new Error('invalid_data');
+        const {data, online} = await readScheduleResponse();
+        if (!validScheduleSnapshot(data)) throw new Error('invalid_data');
+        if (state.liveData && Date.parse(data.updated_iso) < Date.parse(state.liveData.updated_iso)) throw new Error('older_data');
         state.liveData = data;
-        state.syncOK = resp.headers.get('X-Ogamaru-Offline') !== '1';
+        state.syncOK = online;
         const ov = data.schema_version === 2 && data.parsed_override?.target_date >= getTodayStr() ? data.parsed_override : null;
         const topAlert = ogaNotices(currentNotices(data))[0] || null;
         if (topAlert || ov || nextSummaryWarning(data)) {
