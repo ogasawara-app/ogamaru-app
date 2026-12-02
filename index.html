@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="54" />
+  <meta name="ogacale-release" content="55" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -231,7 +231,7 @@
       flex-shrink: 0;
       line-height: 10px;
       font-weight: 600;
-      color: #475569;
+      color: #7e22ce;
       margin-bottom: 0;
     }
     #memoFullDialog {
@@ -1565,7 +1565,7 @@
           ${todayDot}
           <span class="text-xs font-bold leading-none ${numColor}">${cd}</span>
           ${tagHtml}
-          <span data-memo-date="${dateStr}" class="mt-auto mb-0.5 w-full text-center truncate text-[9px] leading-tight text-slate-600" style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%"></span>
+          <span data-memo-date="${dateStr}" class="mt-auto mb-0.5 w-full text-center truncate text-[9px] leading-tight text-purple-700" style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%"></span>
         `;
         const previewEl = btn.querySelector('[data-memo-date]');
         const preview = memoPreview(getMemo(dateStr));
@@ -1825,7 +1825,7 @@
         html += '<button type="button" data-haha-day="'+date+'" aria-label="'+date+(today?' 今日':'')+'" aria-pressed="'+selected+'" class="relative min-w-0 overflow-hidden rounded-lg border h-[76px] flex flex-col items-center justify-start pt-1 px-0.5 text-center '+(h.liveChanged?'border-rose-500 bg-rose-50 ':today?'border-teal-600 bg-teal-100 ':'border-slate-100 ')+(selected?'ring-2 ring-teal-600 ':'')+(today?'border-2 ':'')+(outside?'opacity-40 ':match?'':'opacity-30 ')+'"><div class="font-bold text-xs leading-none '+dateColor+'">'+day+'</div>'+(today?'<span class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-emerald-500" title="今日"></span>':'');
         if(h.status==='rest'||h.status==='unknown') html+='<div class="text-[10px] text-slate-500 mt-1">'+(h.status==='rest'?'運休':'未収録')+'</div>';
         else html+=hahaDepartures(h).map(hahaLegCompactHtml).join('') || '<div class="text-[10px] text-slate-500">便なし</div>';
-        html+='<span data-memo-date="'+date+'" title="'+escapeHtml(getMemo(date))+'" class="mt-auto mb-0.5 w-full text-center truncate text-[9px] leading-tight text-slate-600">'+escapeHtml(preview)+'</span></button>';
+        html+='<span data-memo-date="'+date+'" title="'+escapeHtml(getMemo(date))+'" class="mt-auto mb-0.5 w-full text-center truncate text-[9px] leading-tight text-purple-700">'+escapeHtml(preview)+'</span></button>';
       }
       const info=getDayInfo(state.hahaSelected), h=info.haha;
       html+='</div>';
