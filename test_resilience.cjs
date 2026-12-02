@@ -103,15 +103,15 @@ async function retentionTests(){
 }
 retentionTests().catch(e=>{console.error(e);process.exitCode=1;});
 
-// Status wording fits the existing timestamp element and clears after recovery.
+// Show only the data timestamp, including offline, stale and recovery states.
 const statusNode={};
 const statusContext=vm.createContext({document:{addEventListener(){},getElementById(){return statusNode;}},navigator:{onLine:true}});
 vm.runInContext(prefix+';globalThis.run=s=>eval(s);',statusContext);
 const statusRun=statusContext.run;
 statusRun('state.liveData={updated_iso:new Date().toISOString()};state.syncOK=true;renderUpdateTimestamp()');
 assert.ok(!statusNode.textContent.includes('（'));
-statusRun('navigator.onLine=false;renderUpdateTimestamp()');assert.match(statusNode.textContent,/オフライン/);
-statusRun('navigator.onLine=true;state.syncOK=false;renderUpdateTimestamp()');assert.match(statusNode.textContent,/最新情報未確認/);
-statusRun('state.syncOK=true;state.liveData.updated_iso=new Date(Date.now()-66*60000).toISOString();renderUpdateTimestamp()');assert.match(statusNode.textContent,/情報が古くなっています/);
+statusRun('navigator.onLine=false;renderUpdateTimestamp()');assert.equal(statusNode.textContent,statusRun('updateTimestampText(state.liveData)'));
+statusRun('navigator.onLine=true;state.syncOK=false;renderUpdateTimestamp()');assert.equal(statusNode.textContent,statusRun('updateTimestampText(state.liveData)'));
+statusRun('state.syncOK=true;state.liveData.updated_iso=new Date(Date.now()-66*60000).toISOString();renderUpdateTimestamp()');assert.equal(statusNode.textContent,statusRun('updateTimestampText(state.liveData)'));
 statusRun('state.liveData.updated_iso=new Date().toISOString();renderUpdateTimestamp()');assert.ok(!statusNode.textContent.includes('（'));
 console.log('Offline, failed update, stale data and recovered timestamp states passed');
