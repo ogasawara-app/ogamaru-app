@@ -218,6 +218,53 @@ const {chromium}=require('playwright');
       assert.equal(await page.locator('#hahaMonthSelect').inputValue(),'2026-12');
       assert.equal(await page.locator('[data-haha-day="2026-12-01"]').getAttribute('aria-pressed'),'true');
       await cdp.detach();
+      // Background/foreground uses the configured start screen; resize alone does not.
+      for(const start of ['home','calendar','hahajima']){
+        await page.evaluate(start=>{
+          saveStartTab(start);switchTab('changes');
+          Object.defineProperty(document,'hidden',{configurable:true,value:true});
+          document.dispatchEvent(new Event('visibilitychange'));
+          Object.defineProperty(document,'hidden',{configurable:true,value:false});
+          document.dispatchEvent(new Event('visibilitychange'));
+        },start);
+        assert.equal(await page.evaluate(()=>state.tab),start);
+        await page.evaluate(()=>{switchTab('changes');window.dispatchEvent(new Event('resize'));});
+        await page.waitForTimeout(150);
+        assert.equal(await page.evaluate(()=>state.tab),'changes');
+      }
+      // Simulate a stale viewport height from before suspension and recover without a tap.
+      await page.evaluate(()=>{
+        saveStartTab('calendar');
+        document.getElementById('appBody').style.setProperty('--app-visible-height','1200px');
+        window.dispatchEvent(new Event('pagehide'));
+        window.dispatchEvent(new Event('pageshow'));
+      });
+      await page.waitForFunction(()=>document.getElementById('appBody').getBoundingClientRect().height<=window.innerHeight+1);
+      assert.equal(await page.evaluate(()=>state.tab),'calendar');
+      await page.setViewportSize({width,height:height-80});
+      await page.waitForFunction(()=>Math.abs(document.getElementById('appBody').getBoundingClientRect().height-window.innerHeight)<=1);
+      const navBottom=await page.locator('nav').evaluate(el=>el.getBoundingClientRect().bottom);
+      assert.ok(navBottom<=height-80+1,'Bottom navigation clipped after resize');
+      await page.setViewportSize({width,height});
+      await page.waitForFunction(()=>Math.abs(document.getElementById('appBody').getBoundingClientRect().height-window.innerHeight)<=1);
+      await page.locator('#dayMemo').click();
+      await page.locator('#memoFullText').fill('復帰後も入力を保持');
+      const draftDate=await page.evaluate(()=>fullMemoDate);
+      await page.evaluate(()=>{
+        saveStartTab('home');
+        Object.defineProperty(document,'hidden',{configurable:true,value:true});
+        document.dispatchEvent(new Event('visibilitychange'));
+        Object.defineProperty(document,'hidden',{configurable:true,value:false});
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      assert.equal(await page.evaluate(()=>state.tab),'home');
+      assert.ok(await page.locator('#memoFullDialog').evaluate(el=>el.open));
+      assert.equal(await page.locator('#memoFullText').inputValue(),'復帰後も入力を保持');
+      assert.equal(await page.evaluate(()=>fullMemoDate),draftDate);
+      await page.locator('#memoFullDone').click();
+      assert.ok(await page.evaluate(date=>getMemo(date).includes('復帰後も入力を保持'),draftDate));
+      await page.evaluate(()=>{delete document.hidden;});
+      console.log('Resume: all startup tabs, stale viewport, resize, bottom navigation and draft preservation passed',width,height);
       await page.close();
     }
     // Simulate a new deployment without modifying the actual production site.

@@ -619,3 +619,9 @@ assert.equal(run("hahaChangeLines(hahaDisplayAlert()).length"),0);
 run("state.liveData.hahajima_live_rows[0].cancelled=true");
 assert.equal(run("hahaDisplayAlert().is_alert"),'true');
 console.log('Consecutive scheduled holidays and stale legacy alert assertions passed');
+
+assert.equal(run('appViewportHeight(820,740,1)'),740);
+assert.equal(run('appViewportHeight(740,820,1)'),740);
+assert.equal(run('appViewportHeight(740,0,1)'),740);
+assert.equal(run('appViewportHeight(740,370,2)'),null);
+console.log('Viewport dimensions and pinch zoom protection passed');

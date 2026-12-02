@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="53" />
+  <meta name="ogacale-release" content="54" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -48,6 +48,7 @@
       color: #0f172a;
       -webkit-tap-highlight-color: transparent;
     }
+    #appBody { height: var(--app-visible-height, 100dvh); }
     .bonin-gradient {
       background: linear-gradient(135deg, #073b5c 0%, #0369a1 55%, #0284c7 100%);
     }
@@ -1950,6 +1951,80 @@
       if (tabName === 'changes') renderChanges();
     }
 
+    // Android may restore a stale dvh value before the system bars settle.
+    let viewportFrame=0;
+    let viewportTimers=[];
+    let appWasHidden=false;
+    function appViewportHeight(innerHeight,visualHeight,scale=1) {
+      if (Math.abs(scale-1)>0.01) return null; // Preserve pinch zoom.
+      const heights=[innerHeight,visualHeight].filter(n=>Number.isFinite(n)&&n>0);
+      return heights.length?Math.floor(Math.min(...heights)):null;
+    }
+    function refreshAppViewport() {
+      if(document.hidden)return;
+      const visual=window.visualViewport;
+      const height=appViewportHeight(window.innerHeight,visual?.height,visual?.scale||1);
+      if(height!==null)document.getElementById('appBody').style.setProperty('--app-visible-height',height+'px');
+      updateCalendarLayout();
+      updateFullMemoViewport();
+    }
+    function queueAppViewport() {
+      if(viewportFrame)return;
+      viewportFrame=requestAnimationFrame(()=>{viewportFrame=0;refreshAppViewport();});
+    }
+    function settleAppViewport() {
+      viewportTimers.forEach(clearTimeout);
+      viewportTimers=[120,350,900].map(delay=>setTimeout(queueAppViewport,delay));
+      queueAppViewport();
+    }
+    function resumeAppView() {
+      refreshCurrentDate();
+      state.homeEventKey=null;
+      // Keep an open memo and its date intact; only reset the screen underneath.
+      if(!fullMemoDate&&!document.getElementById('memoFullDialog').open){
+        state.selectedDate=state.simDate;
+        state.calYear=Number(state.simDate.slice(0,4));
+        state.calMonth=Number(state.simDate.slice(5,7));
+        state.hahaSelected=state.simDate;
+        state.hahaMonth=state.simDate.slice(0,7);
+        state.hahaView='calendar';
+        state.hahaFilter='all';
+      }
+      document.getElementById('infoModal').classList.add('hidden');
+      switchTab(getStartTab());
+      if(!document.getElementById('memoFullDialog').open&&(window.visualViewport?.scale||1)===1)window.scrollTo(0,0);
+      settleAppViewport();
+      syncScheduleData();
+    }
+    function handleAppVisibility() {
+      if(document.hidden){
+        appWasHidden=true;
+        viewportTimers.forEach(clearTimeout);
+        return;
+      }
+      if(appWasHidden){appWasHidden=false;resumeAppView();}
+      else {
+        refreshCurrentDate();
+        renderHome();
+        if(state.tab==='calendar')renderCalendar();
+        else if(state.tab==='hahajima')renderHahajima();
+        else if(state.tab==='changes')renderChanges();
+        settleAppViewport();syncScheduleData();
+      }
+    }
+    function initAppViewport() {
+      window.addEventListener('resize',queueAppViewport);
+      window.addEventListener('orientationchange',settleAppViewport);
+      window.visualViewport?.addEventListener('resize',queueAppViewport);
+      window.addEventListener('pagehide',()=>{appWasHidden=true;});
+      window.addEventListener('pageshow',()=>{
+        if(!document.hidden&&appWasHidden){appWasHidden=false;resumeAppView();}
+        else settleAppViewport();
+      });
+      document.addEventListener('visibilitychange',handleAppVisibility);
+      settleAppViewport();
+    }
+
     // Horizontal gestures change months only in the monthly calendars.
     function swipeMonthDirection(dx,dy) {
       return Math.abs(dx)>60 && Math.abs(dx)>Math.abs(dy)*1.5 ? (dx<0?1:-1) : 0;
@@ -2498,16 +2573,7 @@
       else if (state.tab === 'calendar') renderCalendar();
     }, 60 * 1000);
     setInterval(syncScheduleData, 2 * 60 * 1000);
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) {
-        refreshCurrentDate();
-        renderHome();
-        if(state.tab==='calendar')renderCalendar();
-        else if(state.tab==='hahajima')renderHahajima();
-        else if(state.tab==='changes')renderChanges();
-        syncScheduleData();
-      }
-    });
+    initAppViewport();
 
     window.addEventListener('offline',renderUpdateTimestamp);
     window.addEventListener('online',()=>syncScheduleData());
