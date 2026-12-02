@@ -67,3 +67,51 @@ async function workerTests(){
   console.log('Service worker timeout, offline cache, server error and recovery passed');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
+
+async function retentionTests(){
+  const entries=new Map(), handlers={};let failCopy=false;
+  const schedule='https://example.org/app/schedule_data.json';
+  const external='https://cdn.tailwindcss.com/3.4.17';
+  const cacheFor=key=>({
+    keys:async()=>[...entries.get(key).keys()].map(url=>new Request(url)),
+    match:async req=>entries.get(key).get(typeof req==='string'?req:req.url)?.clone(),
+    put:async(req,res)=>{if(failCopy&&key==='ogacale-data-v1')throw Error('quota');entries.get(key).set(typeof req==='string'?req:req.url,res.clone());}
+  });
+  const ctx=vm.createContext({URL,Request,Response,Headers,AbortController,setTimeout,clearTimeout,
+    self:{location:{origin:'https://example.org'},clients:{claim:async()=>{}},addEventListener:(type,fn)=>handlers[type]=fn},
+    caches:{keys:async()=>[...entries.keys()],delete:async key=>entries.delete(key),open:async key=>{if(!entries.has(key))entries.set(key,new Map());return cacheFor(key);}},
+    fetch:async()=>{throw Error('offline');}
+  });
+  const version=fs.readFileSync('sw.js','utf8').match(/const CACHE_NAME = '([^']+)'/)[1];
+  vm.runInContext(fs.readFileSync('sw.js','utf8'),ctx);
+  const stamp=date=>new Response(JSON.stringify({updated_iso:date,alerts:[]}));
+  const activate=()=>{let p;handlers.activate({waitUntil:x=>p=x});return p;};
+  const read=()=>{let p;handlers.fetch({request:new Request(schedule+'?t=1'),respondWith:x=>p=x});return p;};
+  entries.set('ogamaru-app-v48',new Map([[schedule,stamp('2026-12-01T00:00:00Z')]]));
+  entries.set('ogamaru-app-v49',new Map([[schedule,stamp('2026-12-02T00:00:00Z')],[external,new Response('cached-css')]]));
+  await activate();
+  assert.equal(entries.has('ogamaru-app-v49'),false);
+  let response=await read();assert.equal(response.headers.get('X-Ogamaru-Offline'),'1');assert.equal((await response.json()).updated_iso,'2026-12-02T00:00:00Z');
+  assert.equal(await (await cacheFor(version).match(external)).text(),'cached-css');
+  // A later application release keeps the independent data cache intact.
+  vm.runInContext(fs.readFileSync('sw.js','utf8').replaceAll(version,'ogamaru-app-v999'),vm.createContext({...ctx}));
+  await activate();assert.equal((await (await read()).json()).updated_iso,'2026-12-02T00:00:00Z');
+  entries.set('ogamaru-app-v49',new Map([[schedule,stamp('2026-12-03T00:00:00Z')]]));failCopy=true;
+  await activate();assert.equal(entries.has('ogamaru-app-v49'),true);
+  failCopy=false;await activate();assert.equal((await (await read()).json()).updated_iso,'2026-12-03T00:00:00Z');
+  console.log('Cache migration, newest snapshot, external styling, repeated upgrades and failed-copy recovery passed');
+}
+retentionTests().catch(e=>{console.error(e);process.exitCode=1;});
+
+// Status wording fits the existing timestamp element and clears after recovery.
+const statusNode={};
+const statusContext=vm.createContext({document:{addEventListener(){},getElementById(){return statusNode;}},navigator:{onLine:true}});
+vm.runInContext(prefix+';globalThis.run=s=>eval(s);',statusContext);
+const statusRun=statusContext.run;
+statusRun('state.liveData={updated_iso:new Date().toISOString()};state.syncOK=true;renderUpdateTimestamp()');
+assert.ok(!statusNode.textContent.includes('（'));
+statusRun('navigator.onLine=false;renderUpdateTimestamp()');assert.match(statusNode.textContent,/オフライン/);
+statusRun('navigator.onLine=true;state.syncOK=false;renderUpdateTimestamp()');assert.match(statusNode.textContent,/最新情報未確認/);
+statusRun('state.syncOK=true;state.liveData.updated_iso=new Date(Date.now()-66*60000).toISOString();renderUpdateTimestamp()');assert.match(statusNode.textContent,/情報が古くなっています/);
+statusRun('state.liveData.updated_iso=new Date().toISOString();renderUpdateTimestamp()');assert.ok(!statusNode.textContent.includes('（'));
+console.log('Offline, failed update, stale data and recovered timestamp states passed');

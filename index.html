@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="49" />
+  <meta name="ogacale-release" content="50" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -2046,9 +2046,11 @@
     function renderUpdateTimestamp() {
       const el=document.getElementById('syncWarningNote');
       if(!el)return;
-      el.textContent=updateTimestampText(state.liveData);
+      const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+      const note = offline ? 'オフライン' : !state.syncOK ? '最新情報未確認' : !dataFresh() ? '情報が古くなっています' : '';
+      el.textContent=updateTimestampText(state.liveData)+(note?'（'+note+'）':'');
       el.className='text-[11px] text-slate-500';
-      el.title='最終取得したデータの日時（日本時間）';
+      el.title=note ? '保存済み情報・予定ダイヤを表示中です。実際の運航は公式情報をご確認ください。' : '最終取得したデータの日時（日本時間）';
     }
     function getStartTab() {
       try {
@@ -2509,6 +2511,8 @@
       }
     });
 
+    window.addEventListener('offline',renderUpdateTimestamp);
+    window.addEventListener('online',()=>syncScheduleData());
     initAppUpdates();
   </script>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "94dbcfccfff8472db558f47fd0a95aea"}'></script><!-- End Cloudflare Web Analytics -->
