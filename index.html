@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="50" />
+  <meta name="ogacale-release" content="51" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -189,7 +189,7 @@
     .memo-record-actions { display: flex; flex: 0 0 auto; align-items: center; justify-content: flex-end; gap: 2px; margin-left: auto; }
     .memo-record-actions button { min-height: 28px; padding: 4px 6px; white-space: nowrap; }
     .memo-record-text::before { content: "・"; }
-    .memo-record-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+    .memo-record-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9375rem; font-weight: 700; color: #075985; }
     #mainScroll[data-calendar-layout="oga"] #calDetailCard > div:first-child {
       padding-bottom: 5px;
     }
@@ -438,7 +438,7 @@
         <div class="calendar-memo-panel mt-3 pt-3 border-t border-slate-100">
           <div id="memoRecord" class="memo-record-list mb-1.5" hidden></div>
           <div class="flex items-center justify-between gap-2 mb-1.5">
-            <span class="text-xs sm:text-sm font-bold text-slate-700">予定メモ</span>
+            <span class="text-xs sm:text-sm font-medium text-slate-500">予定メモ</span>
             <span id="memoStatus" role="status" aria-live="polite" class="text-[10px] text-slate-500"></span>
           </div>
           <button type="button" id="dayMemo" data-memo-open="oga" aria-haspopup="dialog" aria-label="選択日に新しい予定メモを追加" class="memo-tap-field w-full rounded-xl bg-slate-50 border border-slate-200 text-left text-sm text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400">タップして入力</button>
@@ -493,7 +493,7 @@
         <div id="hahaMemoPanel" class="hidden mt-3 pt-3 border-t border-slate-100">
           <div id="hahaMemoRecord" class="memo-record-list mb-1.5" hidden></div>
           <div class="flex items-center justify-between gap-2 mb-1.5">
-            <span class="text-xs sm:text-sm font-bold text-slate-700">予定メモ</span>
+            <span class="text-xs sm:text-sm font-medium text-slate-500">予定メモ</span>
             <span id="hahaMemoStatus" role="status" aria-live="polite" class="text-[10px] text-slate-500"></span>
           </div>
           <button type="button" id="hahaDayMemo" data-memo-open="haha" aria-haspopup="dialog" aria-label="選択日に新しい予定メモを追加" class="memo-tap-field w-full rounded-xl bg-slate-50 border border-slate-200 text-left text-sm text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400">タップして入力</button>
