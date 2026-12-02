@@ -2003,7 +2003,14 @@
         return;
       }
       if(appWasHidden){appWasHidden=false;resumeAppView();}
-      else {settleAppViewport();syncScheduleData();}
+      else {
+        refreshCurrentDate();
+        renderHome();
+        if(state.tab==='calendar')renderCalendar();
+        else if(state.tab==='hahajima')renderHahajima();
+        else if(state.tab==='changes')renderChanges();
+        settleAppViewport();syncScheduleData();
+      }
     }
     function initAppViewport() {
       window.addEventListener('resize',queueAppViewport);
