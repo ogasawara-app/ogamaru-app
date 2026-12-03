@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="57" />
+  <meta name="ogacale-release" content="58" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -529,6 +529,20 @@
     </section>
 
   </main>
+
+  <dialog id="browserInstallDialog" aria-labelledby="browserInstallTitle" style="width:min(90vw,380px);max-height:85dvh;overflow:auto;padding:24px;border:0;border-radius:24px;" class="bg-white text-slate-800 shadow-xl">
+    <div class="text-center space-y-4">
+      <i data-lucide="app-window" class="w-10 h-10 mx-auto text-sky-600" aria-hidden="true"></i>
+      <h2 id="browserInstallTitle" class="text-xl font-extrabold">アプリとして追加</h2>
+      <p id="browserInstallMessage" class="text-sm leading-relaxed"></p>
+      <a id="browserInstallOpen" class="flex items-center justify-center gap-2 w-full rounded-xl bg-sky-600 text-white font-bold py-3 px-3">ブラウザで開く</a>
+      <button id="browserInstallCopy" type="button" class="w-full rounded-xl border border-sky-600 text-sky-700 font-bold py-3 px-3">URLをコピー</button>
+      <p id="browserInstallFallback" class="text-xs text-slate-500 leading-relaxed"></p>
+      <p id="browserInstallCopyStatus" role="status" class="text-xs text-sky-700"></p>
+      <button id="browserInstallClose" type="button" class="px-5 py-2 text-sm font-semibold text-slate-500">閉じる</button>
+    </div>
+  </dialog>
+  <style>#browserInstallDialog::backdrop { background:rgba(15,23,42,.45); }</style>
 
   <dialog id="memoFullDialog" aria-labelledby="memoFullTitle" class="rounded-2xl border border-slate-200 shadow-xl bg-white text-slate-800">
     <div class="memo-dialog-content">
@@ -2154,6 +2168,37 @@
       });
     }
 
+    const INSTALL_APP_URL = 'https://ogasawara-app.github.io/ogamaru-app/';
+    function externalInstallTarget(ua, platform, touchPoints, standalone) {
+      if (standalone || !/\bLine\//i.test(ua)) return null;
+      const ios = /iPhone|iPad|iPod/i.test(ua) || (platform === 'MacIntel' && touchPoints > 1);
+      if (ios) return {name:'Safari',href:INSTALL_APP_URL.replace(/^https:/,'x-safari-https:')};
+      if (/Android/i.test(ua)) return {name:'Chrome',href:'intent://ogasawara-app.github.io/ogamaru-app/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(INSTALL_APP_URL+'?openExternalBrowser=1')+';end'};
+      return null;
+    }
+    function showBrowserInstallGuide() {
+      const standalone = window.matchMedia?.('(display-mode: standalone)')?.matches || navigator.standalone === true;
+      const target = externalInstallTarget(navigator.userAgent || '',navigator.platform || '',navigator.maxTouchPoints || 0,standalone);
+      if (!target) return false;
+      const dialog = document.getElementById('browserInstallDialog');
+      document.getElementById('browserInstallMessage').textContent = 'LINE内では追加できません。'+target.name+'で開いてください。';
+      const link = document.getElementById('browserInstallOpen');
+      link.textContent = target.name+'で開く';
+      link.href = target.href;
+      document.getElementById('browserInstallFallback').textContent = '開けない場合は、LINEの画面メニューから外部ブラウザで開くか、URLをコピーして'+target.name+'に貼り付けてください。';
+      document.getElementById('browserInstallCopyStatus').textContent = '';
+      if (!dialog.open) dialog.showModal();
+      return true;
+    }
+    async function copyInstallUrl() {
+      try {
+        await navigator.clipboard.writeText(INSTALL_APP_URL);
+        document.getElementById('browserInstallCopyStatus').textContent = 'URLをコピーしました';
+      } catch (_) {
+        document.getElementById('browserInstallCopyStatus').textContent = '次の画面のURLを長押ししてコピーしてください。';
+        window.prompt('URLをコピーしてブラウザで開いてください',INSTALL_APP_URL);
+      }
+    }
     function installInstructions(ua, platform, touchPoints, standalone) {
       const android = /Android/i.test(ua);
       const ios = /iPhone|iPad|iPod/i.test(ua) || (platform === 'MacIntel' && touchPoints > 1);
@@ -2182,6 +2227,7 @@
       document.getElementById('homeInstallBtn').setAttribute('aria-expanded',String(open));
     }
     async function handleHomeInstall() {
+      if (showBrowserInstallGuide()) return;
       if (!window.ogamaruInstallOffer) {
         setInstallGuide(true);
         return;
@@ -2275,7 +2321,7 @@
         visible:!document.hidden,online:navigator.onLine!==false,
         memoOpen:Boolean(fullMemoDate||document.getElementById('memoFullDialog')?.open),
         drafts:Object.keys(memoDrafts).length>0,
-        settingsOpen:!document.getElementById('infoModal')?.classList.contains('hidden'),
+        settingsOpen:Boolean(document.getElementById('browserInstallDialog')?.open)||!document.getElementById('infoModal')?.classList.contains('hidden'),
         touchActive:appTouchCount>0,idle:now-lastAppInteraction>=1800
       }))return false;
       // Never reload if the current screen cannot be preserved.
@@ -2345,6 +2391,8 @@
       updateInstallPanel();
       showToast('追加が完了しました。ホーム画面またはアプリ一覧をご確認ください');
     });
+    document.getElementById('browserInstallCopy').addEventListener('click',copyInstallUrl);
+    document.getElementById('browserInstallClose').addEventListener('click',()=>document.getElementById('browserInstallDialog').close());
     document.getElementById('closeHomeInstallGuide').addEventListener('click',()=>setInstallGuide(false));
     document.getElementById('homeInstallBtn').addEventListener('click',handleHomeInstall);
     updateInstallPanel();

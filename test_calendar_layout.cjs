@@ -3,6 +3,40 @@ const {chromium}=require('playwright');
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox']});
   try {
+    // LINE browser guidance: device-specific launch links, copy fallback and dismissal.
+    for (const [ua,name,scheme] of [
+      ['Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/130 Mobile Safari/537.36 Line/14.0.0','Chrome','intent://'],
+      ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Line/14.0.0','Safari','x-safari-https://']
+    ]) {
+      const ctx=await browser.newContext({userAgent:ua,viewport:{width:390,height:740},isMobile:true,hasTouch:true});
+      const p=await ctx.newPage();
+      const errors=[];p.on('pageerror',e=>errors.push(e.message));
+      await p.goto('http://127.0.0.1:8765/index.html',{waitUntil:'domcontentloaded'});
+      await p.locator('#homeInstallBtn').click();
+      assert.ok(await p.locator('#browserInstallDialog').evaluate(el=>el.open));
+      assert.equal(await p.locator('#browserInstallOpen').textContent(),name+'で開く');
+      const href=await p.locator('#browserInstallOpen').getAttribute('href');
+      assert.ok(href.startsWith(scheme));
+      assert.ok(href.includes('ogasawara-app.github.io/ogamaru-app/'));
+      const bounds=await p.locator('#browserInstallDialog').boundingBox();
+      assert.ok(bounds.y>=0 && bounds.y+bounds.height<=740);
+      await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.copiedInstallUrl=value;}}}));
+      await p.locator('#browserInstallCopy').click();
+      assert.equal(await p.evaluate(()=>window.copiedInstallUrl),'https://ogasawara-app.github.io/ogamaru-app/');
+      assert.equal(await p.locator('#browserInstallCopyStatus').textContent(),'URLをコピーしました');
+      await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('denied')}}}));
+      const prompt=p.waitForEvent('dialog');
+      const copying=p.locator('#browserInstallCopy').click();
+      const dialog=await prompt;
+      assert.equal(dialog.defaultValue(),'https://ogasawara-app.github.io/ogamaru-app/');
+      await dialog.dismiss();await copying;
+      await p.locator('#browserInstallClose').click();
+      assert.equal(await p.locator('#browserInstallDialog').evaluate(el=>el.open),false);
+      await p.locator('#homeInstallBtn').click();await p.keyboard.press('Escape');
+      assert.equal(await p.locator('#browserInstallDialog').evaluate(el=>el.open),false);
+      assert.deepEqual(errors,[]);
+      await ctx.close();
+    }
     for(const [width,height] of [[390,740],[411,820]]){
       const page=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:1});
       await page.goto('http://127.0.0.1:8765/index.html',{waitUntil:'domcontentloaded'});
