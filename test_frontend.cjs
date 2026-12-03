@@ -625,3 +625,10 @@ assert.equal(run('appViewportHeight(740,820,1)'),740);
 assert.equal(run('appViewportHeight(740,0,1)'),740);
 assert.equal(run('appViewportHeight(740,370,2)'),null);
 console.log('Viewport dimensions and pinch zoom protection passed');
+
+assert.equal(run("externalInstallTarget('Android Chrome','',0,false)"),null);
+assert.equal(run("externalInstallTarget('iPhone Line/14','',0,true)"),null);
+assert.equal(run("externalInstallTarget('iPhone Line/14','',0,false).name"),'Safari');
+assert.equal(run("externalInstallTarget('Macintosh Line/14','MacIntel',5,false).name"),'Safari');
+assert.ok(run("externalInstallTarget('Android Line/14','',0,false).href").includes('package=com.android.chrome'));
+console.log('LINE browser target and standalone exclusions passed');
