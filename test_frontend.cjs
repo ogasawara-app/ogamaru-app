@@ -495,7 +495,7 @@ const canonical='https://ogasawara-app.github.io/ogamaru-app/';
 assert.ok(html.includes('<link rel="canonical" href="'+canonical+'" />'));
 assert.ok(html.includes('<title>おがカレ</title>'));
 assert.ok(html.includes('<meta name="description" content="小笠原諸島'));
-assert.ok(html.includes('<meta name="robots" content="index, follow" />'));
+assert.ok(html.includes('<meta name="robots" content="noindex, follow" />'));
 assert.ok(html.includes('<meta property="og:url" content="'+canonical+'" />'));
 assert.ok(fs.readFileSync('sitemap.xml','utf8').includes('<loc>'+canonical+'</loc>'));
 console.log('Search metadata and sitemap assertions passed');
