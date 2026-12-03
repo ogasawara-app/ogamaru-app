@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="56" />
+  <meta name="ogacale-release" content="57" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -2521,7 +2521,8 @@
     });
 
     async function shareApp() {
-      const url = 'https://ogasawara-app.github.io/ogamaru-app/';
+      // LINE's documented query parameter opens the recipient's external browser.
+      const url = 'https://ogasawara-app.github.io/ogamaru-app/?openExternalBrowser=1';
       if (typeof navigator.share === 'function') {
         try {
           await navigator.share({title:'おがカレ',url});
