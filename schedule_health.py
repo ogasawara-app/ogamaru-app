@@ -112,7 +112,10 @@ def inspect_snapshot(data, now, prefix="公開"):
             err("bad_time", "はは丸の出発時刻が不正です。")
         if cancelled is True and (departure is not None or alert is not True):
             err("cancel_conflict", "はは丸の欠航と時刻・変更情報が矛盾しています。")
-        if not departure and cancelled is not True and alert is not True:
+        scheduled_rest = row.get("scheduled_rest") is True
+        if scheduled_rest and (departure is not None or cancelled is True or alert is True):
+            err("rest_conflict", "はは丸の運休日と時刻・変更情報が矛盾しています。")
+        if not departure and cancelled is not True and alert is not True and not scheduled_rest:
             err("missing_time", "通常運航のはは丸に出発時刻がありません。")
         if "同時刻の複数便・異なる情報" in str(row.get("remarks", "")):
             err("ambiguous_leg", "はは丸に同時刻の複数便・相違する情報があります。")

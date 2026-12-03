@@ -75,6 +75,20 @@ class HealthTests(unittest.TestCase):
         data["updated_iso"] = NOW.isoformat()
         self.assertIn("公開:haha_unknown", inspect_snapshot(data, NOW)[0])
 
+    def test_scheduled_rest_rows(self):
+        data = normal()
+        data["hahajima_status"]["status"] = "運航なし"
+        data["source_status"]["hahajima_status"] = "stale_or_uncertain"
+        for row in data["hahajima_live_rows"]:
+            row.update(departure=None, scheduled_rest=True)
+        errors, warnings = inspect_snapshot(data, NOW)
+        self.assertFalse(errors)
+        self.assertIn("公開:haha_secondary", warnings)
+        data["hahajima_live_rows"][0]["scheduled_rest"] = False
+        self.assertIn("公開:missing_time", inspect_snapshot(data, NOW)[0])
+        data["hahajima_live_rows"][0].update(scheduled_rest=True, departure="07:30")
+        self.assertIn("公開:rest_conflict", inspect_snapshot(data, NOW)[0])
+
     def test_deployment(self):
         repository = normal()
         public = copy.deepcopy(repository)
