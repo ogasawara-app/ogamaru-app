@@ -72,14 +72,15 @@ const {chromium}=require('playwright');
           const original=getEventsList;
           getEventsList=()=>[{date,type,time:'23:59',label:type==='arr'?'入港':'出港',isChanged:changed}];
           state.homeEventKey=browsing?date+'_'+type:null;
-          renderHome();
+          switchTab('home');
           getEventsList=original;
           const top=document.getElementById('nextEventLabel'),bottom=document.getElementById('nextCountdown');
-          return {top:top.textContent,topHidden:top.classList.contains('hidden'),bottomHidden:bottom.classList.contains('hidden'),color:top.className};
+          return {top:top.textContent,topHidden:top.classList.contains('hidden'),bottomHidden:bottom.classList.contains('hidden'),color:top.className,fontSize:parseFloat(getComputedStyle(top).fontSize),gap:document.getElementById('nextDate').getBoundingClientRect().top-top.getBoundingClientRect().bottom,fits:top.scrollWidth<=document.getElementById('nextEventBox').clientWidth};
         },{offset,type,changed,browsing});
         if(offset===0||offset===1){
           assert.equal(result.top,(offset===0?'本日':'明日')+' 23:59');
           assert.equal(result.topHidden,false);assert.equal(result.bottomHidden,true);
+          assert.ok(result.fontSize>=20);assert.ok(result.gap>=19);assert.ok(result.fits);
           assert.ok(result.color.includes(changed?'text-rose-800':type==='dep'?'text-amber-800':'text-sky-800'));
         }else if(offset===2){assert.equal(result.top,'次回');assert.equal(result.bottomHidden,false);}
         else {assert.equal(result.topHidden,true);assert.equal(result.bottomHidden,false);}
