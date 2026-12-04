@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="59" />
+  <meta name="ogacale-release" content="60" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -1499,9 +1499,10 @@
       }
       const nearEvent=center && [0,1].includes(diffDays(today,center.date));
       const summaryColor=center?.isChanged?'text-rose-800':center?.type==='dep'?'text-amber-800':'text-sky-800';
+      const topColor=center && center.date===today && !center.isChanged?'text-sky-600':summaryColor;
       const topLabel=document.getElementById('nextEventLabel');
       topLabel.textContent=nearEvent?homeEventSummary(center,today,false):'次回';
-      topLabel.className=nearEvent?'near-event font-extrabold whitespace-nowrap '+summaryColor:'mb-1 text-lg sm:text-2xl font-bold text-slate-500 leading-none';
+      topLabel.className=nearEvent?'near-event font-extrabold whitespace-nowrap '+topColor:'mb-1 text-lg sm:text-2xl font-bold text-slate-500 leading-none';
       topLabel.classList.toggle('hidden',!center||(!nearEvent&&browsing));
       document.getElementById('nextDate').textContent=center?fmtDateShort(center.date):'未収録';
       document.getElementById('nextWeekday').textContent=center?fmtWeekday(center.date):'';
