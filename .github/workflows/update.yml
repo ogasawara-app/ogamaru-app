@@ -17,6 +17,8 @@ on:
       - 'test_regressions.py'
       - 'sw.js'
       - '.github/workflows/update.yml'
+      - 'scripts/push_schedule.sh'
+      - 'test_push_schedule.py'
 
 permissions:
   contents: write
@@ -49,7 +51,7 @@ jobs:
       - name: Run schedule parser tests
         run: |
           python ogamaru_updater.py --test
-          python -m unittest -v test_regressions.py
+          python -m unittest -v test_regressions.py test_push_schedule.py
 
       # Scheduled data updates must not be blocked by unrelated UI regressions.
       # Frontend checks still run on changes to code or tests and on pull requests.
@@ -91,12 +93,4 @@ jobs:
 
       - name: Commit and push if changed
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add schedule_data.json schedule_history.csv
-          if ! git diff --cached --quiet; then
-            git commit -m "chore: update schedule data [skip ci]"
-            git pull --rebase
-            git push
-          fi
+        run: bash scripts/push_schedule.sh
