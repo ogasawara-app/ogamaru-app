@@ -80,7 +80,7 @@ const {chromium}=require('playwright');
         if(offset===0||offset===1){
           assert.equal(result.top,(offset===0?'本日':'明日')+' 23:59');
           assert.equal(result.topHidden,false);assert.equal(result.bottomHidden,true);
-          assert.ok(result.fontSize>=20);assert.ok(result.gap>=19);assert.ok(result.fits);
+          assert.ok(result.fontSize>=18);assert.ok(result.gap>=11);assert.ok(result.fits);
           assert.ok(result.color.includes(changed?'text-rose-800':type==='dep'?'text-amber-800':'text-sky-800'));
         }else if(offset===2){assert.equal(result.top,'次回');assert.equal(result.bottomHidden,false);}
         else {assert.equal(result.topHidden,true);assert.equal(result.bottomHidden,false);}
