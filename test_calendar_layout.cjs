@@ -64,6 +64,28 @@ const {chromium}=require('playwright');
         assert.ok(result.footerBottom<=result.mainBottom+2,'Footer clipped: '+JSON.stringify(result));
         assert.ok(result.memoHeight>=32);
       }
+      // Near events move the existing timing above the date without duplication.
+      for(const [offset,type,changed,browsing] of [[0,'arr',false,false],[1,'dep',true,false],[2,'arr',false,false],[-1,'dep',false,true],[0,'dep',false,true],[1,'arr',true,true]]) {
+        const result=await page.evaluate(({offset,type,changed,browsing})=>{
+          refreshCurrentDate();const today=state.simDate;
+          const date=new Date(Date.parse(today+'T00:00:00Z')+offset*86400000).toISOString().slice(0,10);
+          const original=getEventsList;
+          getEventsList=()=>[{date,type,time:'23:59',label:type==='arr'?'入港':'出港',isChanged:changed}];
+          state.homeEventKey=browsing?date+'_'+type:null;
+          switchTab('home');
+          getEventsList=original;
+          const top=document.getElementById('nextEventLabel'),bottom=document.getElementById('nextCountdown');
+          return {top:top.textContent,topHidden:top.classList.contains('hidden'),bottomHidden:bottom.classList.contains('hidden'),color:top.className,fontSize:parseFloat(getComputedStyle(top).fontSize),gap:document.getElementById('nextDate').getBoundingClientRect().top-top.getBoundingClientRect().bottom,fits:top.scrollWidth<=document.getElementById('nextEventBox').clientWidth};
+        },{offset,type,changed,browsing});
+        if(offset===0||offset===1){
+          assert.equal(result.top,(offset===0?'本日':'明日')+' 23:59');
+          assert.equal(result.topHidden,false);assert.equal(result.bottomHidden,true);
+          assert.ok(result.fontSize>=18);assert.ok(result.gap>=11);assert.ok(result.fits);
+          assert.ok(result.color.includes(changed?'text-rose-800':type==='dep'?'text-amber-800':'text-sky-800'));
+        }else if(offset===2){assert.equal(result.top,'次回');assert.equal(result.bottomHidden,false);}
+        else {assert.equal(result.topHidden,true);assert.equal(result.bottomHidden,false);}
+      }
+      await page.evaluate(()=>{state.homeEventKey=null;renderHome();});
       const memoDate='2027-01-01';
       const fullValue='荷物を受け取る予定\n電話をする\n'+'長いメモ'.repeat(100);
       for(const [tab,kind,field] of [['calendar','oga','dayMemo'],['hahajima','haha','hahaDayMemo']]){

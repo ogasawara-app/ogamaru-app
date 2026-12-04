@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="58" />
+  <meta name="ogacale-release" content="59" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -74,6 +74,7 @@
     #shipStatusBadge { font-size: clamp(14px, 4.1vw, 17px); padding-top: 9px; padding-bottom: 9px; }
     #prevEventBox, #afterEventBox { min-height: clamp(112px, 20dvh, 168px); padding-top: 12px; padding-bottom: 12px; }
     #nextEventBox { min-height: clamp(156px, 27dvh, 232px); padding: 20px 5px; }
+    #nextEventLabel.near-event { font-size: clamp(18px, 5.3vw, 24px); line-height: 1.3; margin-bottom: 12px; }
     #nextDate { font-size: clamp(34px, 10.8vw, 54px); }
     #nextWeekday { font-size: clamp(19px, 5.5vw, 25px); }
     #nextCountdown { font-size: clamp(13px, 4.2vw, 18px); margin-top: 4px; line-height: 1.4; }
@@ -1496,7 +1497,12 @@
           normal.textContent=ev.time;changed.textContent='変更 '+ev.time;
         }
       }
-      document.getElementById('nextEventLabel').classList.toggle('hidden',!center||browsing);
+      const nearEvent=center && [0,1].includes(diffDays(today,center.date));
+      const summaryColor=center?.isChanged?'text-rose-800':center?.type==='dep'?'text-amber-800':'text-sky-800';
+      const topLabel=document.getElementById('nextEventLabel');
+      topLabel.textContent=nearEvent?homeEventSummary(center,today,false):'次回';
+      topLabel.className=nearEvent?'near-event font-extrabold whitespace-nowrap '+summaryColor:'mb-1 text-lg sm:text-2xl font-bold text-slate-500 leading-none';
+      topLabel.classList.toggle('hidden',!center||(!nearEvent&&browsing));
       document.getElementById('nextDate').textContent=center?fmtDateShort(center.date):'未収録';
       document.getElementById('nextWeekday').textContent=center?fmtWeekday(center.date):'';
       const centerBadge=document.getElementById('nextTypeBadge');
@@ -1504,7 +1510,8 @@
       centerBadge.className=center?'mt-1.5 inline-block px-2.5 py-0.5 rounded-md text-sm sm:text-base font-bold '+(center.type==='arr'?'bg-sky-50 text-sky-700':'bg-amber-50 text-amber-700'):'hidden';
       const summary=document.getElementById('nextCountdown');
       summary.textContent=center?homeEventSummary(center,today,false):'公式時刻表を確認';
-      summary.className='text-sm sm:text-base font-extrabold '+(center?.isChanged?'text-rose-800':center?.type==='dep'?'text-amber-800':'text-sky-800');
+      summary.className='text-sm sm:text-base font-extrabold '+summaryColor;
+      summary.classList.toggle('hidden',Boolean(nearEvent));
       document.getElementById('nextTimeContainer').classList.toggle('hidden',!center?.isChanged);
       document.getElementById('nextTimeChanged').textContent='時刻変更';
       renderOperationStatus();
