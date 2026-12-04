@@ -106,8 +106,8 @@
       "notice_state": "past_target"
     }
   ],
-  "updated_at": "2026-12-05 06:16 JST",
-  "updated_iso": "2026-12-05T06:16:09.956812+09:00",
+  "updated_at": "2026-12-05 06:55 JST",
+  "updated_iso": "2026-12-05T06:55:41.876798+09:00",
   "next_summary": "次のおがさわら丸の運航は、12/4(金) 東京 11時00分発、12/8(火) 父島 15時00分発 の予定です。ご乗船をお待ちしております。",
   "alerts": [],
   "recent_info": [
@@ -262,11 +262,24 @@
   "hahajima_status": {
     "target_date": "2026-12-05",
     "source_url": "https://www.tokaikisen.co.jp/schedule/",
-    "published_at": null,
+    "published_at": "2026-12-05T06:30:00+09:00",
     "status": "確認不能",
     "is_alert": "false"
   },
-  "hahajima_live_rows": [],
+  "hahajima_live_rows": [
+    {
+      "target_date": "2026-12-05",
+      "direction": "out",
+      "departure": "12:00",
+      "cancelled": false,
+      "is_alert": false,
+      "scheduled_rest": false,
+      "status": "就航",
+      "remarks": "",
+      "published_at": "2026-12-05T06:30:00+09:00",
+      "source_url": "https://www.tokaikisen.co.jp/schedule/"
+    }
+  ],
   "parsed_override": null,
   "persisted_overrides": [
     {
@@ -283,8 +296,8 @@
   "source_status": {
     "ogamaru_next": "ok",
     "ogamaru_info": "ok",
-    "hahajima_status": "stale_or_uncertain",
-    "hahajima_operator": "stale_or_uncertain",
+    "hahajima_status": "ok",
+    "hahajima_operator": "ok",
     "ogamaru_blog_feed": "ogamaru_blog_feed_http: ok (5 items)"
   },
   "sources": {
@@ -298,5 +311,5 @@
     "hahajima_status": "https://www.islandaccess.metro.tokyo.lg.jp/traffic/hahajima/",
     "hahajima_operator": "https://www.tokaikisen.co.jp/schedule/"
   },
-  "fingerprint": "86c3af196ff76d0019ae8fa8f7a5e1d5535279e00106a4f743270e9d53d3301f"
+  "fingerprint": "f9dc79dde8067c853dab5193b7ebd637e7d6c3e6eb38b870acd165b813a38cbd"
 }
