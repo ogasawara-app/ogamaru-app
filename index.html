@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="65" />
+  <meta name="ogacale-release" content="66" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -1200,14 +1200,23 @@
     function safeNoticeUrl(value) {
       try { const u = new URL(value); return ['https:', 'http:'].includes(u.protocol) ? u.href : ''; } catch (_) { return ''; }
     }
+    // Only navigation URLs change; article identity remains available for deduplication.
+    function officialDisplayUrl(value) {
+      const safe = safeNoticeUrl(value);
+      if (!safe) return '';
+      const u = new URL(safe);
+      const isCompany = ['ogasawarakaiun.co.jp','www.ogasawarakaiun.co.jp'].includes(u.hostname);
+      const isCompanyBlog = u.hostname === 'blog.livedoor.jp' && /^\/ogasawarakaiun(?:\/|$)/.test(u.pathname);
+      return isCompany || isCompanyBlog ? 'https://www.ogasawarakaiun.co.jp/' : safe;
+    }
     function noticeCard(n, archived = false) {
-      const url = safeNoticeUrl(n.url);
+      const url = officialDisplayUrl(n.url);
       return `<div class="rounded-xl border border-slate-200 bg-white p-3 space-y-1">
         <div class="text-[11px] text-slate-500">発表日：${escapeHtml(n.published_date || '不明')} ${n.modified_date ? '・更新日：'+escapeHtml(n.modified_date) : ''}</div>
         <div class="text-sm font-bold text-slate-800">${escapeHtml(n.title)}</div>
         <div class="text-xs text-slate-600">対象日：${escapeHtml(n.target_dates?.join('、') || '未判定')}${archived ? '（過去の対象日）' : ''}</div>
         ${n.body ? `<p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(n.body)}</p>` : ''}
-        ${url ? `<a class="text-xs text-sky-700 underline" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">元の記事を確認</a>` : ''}
+        ${url ? `<a class="text-xs text-sky-700 underline" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">公式サイトを確認</a>` : ''}
       </div>`;
     }
     function escapeHtml(value) {
@@ -1729,7 +1738,7 @@
     }
     function compactNoticeRow(row,today=null) {
       const dateLabel=typeof today==='string'?operationDateLabel(row.dates,today):row.date;
-      return '<div class="py-2 border-b border-slate-100 last:border-b-0 flex items-start gap-2 text-xs"><div class="min-w-0 flex-1">'+(dateLabel?'<div class="text-[11px] text-slate-500">'+escapeHtml(dateLabel)+'</div>':'')+'<div class="font-semibold text-slate-700">'+escapeHtml(row.change)+'</div></div>'+(row.url?'<a class="text-[11px] text-sky-700 underline shrink-0" href="'+escapeHtml(row.url)+'" target="_blank" rel="noopener noreferrer">公式</a>':'')+'</div>';
+      return '<div class="py-2 border-b border-slate-100 last:border-b-0 flex items-start gap-2 text-xs"><div class="min-w-0 flex-1">'+(dateLabel?'<div class="text-[11px] text-slate-500">'+escapeHtml(dateLabel)+'</div>':'')+'<div class="font-semibold text-slate-700">'+escapeHtml(row.change)+'</div></div>'+(row.url?'<a class="text-[11px] text-sky-700 underline shrink-0" href="'+escapeHtml(officialDisplayUrl(row.url))+'" target="_blank" rel="noopener noreferrer">公式</a>':'')+'</div>';
     }
     function coveredHahaNotice(n,hahaObj,today) {
       if(!hahaObj || hahaObj.is_alert!=='true' || noticeShip(n)!=='haha')return false;
@@ -1765,7 +1774,7 @@
                 <div class="text-[11px] font-extrabold text-rose-700">ははじま丸</div>
                 <div class="text-sm font-extrabold text-rose-950">${escapeHtml(hahaAlertText)}</div>
               </div>
-              <a href="${escapeHtml(safeNoticeUrl(hahaObj?.source_url) || 'https://www.tokaikisen.co.jp/schedule/')}" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-rose-700 underline shrink-0">公式確認</a>
+              <a href="${escapeHtml(officialDisplayUrl(hahaObj?.source_url) || 'https://www.tokaikisen.co.jp/schedule/')}" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-rose-700 underline shrink-0">公式確認</a>
             </div>
           `;
         }
@@ -1803,7 +1812,7 @@
               <div class="text-sm font-bold text-rose-950">${escapeHtml(activeOgaDates(activeChange).some(validOperationDate)?compactNoticeTitle(activeChange):activeChange.title)}</div>
               ${operationDateLabel(activeOgaDates(activeChange),today)?`<p class="text-xs font-bold text-rose-800">対象日：${escapeHtml(operationDateLabel(activeOgaDates(activeChange),today))}</p>`:""}
               <p class="text-xs text-rose-900 mt-1 leading-relaxed">${escapeHtml(activeChange.desc)}</p>
-              ${activeChange.url ? `<a class="text-xs text-sky-700 underline" href="${escapeHtml(activeChange.url)}" target="_blank" rel="noopener noreferrer">元の記事を確認</a>` : ''}
+              ${activeChange.url ? `<a class="text-xs text-sky-700 underline" href="${escapeHtml(officialDisplayUrl(activeChange.url))}" target="_blank" rel="noopener noreferrer">公式サイトを確認</a>` : ''}
             </div>
           `;
         }
@@ -2558,7 +2567,7 @@
             newTime: ov ? ov.new_time : '',
             oldTime: '',
             title: topAlert ? topAlert.title : (ov ? `${ov.target_date} 運航時刻変更のお知らせ` : '運航変更・欠航情報（要確認）'),
-            desc: topAlert ? (topAlert.body || '元の記事で詳細をご確認ください。') : (data.next_summary || '公式サイトで詳細をご確認ください。'),
+            desc: topAlert ? (topAlert.body || '公式サイトで詳細をご確認ください。') : (data.next_summary || '公式サイトで詳細をご確認ください。'),
             publishedDate: topAlert?.published_date || null,
             targetDates: topAlert ? (topAlert.target_dates || []) : ov ? [ov.target_date] : [],
             url: safeNoticeUrl(topAlert?.url || 'https://www.ogasawarakaiun.co.jp/info/?page_id=9'),
