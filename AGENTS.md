@@ -9,5 +9,5 @@
 ## 作業案内
 
 - 編集前に `docs/MAINTENANCE.md` の変更箇所・確認手順を参照する。
-- 既存テストのまとめ実行は `bash scripts/check.sh [frontend|backend|all]`。
+- 既存テストのまとめ実行は `bash scripts/check.sh [frontend|backend|browser|full|all]`。
 - 公開完了はマージと区別し、Pages成功と公開版への反映を確認する。アプリ番号の照合は `python scripts/check_published.py` を利用できる。

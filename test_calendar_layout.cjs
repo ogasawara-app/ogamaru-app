@@ -1,11 +1,13 @@
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
+const testUrl=process.env.OGACALE_TEST_URL || 'http://127.0.0.1:8765';
+const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
 (async()=>{
-  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox']});
+  const browser=await chromium.launch({...(channel ? {channel} : {}),headless:true,args:['--no-sandbox']});
   try {
     const entry=await browser.newContext({viewport:{width:390,height:740},isMobile:true,hasTouch:true});
     const ep=await entry.newPage();
-    await ep.goto('http://127.0.0.1:8765/index.html?install=1',{waitUntil:'domcontentloaded'});
+    await ep.goto(testUrl+'/index.html?install=1',{waitUntil:'domcontentloaded'});
     assert.equal(await ep.evaluate(()=>state.tab),'calendar');
     assert.ok(await ep.locator('#shareInstallDialog').evaluate(el=>el.open));
     assert.equal(await ep.locator('#shareInstallAction').textContent(),'おがカレアプリを追加');
@@ -14,7 +16,7 @@ const {chromium}=require('playwright');
     await ep.reload({waitUntil:'domcontentloaded'});
     assert.equal(await ep.locator('#shareInstallDialog').evaluate(el=>el.open),false);
     await ep.evaluate(()=>saveStartTab('hahajima'));
-    await ep.goto('http://127.0.0.1:8765/index.html?install=1&openExternalBrowser=1',{waitUntil:'domcontentloaded'});
+    await ep.goto(testUrl+'/index.html?install=1&openExternalBrowser=1',{waitUntil:'domcontentloaded'});
     assert.equal(await ep.evaluate(()=>state.tab),'hahajima');
     // No prompt available, dismissal and prompt errors stay on the same screen.
     await ep.evaluate(()=>{window.ogamaruInstallOffer=null});
@@ -46,7 +48,7 @@ const {chromium}=require('playwright');
     const standalone=await browser.newContext();
     await standalone.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));
     const sp=await standalone.newPage();
-    await sp.goto('http://127.0.0.1:8765/index.html?install=1',{waitUntil:'domcontentloaded'});
+    await sp.goto(testUrl+'/index.html?install=1',{waitUntil:'domcontentloaded'});
     assert.equal(await sp.locator('#shareInstallDialog').evaluate(el=>el.open),false);
     await standalone.close();
     // LINE browser guidance: device-specific launch links, copy fallback and dismissal.
@@ -57,7 +59,7 @@ const {chromium}=require('playwright');
       const ctx=await browser.newContext({userAgent:ua,viewport:{width:390,height:740},isMobile:true,hasTouch:true});
       const p=await ctx.newPage();
       const errors=[];p.on('pageerror',e=>errors.push(e.message));
-      await p.goto('http://127.0.0.1:8765/index.html?install=1',{waitUntil:'domcontentloaded'});
+      await p.goto(testUrl+'/index.html?install=1',{waitUntil:'domcontentloaded'});
       assert.ok(await p.locator('#browserInstallDialog').evaluate(el=>el.open));
       assert.equal(await p.locator('#browserInstallOpen').textContent(),name+'で開く');
       const href=await p.locator('#browserInstallOpen').getAttribute('href');
@@ -85,7 +87,7 @@ const {chromium}=require('playwright');
     }
     for(const [width,height] of [[390,740],[411,820]]){
       const page=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:1});
-      await page.goto('http://127.0.0.1:8765/index.html',{waitUntil:'domcontentloaded'});
+      await page.goto(testUrl+'/index.html',{waitUntil:'domcontentloaded'});
       await page.waitForFunction(()=>typeof switchTab==='function'&&getComputedStyle(document.querySelector('#mainScroll')).display==='block'&&getComputedStyle(document.querySelector('#appBody')).display==='flex',{},{timeout:30000});
       await page.evaluate(()=>document.fonts.ready);
       for(const [tab,year,month] of [['calendar',2026,11],['calendar',2027,1],['hahajima',2026,11],['hahajima',2027,1]]){
@@ -380,7 +382,7 @@ const {chromium}=require('playwright');
       if(!url.searchParams.has('app-update-check'))navigations++;
       await route.fulfill({contentType:'text/html',body:html.replace('name="ogacale-release" content="'+release+'"','name="ogacale-release" content="'+served+'"')});
     });
-    await page.goto('http://127.0.0.1:8765/index.html',{waitUntil:'domcontentloaded'});
+    await page.goto(testUrl+'/index.html',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>typeof initAppUpdates==='function' && !appCheckPromise);
     await page.evaluate(()=>{state.calYear=2027;state.calMonth=1;state.selectedDate='2027-01-15';switchTab('calendar');});
     await page.locator('#dayMemo').click();
