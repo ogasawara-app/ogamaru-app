@@ -1,0 +1,2 @@
+# Parser and regression checks; keep in sync with the scheduled updater.
+beautifulsoup4>=4.12,<5

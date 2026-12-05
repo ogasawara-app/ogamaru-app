@@ -19,6 +19,10 @@ on:
       - '.github/workflows/update.yml'
       - 'scripts/push_schedule.sh'
       - 'test_push_schedule.py'
+      - 'scripts/check.sh'
+      - 'scripts/check_browser.py'
+      - 'requirements-dev.txt'
+      - 'test_maintenance.py'
 
 permissions:
   contents: write
@@ -42,7 +46,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install beautifulsoup4
+          pip install -r requirements-dev.txt
 
       - uses: actions/setup-node@v4
         with:
@@ -50,24 +54,20 @@ jobs:
 
       - name: Run schedule parser tests
         run: |
-          python ogamaru_updater.py --test
-          python -m unittest -v test_regressions.py test_push_schedule.py
+          bash scripts/check.sh backend
 
       # Scheduled data updates must not be blocked by unrelated UI regressions.
       # Frontend checks still run on changes to code or tests and on pull requests.
       - name: Run frontend tests
         if: github.event_name == 'push' || github.event_name == 'pull_request'
         run: |
-          node test_frontend.cjs
-          node test_resilience.cjs
-          node --check sw.js
+          bash scripts/check.sh frontend
 
       - name: Test calendar layout in Chrome
         if: github.event_name == 'pull_request'
         run: |
           npm install --no-save --no-package-lock playwright
-          python -m http.server 8765 >/tmp/ogamaru-layout-server.log 2>&1 &
-          node test_calendar_layout.cjs
+          bash scripts/check.sh browser
 
       - name: Probe official Hahajima source (read-only)
         if: github.event_name == 'pull_request'

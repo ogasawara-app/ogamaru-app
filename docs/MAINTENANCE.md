@@ -24,7 +24,7 @@
 
 ## まとめて検査
 
-Python 3.11以上、Node.js 22を目安とする。Python側には `beautifulsoup4` が必要（Actionsと同じ）。
+Python 3.11以上、Node.js 22を目安とする。Python側の依存は `python -m pip install -r requirements-dev.txt` で準備する（Actionsと共通）。
 
 ```bash
 bash scripts/check.sh frontend  # JS・キャッシュ周り
@@ -34,15 +34,17 @@ bash scripts/check.sh           # 両方
 
 これらは既存テストをまとめて呼ぶ。公式データの更新・公開処理は実行しない。失敗したら終了コードが非ゼロになる。
 
-画面操作・配置・PWA案内を変えた場合は、追加で既存のChromeテストを使う。
-Google ChromeとPlaywrightが必要。別ターミナルでサーバーを起動する。
+画面操作・配置・PWA案内を変えた場合は、追加で既存のブラウザテストを使う。
+初回のみ `npm install --no-save --no-package-lock playwright` で準備する。
+Google Chromeを使用する（CIと同じ）。Chromeがない環境では
+`npx playwright install chromium` で準備し、`OGACALE_BROWSER_CHANNEL= bash scripts/check.sh browser` とするとPlaywrightのChromiumを使える。
 
 ```bash
-npm install --no-save --no-package-lock playwright
-python -m http.server 8765 --bind 127.0.0.1
-# 別ターミナルでリポジトリのルートから
-node test_calendar_layout.cjs
+bash scripts/check.sh browser  # ブラウザ検査のみ
+bash scripts/check.sh full     # 通常の検査とブラウザ検査
 ```
+
+ローカルサーバーは空いているポートで起動し、検査終了・失敗時に終了する。別ターミナル操作や固定ポートの確保は不要。
 
 このChromeテストはPRのActionsでも実行される。インストール確認イベントは模擬しているため、Android・iPhone実機で追加完了したという証明にはならない。
 
