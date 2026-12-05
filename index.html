@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="62" />
+  <meta name="ogacale-release" content="63" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -388,7 +388,7 @@
       </div>
       <div id="homeInstallPanel" class="text-center">
         <button type="button" id="homeInstallBtn" aria-controls="homeInstallGuide" aria-expanded="false" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 transition">
-          <i data-lucide="smartphone" class="w-4 h-4"></i> ホーム画面にアプリとして追加
+          <i data-lucide="smartphone" class="w-4 h-4"></i> おがカレアプリを追加
         </button>
         <div id="homeInstallGuide" class="hidden mt-2 rounded-xl bg-white border border-slate-200 p-3 text-left text-xs text-slate-600 space-y-2">
           <p id="homeInstallInstruction" class="font-semibold leading-relaxed" aria-live="polite">ブラウザのメニューからホーム画面に追加してください。</p>
@@ -531,10 +531,21 @@
 
   </main>
 
+  <dialog id="shareInstallDialog" aria-labelledby="shareInstallTitle" style="width:min(90vw,380px);max-height:85dvh;overflow:auto;padding:24px;border:0;border-radius:24px;" class="bg-white text-slate-800 shadow-xl">
+    <div class="text-center space-y-4">
+      <h2 id="shareInstallTitle" class="text-xl font-extrabold">おがカレアプリを追加</h2>
+      <p class="text-sm text-slate-600 leading-relaxed">ホーム画面に追加すると、アイコンからすぐに開けます。</p>
+      <button id="shareInstallAction" type="button" class="w-full rounded-xl bg-sky-600 text-white font-bold py-3 px-3">おがカレアプリを追加</button>
+      <p id="shareInstallHelp" class="text-xs text-slate-500 leading-relaxed"></p>
+      <button id="shareInstallClose" type="button" class="px-5 py-2 text-sm font-semibold text-slate-500">閉じる</button>
+    </div>
+  </dialog>
+  <style>#shareInstallDialog::backdrop { background:rgba(15,23,42,.45); }</style>
+
   <dialog id="browserInstallDialog" aria-labelledby="browserInstallTitle" style="width:min(90vw,380px);max-height:85dvh;overflow:auto;padding:24px;border:0;border-radius:24px;" class="bg-white text-slate-800 shadow-xl">
     <div class="text-center space-y-4">
       <i data-lucide="app-window" class="w-10 h-10 mx-auto text-sky-600" aria-hidden="true"></i>
-      <h2 id="browserInstallTitle" class="text-xl font-extrabold">アプリとして追加</h2>
+      <h2 id="browserInstallTitle" class="text-xl font-extrabold">おがカレアプリを追加</h2>
       <p id="browserInstallMessage" class="text-sm leading-relaxed"></p>
       <a id="browserInstallOpen" class="flex items-center justify-center gap-2 w-full rounded-xl bg-sky-600 text-white font-bold py-3 px-3">ブラウザで開く</a>
       <button id="browserInstallCopy" type="button" class="w-full rounded-xl border border-sky-600 text-sky-700 font-bold py-3 px-3">URLをコピー</button>
@@ -2152,7 +2163,7 @@
         const value = localStorage.getItem('ogamaru_start_tab');
         if (['home','calendar','hahajima'].includes(value)) return value;
       } catch (_) {}
-      return 'home';
+      return 'calendar';
     }
     function saveStartTab(chosen) {
       if (!['home','calendar','hahajima'].includes(chosen)) return false;
@@ -2176,12 +2187,12 @@
       });
     }
 
-    const INSTALL_APP_URL = 'https://ogasawara-app.github.io/ogamaru-app/';
+    const INSTALL_APP_URL = 'https://ogasawara-app.github.io/ogamaru-app/?install=1';
     function externalInstallTarget(ua, platform, touchPoints, standalone) {
       if (standalone || !/\bLine\//i.test(ua)) return null;
       const ios = /iPhone|iPad|iPod/i.test(ua) || (platform === 'MacIntel' && touchPoints > 1);
       if (ios) return {name:'Safari',href:INSTALL_APP_URL.replace(/^https:/,'x-safari-https:')};
-      if (/Android/i.test(ua)) return {name:'Chrome',href:'intent://ogasawara-app.github.io/ogamaru-app/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(INSTALL_APP_URL+'?openExternalBrowser=1')+';end'};
+      if (/Android/i.test(ua)) return {name:'Chrome',href:'intent://ogasawara-app.github.io/ogamaru-app/?install=1#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(INSTALL_APP_URL+'&openExternalBrowser=1')+';end'};
       return null;
     }
     function showBrowserInstallGuide() {
@@ -2220,6 +2231,22 @@
         return {main:'追加済みの場合は、アプリ一覧をご確認ください。',extra:'未追加の場合はChromeの ⋮ →「ホーム画面に追加」→「インストール」または「ショートカットを作成」。'};
       }
       return {main:'ブラウザのアドレスバーまたはメニューから「インストール」',extra:'追加済みの場合は、アプリ一覧をご確認ください。'};
+    }
+    function showSharedInstallEntry() {
+      const params=new URLSearchParams(window.location.search);
+      if(params.get('install')!=='1' && params.get('openExternalBrowser')!=='1')return;
+      const standalone=window.matchMedia?.('(display-mode: standalone)')?.matches || navigator.standalone===true;
+      // Consume only the invitation marker so reload/resume does not reopen it.
+      try {
+        const url=new URL(window.location.href);
+        url.searchParams.delete('install');url.searchParams.delete('openExternalBrowser');
+        window.history.replaceState(window.history.state,'',url.pathname+url.search+url.hash);
+      } catch (_) {}
+      if(standalone)return;
+      if(showBrowserInstallGuide())return;
+      const guide=installInstructions(navigator.userAgent||'',navigator.platform||'',navigator.maxTouchPoints||0,false);
+      document.getElementById('shareInstallHelp').textContent=guide.main+' '+guide.extra;
+      document.getElementById('shareInstallDialog').showModal();
     }
     function updateInstallPanel() {
       document.getElementById('homeInstallPanel').classList.remove('hidden');
@@ -2329,7 +2356,7 @@
         visible:!document.hidden,online:navigator.onLine!==false,
         memoOpen:Boolean(fullMemoDate||document.getElementById('memoFullDialog')?.open),
         drafts:Object.keys(memoDrafts).length>0,
-        settingsOpen:Boolean(document.getElementById('browserInstallDialog')?.open)||!document.getElementById('infoModal')?.classList.contains('hidden'),
+        settingsOpen:Boolean(document.getElementById('shareInstallDialog')?.open||document.getElementById('browserInstallDialog')?.open)||!document.getElementById('infoModal')?.classList.contains('hidden'),
         touchActive:appTouchCount>0,idle:now-lastAppInteraction>=1800
       }))return false;
       // Never reload if the current screen cannot be preserved.
@@ -2398,6 +2425,12 @@
       setInstallGuide(false);
       updateInstallPanel();
       showToast('追加が完了しました。ホーム画面またはアプリ一覧をご確認ください');
+    });
+    document.getElementById('shareInstallClose').addEventListener('click',()=>document.getElementById('shareInstallDialog').close());
+    document.getElementById('shareInstallAction').addEventListener('click',()=>{
+      document.getElementById('shareInstallDialog').close();
+      switchTab('home');
+      handleHomeInstall();
     });
     document.getElementById('browserInstallCopy').addEventListener('click',copyInstallUrl);
     document.getElementById('browserInstallClose').addEventListener('click',()=>document.getElementById('browserInstallDialog').close());
@@ -2578,7 +2611,7 @@
 
     async function shareApp() {
       // LINE's documented query parameter opens the recipient's external browser.
-      const url = 'https://ogasawara-app.github.io/ogamaru-app/?openExternalBrowser=1';
+      const url = 'https://ogasawara-app.github.io/ogamaru-app/?install=1&openExternalBrowser=1';
       if (typeof navigator.share === 'function') {
         try {
           await navigator.share({title:'おがカレ',url});
@@ -2621,6 +2654,7 @@
     renderHome();
     updateStartTabButtons();
     switchTab(restoreUpdateView()||getStartTab());
+    showSharedInstallEntry();
     syncScheduleData();
     setInterval(() => {
       refreshCurrentDate();
