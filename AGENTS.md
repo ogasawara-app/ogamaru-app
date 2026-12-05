@@ -5,3 +5,9 @@
 - 確認した範囲と未確認の範囲を正確に伝える。
 
 - ユーザーの希望により検索掲載を一時停止中。明示的な再開依頼があるまで `noindex` を維持する。URLからの利用は継続する。
+
+## 作業案内
+
+- 編集前に `docs/MAINTENANCE.md` の変更箇所・確認手順を参照する。
+- 既存テストのまとめ実行は `bash scripts/check.sh [frontend|backend|all]`。
+- 公開完了はマージと区別し、Pages成功と公開版への反映を確認する。アプリ番号の照合は `python scripts/check_published.py` を利用できる。
