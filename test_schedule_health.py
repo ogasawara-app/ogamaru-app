@@ -1,7 +1,13 @@
 import copy
 import unittest
+import json
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
 from datetime import datetime, timedelta
-from schedule_health import JST, inspect_pair, inspect_snapshot
+from schedule_health import JST, inspect_pair, inspect_snapshot, pending_publication_since
 
 
 NOW = datetime(2026, 11, 30, 14, 30, tzinfo=JST)
@@ -93,10 +99,66 @@ class HealthTests(unittest.TestCase):
         repository = normal()
         public = copy.deepcopy(repository)
         public["updated_iso"] = (NOW - timedelta(minutes=50)).isoformat()
-        self.assertIn("公開:deploy_lag", inspect_pair(public, repository, NOW)["errors"])
+        self.assertIn("公開:deploy_lag", inspect_pair(public, repository, NOW, NOW - timedelta(minutes=21))["errors"])
         public["updated_iso"] = repository["updated_iso"]
         public["fingerprint"] = "different"
         self.assertIn("公開:fingerprint", inspect_pair(public, repository, NOW)["errors"])
+
+    def test_new_data_during_deployment_is_not_an_incident(self):
+        repository = normal()
+        public = copy.deepcopy(repository)
+        public["updated_iso"] = (NOW - timedelta(minutes=56)).isoformat()
+        report = inspect_pair(public, repository, NOW, NOW - timedelta(seconds=30))
+        self.assertNotIn("公開:deploy_lag", report["errors"])
+        self.assertIn("公開:deploy_pending", report["warnings"])
+        # Further updates must not reset the oldest unpublished commit's timer.
+        report = inspect_pair(public, repository, NOW, NOW - timedelta(minutes=21))
+        self.assertIn("公開:deploy_lag", report["errors"])
+        public["updated_iso"] = repository["updated_iso"]
+        self.assertNotIn("公開:deploy_lag", inspect_pair(public, repository, NOW)["errors"])
+
+    def test_unknown_history_does_not_hide_stale_data(self):
+        repository = normal()
+        public = copy.deepcopy(repository)
+        public["updated_iso"] = (NOW - timedelta(minutes=121)).isoformat()
+        report = inspect_pair(public, repository, NOW)
+        self.assertIn("公開:stale", report["errors"])
+        self.assertIn("公開:deploy_unverified", report["warnings"])
+
+    def test_git_history_preserves_first_unpublished_commit(self):
+        repository = normal()
+        public = copy.deepcopy(repository)
+        public["updated_iso"] = (NOW - timedelta(minutes=60)).isoformat()
+        real_check_output = subprocess.check_output
+        with tempfile.TemporaryDirectory() as tmp:
+            def git(*args, **kwargs):
+                return subprocess.run(['git', '-C', tmp, *args], check=True,
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kwargs)
+            git('init')
+            git('config', 'user.name', 'Test')
+            git('config', 'user.email', 'test@example.invalid')
+            for minutes in (60, 25, 1):
+                when = NOW - timedelta(minutes=minutes)
+                Path(tmp, 'schedule_data.json').write_text(json.dumps({'updated_iso': when.isoformat()}))
+                git('add', 'schedule_data.json')
+                git('commit', '-m', 'snapshot', env=dict(os.environ,
+                    GIT_AUTHOR_DATE=when.isoformat(), GIT_COMMITTER_DATE=when.isoformat()))
+            def in_tmp(command, **kwargs):
+                return real_check_output(command, cwd=tmp, **kwargs)
+            with patch('schedule_health.subprocess.check_output', side_effect=in_tmp):
+                since = pending_publication_since(public, repository)
+                self.assertEqual(since, NOW - timedelta(minutes=25))
+                self.assertIn('公開:deploy_lag', inspect_pair(public, repository, NOW, since)['errors'])
+                public['updated_iso'] = (NOW - timedelta(minutes=25)).isoformat()
+                since = pending_publication_since(public, repository)
+                self.assertEqual(since, NOW - timedelta(minutes=1))
+                self.assertNotIn('公開:deploy_lag', inspect_pair(public, repository, NOW, since)['errors'])
+
+    def test_missing_history_is_inconclusive(self):
+        public, repository = normal(), normal()
+        public['updated_iso'] = (NOW - timedelta(minutes=60)).isoformat()
+        with patch('schedule_health.subprocess.check_output', side_effect=OSError('no git')):
+            self.assertIsNone(pending_publication_since(public, repository))
 
     def test_duplicate_invalid_schema_and_time(self):
         data = normal()

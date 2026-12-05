@@ -2,6 +2,7 @@
 import argparse
 import json
 import re
+import subprocess
 from datetime import datetime, timedelta, timezone, date
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -145,7 +146,38 @@ def inspect_snapshot(data, now, prefix="公開"):
     return errors, warnings
 
 
-def inspect_pair(public, repository, now):
+def pending_publication_since(public, repository):
+    """Find the first unpublished data commit, not the gap between two snapshots.
+
+    Walk through data revisions so frequent new updates cannot reset the clock.
+    Missing/shallow history is inconclusive, never proof of a deployment failure.
+    """
+    p = timestamp(public.get("updated_iso")) if isinstance(public, dict) else None
+    r = timestamp(repository.get("updated_iso")) if isinstance(repository, dict) else None
+    if not p or not r or r <= p:
+        return None
+    try:
+        history = subprocess.check_output(
+            ["git", "log", "-200", "--format=%H %cI", "--", "schedule_data.json"],
+            text=True, timeout=15).splitlines()
+        pending = None
+        for line in history:
+            sha, committed = line.split(" ", 1)
+            snapshot = json.loads(subprocess.check_output(
+                ["git", "show", sha + ":schedule_data.json"], text=True, timeout=10))
+            updated = timestamp(snapshot.get("updated_iso"))
+            when = timestamp(committed)
+            if not updated or not when:
+                return None
+            if updated <= p:
+                return pending
+            pending = min(pending, when) if pending else when
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    return None
+
+
+def inspect_pair(public, repository, now, pending_since=None):
     errors, warnings = {}, {}
     for snapshot, prefix in [(public, "公開"), (repository, "リポジトリ")]:
         e, w = inspect_snapshot(snapshot, now, prefix)
@@ -154,8 +186,13 @@ def inspect_pair(public, repository, now):
     if isinstance(public, dict) and isinstance(repository, dict):
         p = timestamp(public.get("updated_iso"))
         r = timestamp(repository.get("updated_iso"))
-        if p and r and (r-p).total_seconds()/60 > DEPLOY_LAG_MINUTES:
-            errors["公開:deploy_lag"] = "公開データがリポジトリの更新より20分以上古い状態です。"
+        if p and r and r > p:
+            if pending_since and (now-pending_since).total_seconds()/60 > DEPLOY_LAG_MINUTES:
+                errors["公開:deploy_lag"] = "未公開の運航データが保存されてから20分以上、公開への反映を確認できません。"
+            elif pending_since:
+                warnings["公開:deploy_pending"] = "運航データは公開反映待ちです（保存から20分以内）。"
+            else:
+                warnings["公開:deploy_unverified"] = "公開版と保存データに差がありますが、公開待ちの開始時刻を確認できません。"
         if p and r and p == r and public.get("fingerprint") != repository.get("fingerprint"):
             errors["公開:fingerprint"] = "同じ更新日時の公開データと保存データが一致しません。"
     return {"errors": errors, "warnings": warnings, "checked_at": now.astimezone(JST).isoformat()}
@@ -183,7 +220,7 @@ def main():
         repository = json.loads(Path("schedule_data.json").read_text(encoding="utf-8"))
     except Exception:
         repository = None
-    report = inspect_pair(public, repository, now)
+    report = inspect_pair(public, repository, now, pending_publication_since(public, repository))
     if public_failure:
         report["errors"].pop("公開:schema", None)
         report["errors"]["公開:fetch"] = "公開サイトの運航JSONを取得・解析できません。"
