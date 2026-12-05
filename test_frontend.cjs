@@ -425,6 +425,18 @@ assert.equal(run("applyHahaLive(getTodayStr(),{out:'7:30 → 9:30',back:'14:00 �
 console.log('Departure-only and changed-leg display assertions passed');
 
 context.URL=URL;
+// Display links follow the company's homepage policy without collapsing article IDs.
+for (const value of ['https://www.ogasawarakaiun.co.jp/info/?p=123','http://ogasawarakaiun.co.jp/info/?page_id=9','https://blog.livedoor.jp/ogasawarakaiun/archives/123.html']) {
+  context.linkFixture=value;
+  assert.equal(run('officialDisplayUrl(linkFixture)'), 'https://www.ogasawarakaiun.co.jp/');
+  assert.equal(run('safeNoticeUrl(linkFixture)'), value);
+  assert.ok(run("compactNoticeRow({date:'2026-12-06',change:'時刻変更',url:linkFixture})").includes('href="https://www.ogasawarakaiun.co.jp/"'));
+}
+assert.equal(run("officialDisplayUrl('https://www.tokaikisen.co.jp/schedule/')"),'https://www.tokaikisen.co.jp/schedule/');
+assert.equal(run("officialDisplayUrl('javascript:alert(1)')"),'');
+assert.equal(run("officialDisplayUrl('https://blog.livedoor.jp/another/')"),'https://blog.livedoor.jp/another/');
+assert.equal(run("officialDisplayUrl('https://ogasawarakaiun.co.jp.example.com/info/')"),'https://ogasawarakaiun.co.jp.example.com/info/');
+
 assert.equal(manifest.name,'おがカレ');
 assert.equal(manifest.short_name,'おがカレ');
 assert.ok(html.includes('name="apple-mobile-web-app-title" content="おがカレ"'));
