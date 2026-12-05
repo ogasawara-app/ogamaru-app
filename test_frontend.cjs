@@ -181,7 +181,7 @@ assert.ok(!html.includes('>その次予定</span>'));
 assert.ok(!html.includes('その他の対象日付きのお知らせ'));
 console.log('32 UI and shared memo assertions passed');
 
-assert.equal(run("getStartTab()"),'home');
+assert.equal(run("getStartTab()"),'calendar');
 assert.equal(run("saveStartTab('hahajima')"),true);
 assert.equal(run("getStartTab()"),'hahajima');
 assert.equal(run("saveStartTab('changes')"),false);
@@ -306,7 +306,7 @@ run("state.liveData.hahajima_live_rows[0].departure='12:00'");
 assert.equal(run('coveredHahaNotice(actualFixture,hahaLiveStatus(),getTodayStr())'),false);
 run("state.liveData.hahajima_live_rows[0].departure='11:00';state.liveData.hahajima_live_rows[0].direction='back'");
 assert.equal(run('coveredHahaNotice(actualFixture,hahaLiveStatus(),getTodayStr())'),false);
-assert.ok(html.includes('ホーム画面にアプリとして追加'));
+assert.ok(html.includes('おがカレアプリを追加'));
 assert.ok(html.includes('id="homeInstallPanel" class="text-center"'));
 assert.ok(html.includes('manifest.json?v=13'));
 const manifest=JSON.parse(fs.readFileSync('manifest.json','utf8'));
@@ -504,7 +504,7 @@ const shareQr=fs.readFileSync('share-qr.svg','utf8');
 assert.ok(html.includes('id="shareQrCode" src="./share-qr.svg"'));
 assert.ok(html.indexOf('id="infoModal"')<html.indexOf('id="shareQrCode"'));
 assert.ok(html.indexOf('id="shareQrCode"')<html.indexOf('<!-- Terms & Privacy -->'));
-assert.ok(shareQr.includes('viewBox="0 0 41 41"'));
+assert.ok(shareQr.includes('?install=1</desc>'));
 assert.ok(swSource.includes("'./share-qr.svg'"));
 console.log('Local share QR and offline cache assertions passed');
 
