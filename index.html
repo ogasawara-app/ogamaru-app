@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="64" />
+  <meta name="ogacale-release" content="65" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -386,16 +386,7 @@
           <button type="button" data-start-tab="hahajima" data-start-style="compact" class="start-tab-btn px-2 py-1.5 rounded-md border text-xs font-semibold">はは丸</button>
         </div>
       </div>
-      <div id="homeInstallPanel" class="text-center">
-        <button type="button" id="homeInstallBtn" aria-controls="homeInstallGuide" aria-expanded="false" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 transition">
-          <i data-lucide="smartphone" class="w-4 h-4"></i> おがカレアプリを追加
-        </button>
-        <div id="homeInstallGuide" class="hidden mt-2 rounded-xl bg-white border border-slate-200 p-3 text-left text-xs text-slate-600 space-y-2">
-          <p id="homeInstallInstruction" class="font-semibold leading-relaxed" aria-live="polite">ブラウザのメニューからホーム画面に追加してください。</p>
-          <p id="homeInstallExtra" class="text-[11px] text-slate-500 leading-relaxed"></p>
-          <button type="button" id="closeHomeInstallGuide" class="text-xs font-semibold text-slate-500 underline">閉じる</button>
-        </div>
-      </div>
+
       
     </section>
 
@@ -605,6 +596,17 @@
             </button>
           </div>
         </div>
+
+      <div id="homeInstallPanel" class="text-center">
+        <button type="button" id="homeInstallBtn" aria-controls="homeInstallGuide" aria-expanded="false" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 transition">
+          <i data-lucide="smartphone" class="w-4 h-4"></i> アプリをホーム画面に追加する
+        </button>
+        <div id="homeInstallGuide" class="hidden mt-2 rounded-xl bg-white border border-slate-200 p-3 text-left text-xs text-slate-600 space-y-2">
+          <p id="homeInstallInstruction" class="font-semibold leading-relaxed" aria-live="polite">ブラウザのメニューからホーム画面に追加してください。</p>
+          <p id="homeInstallExtra" class="text-[11px] text-slate-500 leading-relaxed"></p>
+          <button type="button" id="closeHomeInstallGuide" class="text-xs font-semibold text-slate-500 underline">閉じる</button>
+        </div>
+      </div>
 
         <!-- Terms & Privacy -->
         <div class="space-y-1.5 pt-3 border-t border-slate-100">
