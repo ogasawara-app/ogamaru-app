@@ -16,9 +16,31 @@ const {chromium}=require('playwright');
     await ep.evaluate(()=>saveStartTab('hahajima'));
     await ep.goto('http://127.0.0.1:8765/index.html?install=1&openExternalBrowser=1',{waitUntil:'domcontentloaded'});
     assert.equal(await ep.evaluate(()=>state.tab),'hahajima');
-    await ep.evaluate(()=>{window.ogamaruInstallOffer={prompt:async()=>{window.entryPrompted=true},userChoice:Promise.resolve({outcome:'accepted'})}});
+    // No prompt available, dismissal and prompt errors stay on the same screen.
+    await ep.evaluate(()=>{window.ogamaruInstallOffer=null});
+    await ep.locator('#shareInstallAction').click();
+    assert.equal(await ep.evaluate(()=>state.tab),'hahajima');
+    assert.ok(await ep.locator('#shareInstallDialog').evaluate(el=>el.open));
+    for(const outcome of ['dismissed','error']){
+      await ep.evaluate(outcome=>{window.ogamaruInstallOffer={prompt:async()=>{if(outcome==='error')throw Error('unavailable')},userChoice:Promise.resolve({outcome})}},outcome);
+      await ep.locator('#shareInstallAction').click();
+      assert.equal(await ep.evaluate(()=>state.tab),'hahajima');
+      assert.ok(await ep.locator('#shareInstallDialog').evaluate(el=>el.open));
+      assert.equal(await ep.locator('#shareInstallAction').isEnabled(),true);
+    }
+    // A late install offer is captured and used directly by the next user tap.
+    await ep.evaluate(()=>{
+      const event=new Event('beforeinstallprompt',{cancelable:true});
+      event.prompt=async()=>{window.entryPrompted=true;window.promptTab=state.tab;window.promptActivation=navigator.userActivation.isActive};
+      event.userChoice=Promise.resolve({outcome:'accepted'});
+      window.dispatchEvent(event);
+    });
+
     await ep.locator('#shareInstallAction').click();
     assert.equal(await ep.evaluate(()=>window.entryPrompted),true);
+    assert.equal(await ep.evaluate(()=>window.promptTab),'hahajima');
+    assert.equal(await ep.evaluate(()=>window.promptActivation),true);
+    assert.equal(await ep.evaluate(()=>state.tab),'hahajima');
     assert.equal(await ep.locator('#shareInstallDialog').evaluate(el=>el.open),false);
     await entry.close();
     const standalone=await browser.newContext();

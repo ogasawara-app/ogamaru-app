@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="63" />
+  <meta name="ogacale-release" content="64" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -536,7 +536,7 @@
       <h2 id="shareInstallTitle" class="text-xl font-extrabold">おがカレアプリを追加</h2>
       <p class="text-sm text-slate-600 leading-relaxed">ホーム画面に追加すると、アイコンからすぐに開けます。</p>
       <button id="shareInstallAction" type="button" class="w-full rounded-xl bg-sky-600 text-white font-bold py-3 px-3">おがカレアプリを追加</button>
-      <p id="shareInstallHelp" class="text-xs text-slate-500 leading-relaxed"></p>
+      <p id="shareInstallHelp" role="status" class="text-xs text-slate-500 leading-relaxed"></p>
       <button id="shareInstallClose" type="button" class="px-5 py-2 text-sm font-semibold text-slate-500">閉じる</button>
     </div>
   </dialog>
@@ -2244,9 +2244,44 @@
       } catch (_) {}
       if(standalone)return;
       if(showBrowserInstallGuide())return;
-      const guide=installInstructions(navigator.userAgent||'',navigator.platform||'',navigator.maxTouchPoints||0,false);
-      document.getElementById('shareInstallHelp').textContent=guide.main+' '+guide.extra;
+      updateSharedInstallHelp();
       document.getElementById('shareInstallDialog').showModal();
+    }
+    function updateSharedInstallHelp() {
+      const help=document.getElementById('shareInstallHelp');
+      if(window.ogamaruInstallOffer){
+        help.textContent='ボタンを押して、端末の確認画面で追加してください。';
+        return;
+      }
+      const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent||'') || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+      help.textContent=ios?'Safariの共有メニュー（□↑）→「ホーム画面に追加」→「追加」で登録できます。':'直接追加の準備ができていない場合は、Chromeなどのブラウザのメニューから「ホーム画面に追加」または「インストール」を選んでください。';
+    }
+    async function handleSharedInstall() {
+      const dialog=document.getElementById('shareInstallDialog');
+      const button=document.getElementById('shareInstallAction');
+      if(button.disabled)return;
+      if(window.matchMedia?.('(display-mode: standalone)')?.matches || navigator.standalone===true){
+        dialog.close();return;
+      }
+      const offer=window.ogamaruInstallOffer;
+      if(!offer){updateSharedInstallHelp();return;}
+      window.ogamaruInstallOffer=null;
+      button.disabled=true;
+      try {
+        // Invoke synchronously within the tap, preserving browser user activation.
+        await offer.prompt();
+        const choice=await offer.userChoice;
+        if(choice?.outcome==='accepted'){
+          dialog.close();
+          showToast('追加操作を受け付けました');
+        }else{
+          updateSharedInstallHelp();
+        }
+      } catch (_) {
+        updateSharedInstallHelp();
+      } finally {
+        button.disabled=false;
+      }
     }
     function updateInstallPanel() {
       document.getElementById('homeInstallPanel').classList.remove('hidden');
@@ -2422,16 +2457,15 @@
     // 5. Event Listeners & Init
     // =========================================================================
     window.addEventListener('appinstalled', ()=>{
+      document.getElementById('shareInstallDialog').close();
+      document.getElementById('browserInstallDialog').close();
       setInstallGuide(false);
       updateInstallPanel();
       showToast('追加が完了しました。ホーム画面またはアプリ一覧をご確認ください');
     });
     document.getElementById('shareInstallClose').addEventListener('click',()=>document.getElementById('shareInstallDialog').close());
-    document.getElementById('shareInstallAction').addEventListener('click',()=>{
-      document.getElementById('shareInstallDialog').close();
-      switchTab('home');
-      handleHomeInstall();
-    });
+    document.getElementById('shareInstallAction').addEventListener('click',handleSharedInstall);
+    window.addEventListener('beforeinstallprompt',updateSharedInstallHelp);
     document.getElementById('browserInstallCopy').addEventListener('click',copyInstallUrl);
     document.getElementById('browserInstallClose').addEventListener('click',()=>document.getElementById('browserInstallDialog').close());
     document.getElementById('closeHomeInstallGuide').addEventListener('click',()=>setInstallGuide(false));
