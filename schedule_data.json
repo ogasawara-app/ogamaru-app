@@ -106,8 +106,8 @@
       "notice_state": "past_target"
     }
   ],
-  "updated_at": "2026-12-08 23:52 JST",
-  "updated_iso": "2026-12-08T23:52:57.461137+09:00",
+  "updated_at": "2026-12-09 00:47 JST",
+  "updated_iso": "2026-12-09T00:47:41.830236+09:00",
   "next_summary": "次のおがさわら丸の運航は、12/10(木) 東京 11時00分発、12/14(月) 父島 15時00分発 の予定です。ご乗船をお待ちしております。",
   "alerts": [],
   "recent_info": [
@@ -260,38 +260,13 @@
     }
   ],
   "hahajima_status": {
-    "target_date": "2026-12-08",
+    "target_date": "2026-12-09",
     "source_url": "https://www.tokaikisen.co.jp/schedule/",
-    "published_at": "2026-12-08T16:27:00+09:00",
-    "status": "通常運航",
+    "published_at": null,
+    "status": "確認不能",
     "is_alert": "false"
   },
-  "hahajima_live_rows": [
-    {
-      "target_date": "2026-12-08",
-      "direction": "out",
-      "departure": "07:30",
-      "cancelled": false,
-      "is_alert": false,
-      "scheduled_rest": false,
-      "status": "就航",
-      "remarks": "",
-      "published_at": "2026-12-08T16:27:00+09:00",
-      "source_url": "https://www.tokaikisen.co.jp/schedule/"
-    },
-    {
-      "target_date": "2026-12-08",
-      "direction": "back",
-      "departure": "12:00",
-      "cancelled": false,
-      "is_alert": false,
-      "scheduled_rest": false,
-      "status": "就航",
-      "remarks": "",
-      "published_at": "2026-12-08T16:27:00+09:00",
-      "source_url": "https://www.tokaikisen.co.jp/schedule/"
-    }
-  ],
+  "hahajima_live_rows": [],
   "parsed_override": null,
   "persisted_overrides": [
     {
@@ -313,8 +288,8 @@
   "source_status": {
     "ogamaru_next": "ok",
     "ogamaru_info": "ok",
-    "hahajima_status": "ok",
-    "hahajima_operator": "ok",
+    "hahajima_status": "stale_or_uncertain",
+    "hahajima_operator": "stale_or_uncertain",
     "ogamaru_blog_feed": "ogamaru_blog_feed_http: ok (5 items)"
   },
   "sources": {
@@ -328,5 +303,5 @@
     "hahajima_status": "https://www.islandaccess.metro.tokyo.lg.jp/traffic/hahajima/",
     "hahajima_operator": "https://www.tokaikisen.co.jp/schedule/"
   },
-  "fingerprint": "aa481d94a84a629737450e6785f371ff5cdd18f2feb32824022da5739aff85e1"
+  "fingerprint": "013bf2491ccc3664155c1febfdf124692c3cd3b258db8fae2f1ca473b9489add"
 }
