@@ -106,8 +106,8 @@
       "notice_state": "past_target"
     }
   ],
-  "updated_at": "2026-12-09 00:47 JST",
-  "updated_iso": "2026-12-09T00:47:41.830236+09:00",
+  "updated_at": "2026-12-09 01:48 JST",
+  "updated_iso": "2026-12-09T01:48:31.894529+09:00",
   "next_summary": "次のおがさわら丸の運航は、12/10(木) 東京 11時00分発、12/14(月) 父島 15時00分発 の予定です。ご乗船をお待ちしております。",
   "alerts": [],
   "recent_info": [
@@ -262,11 +262,36 @@
   "hahajima_status": {
     "target_date": "2026-12-09",
     "source_url": "https://www.tokaikisen.co.jp/schedule/",
-    "published_at": null,
-    "status": "確認不能",
-    "is_alert": "false"
+    "published_at": "2026-12-09T01:00:00+09:00",
+    "status": "父島発 変更情報あり／母島発 変更情報あり",
+    "is_alert": "true"
   },
-  "hahajima_live_rows": [],
+  "hahajima_live_rows": [
+    {
+      "target_date": "2026-12-09",
+      "direction": "out",
+      "departure": null,
+      "cancelled": false,
+      "is_alert": true,
+      "scheduled_rest": false,
+      "status": "---",
+      "remarks": "【運休日】",
+      "published_at": "2026-12-09T01:00:00+09:00",
+      "source_url": "https://www.tokaikisen.co.jp/schedule/"
+    },
+    {
+      "target_date": "2026-12-09",
+      "direction": "back",
+      "departure": null,
+      "cancelled": false,
+      "is_alert": true,
+      "scheduled_rest": false,
+      "status": "---",
+      "remarks": "【運休日】",
+      "published_at": "2026-12-09T01:00:00+09:00",
+      "source_url": "https://www.tokaikisen.co.jp/schedule/"
+    }
+  ],
   "parsed_override": null,
   "persisted_overrides": [
     {
@@ -289,7 +314,7 @@
     "ogamaru_next": "ok",
     "ogamaru_info": "ok",
     "hahajima_status": "stale_or_uncertain",
-    "hahajima_operator": "stale_or_uncertain",
+    "hahajima_operator": "ok",
     "ogamaru_blog_feed": "ogamaru_blog_feed_http: ok (5 items)"
   },
   "sources": {
@@ -303,5 +328,5 @@
     "hahajima_status": "https://www.islandaccess.metro.tokyo.lg.jp/traffic/hahajima/",
     "hahajima_operator": "https://www.tokaikisen.co.jp/schedule/"
   },
-  "fingerprint": "013bf2491ccc3664155c1febfdf124692c3cd3b258db8fae2f1ca473b9489add"
+  "fingerprint": "150b29d8f45fbd3c09ba02e10fa5660d87b39b985c3ec4878ceb0163677b58fd"
 }
