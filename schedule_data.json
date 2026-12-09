@@ -106,20 +106,11 @@
       "notice_state": "past_target"
     }
   ],
-  "updated_at": "2026-12-09 14:17 JST",
-  "updated_iso": "2026-12-09T14:17:29.860865+09:00",
+  "updated_at": "2026-12-09 15:57 JST",
+  "updated_iso": "2026-12-09T15:57:16.874470+09:00",
   "next_summary": "次のおがさわら丸の運航は、12/10(木) 東京 11時00分発、12/14(月) 父島 15時00分発 の予定です。ご乗船をお待ちしております。",
   "alerts": [],
   "recent_info": [
-    {
-      "title": "【空き状況のお知らせ】12/22出発『謝恩ツアー』ご予約受付中！（12月3日 12:00時点）",
-      "url": "https://www.ogasawarakaiun.co.jp/info/?p=13675",
-      "body": "",
-      "published_date": null,
-      "source": "official_info",
-      "is_alert": false,
-      "matched_keywords": []
-    },
     {
       "title": "船内キャッシュレス決済サービス開始のご案内",
       "url": "https://www.ogasawarakaiun.co.jp/info/?p=13656",
@@ -202,6 +193,15 @@
       "matched_keywords": []
     },
     {
+      "title": "〖2026年10月～毎便実施〗小笠原ロングバケーション",
+      "url": "https://www.ogasawarakaiun.co.jp/info/?p=13424",
+      "body": "",
+      "published_date": null,
+      "source": "official_info",
+      "is_alert": false,
+      "matched_keywords": []
+    },
+    {
       "title": "船内キャッシュレス決済サービス開始（12/4）",
       "url": "http://blog.livedoor.jp/ogasawarakaiun/archives/1083867773.html",
       "body": "おがさわら丸は12月4日(金)東京発便より、船内でキャッシュレスサービスを開始いたします。これに伴い父島営業所に設置しておりましたスイカチャージ機は12月1日をもって撤去いたしました。今までご利用ありがとうございました。詳しくは当社ホームページ　「お知らせ・新着...",
@@ -262,7 +262,7 @@
   "hahajima_status": {
     "target_date": "2026-12-09",
     "source_url": "https://www.tokaikisen.co.jp/schedule/",
-    "published_at": "2026-12-09T14:10:00+09:00",
+    "published_at": "2026-12-09T14:30:00+09:00",
     "status": "父島発 変更情報あり／母島発 変更情報あり",
     "is_alert": "true"
   },
@@ -276,7 +276,7 @@
       "scheduled_rest": false,
       "status": "---",
       "remarks": "【運休日】",
-      "published_at": "2026-12-09T14:10:00+09:00",
+      "published_at": "2026-12-09T14:30:00+09:00",
       "source_url": "https://www.tokaikisen.co.jp/schedule/"
     },
     {
@@ -288,7 +288,7 @@
       "scheduled_rest": false,
       "status": "---",
       "remarks": "【運休日】",
-      "published_at": "2026-12-09T14:10:00+09:00",
+      "published_at": "2026-12-09T14:30:00+09:00",
       "source_url": "https://www.tokaikisen.co.jp/schedule/"
     }
   ],
@@ -328,5 +328,5 @@
     "hahajima_status": "https://www.islandaccess.metro.tokyo.lg.jp/traffic/hahajima/",
     "hahajima_operator": "https://www.tokaikisen.co.jp/schedule/"
   },
-  "fingerprint": "30dc8e71a67cc55686d7f0be74d2e9dd21e4ff754d11e0601c66bbf1f8461abd"
+  "fingerprint": "cc8a7601eba4dd4e6f065a2324821528d72d2255eec41ce3cdaebfe855fd59ba"
 }
