@@ -10,6 +10,7 @@ const context=vm.createContext({console,AbortController,document:{addEventListen
 vm.runInContext(prefix+'\n'+sync+`\nrefreshCurrentDate=()=>{};applyCurrentScenario=()=>{getEventsList();currentNotices();hahaDisplayAlert();};globalThis.run=s=>eval(s);`,context);
 const run=context.run;
 const good=JSON.parse(fs.readFileSync('schedule_data.json','utf8'));
+delete good.confirmed_view; // Legacy-format tests mutate the observation itself.
 good.cancellations=[{target_date:'2026-12-05',type:'arr'},{target_date:'2026-12-08',type:'dep'}];
 good.persisted_overrides=[{target_date:'2026-12-11',type:'arr',new_time:'14:30'}];
 const respond=(data,offline=false)=>({ok:true,headers:{get:()=>offline?'1':null},json:async()=>data});
@@ -42,6 +43,30 @@ async function main(){
   context.fetch=async()=>respond(good);assert.equal(await run('syncScheduleData()'),true);
   // Confirm CSS and markup are untouched by comparing separately during review.
   console.log('Snapshot corruption, rollback, offline, fetch/body timeout, deduplication and recovery passed');
+  // Confirmed presentation survives a newer unresolved observation, then recovers.
+  const oldTime=new Date(Date.now()-120*60000).toISOString();
+  const newTime=new Date().toISOString();
+  const view={confirmation_schema:1,pending_ships:['oga','haha'],confirmed_updated_iso:oldTime,oga_confirmed_iso:oldTime,haha_confirmed_iso:oldTime,
+    source_status:{ogamaru_next:'ok',ogamaru_info:'ok',ogamaru_blog_feed:'ogamaru_blog_feed: ok (2 items)',hahajima_operator:'ok'},
+    next_summary:'',alerts:[],unresolved_notices:[],parsed_override:null,persisted_overrides:[{target_date:'2026-12-11',type:'arr',new_time:'14:30'}],cancellations:[],
+    hahajima_status:{target_date:'2026-12-09',status:'父島発 11:00（変更情報あり）',is_alert:'true'},
+    hahajima_live_rows:[{target_date:'2026-12-09',direction:'out',departure:'11:00',is_alert:true,cancelled:false}]};
+  run("getTodayStr=()=> '2026-12-09'");
+  const pending={...good,updated_iso:newTime,next_summary:'12/14 父島出港変更・時刻未定',alerts:[{title:'運航変更あり（要確認）',target_dates:['2026-12-14']}],confirmed_view:view};
+  context.fetch=async()=>respond(pending);assert.equal(await run('syncScheduleData()'),true);
+  assert.equal(run('SCENARIOS.live'),null);
+  assert.equal(run('currentNotices().length'),0);
+  assert.equal(run("getDayInfo('2026-12-11').ogamaru.time"),'14:30');
+  assert.ok(run("getDayInfo('2026-12-09').haha.out").startsWith('11:00'));
+  context.oldStamp=oldTime;assert.equal(run('updateTimestampText(state.liveData)'),run('updateTimestampText({updated_iso:oldStamp})'));
+  const keptView=run('state.liveData');
+  context.fetch=async()=>respond({...pending,confirmed_view:{...view,alerts:'broken'}});
+  assert.equal(await run('syncScheduleData()'),false);assert.equal(run('state.liveData'),keptView);
+  const recovered={...view,pending_ships:[],confirmed_updated_iso:newTime,oga_confirmed_iso:newTime,haha_confirmed_iso:newTime,hahajima_live_rows:[{...view.hahajima_live_rows[0],departure:'12:00'}]};
+  context.fetch=async()=>respond({...pending,confirmed_view:recovered});assert.equal(await run('syncScheduleData()'),true);
+  assert.ok(run("getDayInfo('2026-12-09').haha.out").startsWith('12:00'));
+  assert.notEqual(run('updateTimestampText(state.liveData)'),run('updateTimestampText({updated_iso:oldStamp})'));
+  console.log('Unconfirmed updates keep prior times and timestamp; confirmed recovery resumes display');
   await workerTests();
 }
 async function workerTests(){

@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="67" />
+  <meta name="ogacale-release" content="68" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -1041,17 +1041,17 @@
     }
 
     // Never equate a successful JSON download with a successful official-source check.
-    function dataFresh() {
+    function dataFresh(ship = null) {
       const data = state.liveData;
-      const age = data ? (Date.now() - Date.parse(data.updated_iso)) / 60000 : NaN;
+      const age = data ? (Date.now() - Date.parse(ship && data.confirmation_schema === 1 ? data[ship+'_confirmed_iso'] : data.updated_iso)) / 60000 : NaN;
       return state.syncOK && Number.isFinite(age) && age >= -5 && age <= 65;
     }
     function sourceOK(key) {
-      return dataFresh() && state.liveData.source_status?.[key] === 'ok';
+      return dataFresh(key.startsWith('ogamaru')?'oga':'haha') && state.liveData.source_status?.[key] === 'ok';
     }
     function hahaLiveStatus() {
       const h=state.liveData?.hahajima_status;
-      if (!dataFresh() || h?.target_date !== getTodayStr()) return null;
+      if ((state.liveData?.confirmation_schema!==1 && !dataFresh('haha')) || h?.target_date !== getTodayStr()) return null;
       return h;
     }
     function lastHahaAlert() {
@@ -1135,7 +1135,8 @@
       return active?.is_alert==='true' ? {...active,status:'前回：'+active.status.replace(/（最新未確認）/g,''),stale:true} : null;
     }
     function hahaLiveRows(date) {
-      if (date!==getTodayStr() || !dataFresh() || !sourceOK('hahajima_operator')) return [];
+      if (date!==getTodayStr()) return [];
+      if(state.liveData?.confirmation_schema!==1 && (!dataFresh('haha') || !sourceOK('hahajima_operator'))) return [];
       return (state.liveData?.hahajima_live_rows || []).filter(r=>r.target_date===date && ['out','back'].includes(r.direction));
     }
     function applyHahaLive(date,haha) {
@@ -2158,7 +2159,7 @@
     }
 
     function updateTimestampText(data) {
-      const ms=Date.parse(data?.updated_iso);
+      const ms=Date.parse(data?.confirmation_schema===1?data.confirmed_updated_iso:data?.updated_iso);
       if(!Number.isFinite(ms)) return '最終更新：—';
       const jst=new Date(ms+9*3600000);
       return '最終更新：'+(jst.getUTCMonth()+1)+'/'+jst.getUTCDate()+' '+String(jst.getUTCHours()).padStart(2,'0')+':'+String(jst.getUTCMinutes()).padStart(2,'0');
@@ -2168,7 +2169,7 @@
       if(!el)return;
       el.textContent=updateTimestampText(state.liveData);
       el.className='text-[11px] text-slate-500';
-      el.title='最終取得したデータの日時（日本時間）';
+      el.title='表示する運航情報を確認できた日時（日本時間）';
     }
     function getStartTab() {
       try {
@@ -2527,6 +2528,13 @@
           }
         }
       }
+      if (data.confirmed_view != null) {
+        const v=data.confirmed_view;
+        if(!object(v)||v.confirmation_schema!==1||!object(v.source_status)||!Array.isArray(v.pending_ships)||v.pending_ships.some(x=>!['oga','haha'].includes(x)))return false;
+        for(const key of ['alerts','unresolved_notices','hahajima_live_rows','persisted_overrides','cancellations'])if(!Array.isArray(v[key]))return false;
+        for(const key of ['confirmed_updated_iso','oga_confirmed_iso','haha_confirmed_iso'])if(v[key]!==null && (!Number.isFinite(Date.parse(v[key]))||Date.parse(v[key])>Date.parse(data.updated_iso)))return false;
+        if(!validScheduleSnapshot({...v,updated_iso:data.updated_iso,confirmed_view:undefined}))return false;
+      }
       if (data.hahajima_status != null && (!object(data.hahajima_status) || (data.hahajima_status.status != null && typeof data.hahajima_status.status !== 'string'))) return false;
       return true;
     }
@@ -2553,14 +2561,16 @@
     async function fetchScheduleData() {
       refreshCurrentDate();
       try {
-        const {data, online} = await readScheduleResponse();
+        let {data, online} = await readScheduleResponse();
         if (!validScheduleSnapshot(data)) throw new Error('invalid_data');
         if (state.liveData && Date.parse(data.updated_iso) < Date.parse(state.liveData.updated_iso)) throw new Error('older_data');
-        state.liveData = data;
+        const presentation = data.confirmed_view;
+        state.liveData = presentation ? {...data, ...presentation} : data;
         state.syncOK = online;
+        data = state.liveData;
         const ov = data.schema_version === 2 && data.parsed_override?.target_date >= getTodayStr() ? data.parsed_override : null;
         const topAlert = ogaNotices(currentNotices(data))[0] || null;
-        if (topAlert || ov || nextSummaryWarning(data)) {
+        if (topAlert || ov) {
           SCENARIOS.live = {
             id: 'live',
             targetDate: ov ? ov.target_date : '',
