@@ -644,3 +644,12 @@ assert.equal(run("externalInstallTarget('iPhone Line/14','',0,false).name"),'Saf
 assert.equal(run("externalInstallTarget('Macintosh Line/14','MacIntel',5,false).name"),'Safari');
 assert.ok(run("externalInstallTarget('Android Line/14','',0,false).href").includes('package=com.android.chrome'));
 console.log('LINE browser target and standalone exclusions passed');
+
+// A cached Dec 9 snapshot used decorative brackets and falsely signalled changes.
+run("getTodayStr=()=> '2026-12-09';state.syncOK=true;state.liveData={updated_iso:new Date().toISOString(),notice_schema:1,alerts:[],source_status:{hahajima_operator:'ok'},hahajima_status:{target_date:'2026-12-09',status:'父島発 変更情報あり／母島発 変更情報あり',is_alert:'true'},hahajima_live_rows:['out','back'].map(direction=>({target_date:'2026-12-09',direction,departure:null,cancelled:false,is_alert:true,status:'---',remarks:'【運休日】'}))}");
+assert.equal(run("getDayInfo('2026-12-09').haha.status"),'rest');
+assert.equal(run("hahaDisplayAlert().is_alert"),'false');
+run("state.liveData.hahajima_live_rows[0].remarks='【運休日】荒天のため運休'");
+assert.equal(run("getDayInfo('2026-12-09').haha.liveChanged"),true);
+assert.equal(run("hahaDisplayAlert().is_alert"),'true');
+console.log('Decorated holiday and real alert preservation passed');

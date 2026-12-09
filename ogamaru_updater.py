@@ -321,10 +321,13 @@ def parse_hahajima_operator(html, now):
         if not published: continue
         raw_status = cells[4]
         remarks = " ".join(cells[5:]).strip()
+        # Strip only a complete decorative wrapper; keep cancellation/change text.
+        rest_status = re.sub(r"^(?:【\s*(運休日)\s*】|\[\s*(運休日)\s*\])$", "運休日", raw_status)
+        rest_remarks = re.sub(r"^(?:【\s*(運休日)\s*】|\[\s*(運休日)\s*\])$", "運休日", remarks)
         # A scheduled holiday is not a cancellation or a time change.
         rest = (cells[0] in ("", "---", "--", "-") and
-                (raw_status == "運休日" and remarks in ("", "運休日") or
-                 raw_status in ("", "---", "--", "-") and remarks == "運休日"))
+                (rest_status == "運休日" and rest_remarks in ("", "運休日") or
+                 rest_status in ("", "---", "--", "-") and rest_remarks == "運休日"))
         cancelled = not rest and bool(HAHA_CANCEL_RE.search(raw_status))
         changed = not rest and bool(HAHA_CHANGE_RE.search(raw_status+" "+remarks) or HAHA_CANCEL_RE.search(remarks))
         normal = bool(re.fullmatch(r"(?:就航|運航|通常運航)(?:\s*\([^)]*\))?",raw_status))

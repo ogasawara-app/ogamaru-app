@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="66" />
+  <meta name="ogacale-release" content="67" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -1100,7 +1100,8 @@
     }
     function explicitHahaRestRow(row) {
       if(row.cancelled||row.departure)return false;
-      const status=String(row.status||'').trim(), remarks=String(row.remarks||'').trim();
+      const restLabel=value=>String(value||'').normalize('NFKC').trim().replace(/^(?:【\s*運休日\s*】|\[\s*運休日\s*\])$/,'運休日');
+      const status=restLabel(row.status), remarks=restLabel(row.remarks);
       return (status==='運休日'&&['','運休日'].includes(remarks))||
         (['','---','--','-'].includes(status)&&remarks==='運休日');
     }
