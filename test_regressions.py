@@ -215,3 +215,58 @@ class HahajimaOperatorTests(unittest.TestCase):
         self.assertEqual(summarize_hahajima(rows,{},False,old,self.now)['status'],'通常運航')
 
 if __name__ == '__main__': unittest.main()
+
+class ConfirmedPresentationTests(unittest.TestCase):
+    now = datetime(2026,12,9,18,0,tzinfo=JST)
+    def fixture(self):
+        return {'updated_iso':self.now.isoformat(),'next_summary':'12/14(月) 父島 15時00分発 の予定です。',
+                'source_status':{'ogamaru_next':'ok','ogamaru_info':'ok','ogamaru_blog_feed':'ogamaru_blog_feed: ok (2 items)','hahajima_operator':'ok'},
+                'alerts':[],'unresolved_notices':[],'cancellations':[], 'persisted_overrides':[],
+                'hahajima_status':{'target_date':'2026-12-09','status':'通常運航','is_alert':'false'},
+                'hahajima_live_rows':[{'direction':'out','target_date':'2026-12-09','departure':'11:00','is_alert':False,'cancelled':False}]}
+    def test_pending_keeps_confirmed_time_and_sailing(self):
+        old=self.fixture();old['confirmed_view']=confirmed_presentation(old,{},self.now)
+        new=self.fixture();new['updated_iso']=(self.now+timedelta(minutes=10)).isoformat()
+        new['next_summary']='12/14 父島出港時刻を変更します。時刻未定。'
+        new['hahajima_live_rows'][0].update(departure=None,is_alert=True)
+        new['hahajima_status'].update(status='父島発 変更情報あり',is_alert='true')
+        v=confirmed_presentation(new,old,self.now)
+        self.assertEqual(v['pending_ships'],['oga','haha'])
+        self.assertEqual(v['confirmed_updated_iso'],old['updated_iso'])
+        self.assertEqual(v['next_summary'],old['next_summary'])
+        self.assertEqual(v['hahajima_live_rows'][0]['departure'],'11:00')
+        # Recovery must not remain stuck on the old timestamp.
+        old2={**new,'confirmed_view':v};recovered=self.fixture();recovered['updated_iso']=new['updated_iso']
+        recovered['hahajima_live_rows'][0].update(departure='12:00',is_alert=True)
+        recovered['hahajima_status'].update(status='父島発 12:00（変更情報あり）',is_alert='true')
+        v=confirmed_presentation(recovered,old2,self.now)
+        self.assertEqual(v['pending_ships'],[])
+        self.assertEqual(v['confirmed_updated_iso'],new['updated_iso'])
+        self.assertEqual(v['hahajima_live_rows'][0]['departure'],'12:00')
+    def test_failure_does_not_advance_confirmation(self):
+        old=self.fixture();new=self.fixture();new['source_status']={};new['updated_iso']=(self.now+timedelta(minutes=10)).isoformat()
+        v=confirmed_presentation(new,old,self.now)
+        self.assertEqual(v['confirmed_updated_iso'],old['updated_iso'])
+        self.assertEqual(v['hahajima_live_rows'],old['hahajima_live_rows'])
+    def test_first_failure_has_no_false_confirmation(self):
+        v=confirmed_presentation({'updated_iso':self.now.isoformat()}, {}, self.now)
+        self.assertIsNone(v['confirmed_updated_iso'])
+        self.assertEqual(v['alerts'],[])
+    def test_confirmed_cancellation_survives_other_uncertainty(self):
+        old=self.fixture();new=self.fixture();new['updated_iso']=(self.now+timedelta(minutes=10)).isoformat()
+        new['unresolved_notices']=[{'title':'おがさわら丸・ははじま丸の時刻未定'}]
+        new['cancellations']=[{'target_date':'2026-12-14','type':'dep'}]
+        new['hahajima_live_rows'][0].update(departure=None,cancelled=True,is_alert=True)
+        v=confirmed_presentation(new,old,self.now)
+        self.assertEqual(v['cancellations'],new['cancellations'])
+        self.assertTrue(v['hahajima_live_rows'][0]['cancelled'])
+        self.assertEqual(v['confirmed_updated_iso'],old['updated_iso'])
+    def test_notice_requires_new_time_not_old_time(self):
+        n={'title':'12月14日おがさわら丸の運航時刻変更','target_dates':['2026-12-14'],'body':'父島出港時刻を15時00分から13時00分に変更します。'}
+        self.assertTrue(confirmed_notice(n,'oga',self.now))
+        n['body']='父島出港時刻は15時00分の予定でしたが変更後の時刻は未定です。'
+        self.assertFalse(confirmed_notice(n,'oga',self.now))
+        n={'title':'ははじま丸の変更','target_dates':['2026-12-09'],'body':'父島発を11時00分（母島着13時00分）に変更します。'}
+        self.assertTrue(confirmed_notice(n,'haha',self.now))
+        n['body']='父島発11時00分を変更します。新しい時刻は決まり次第掲載。'
+        self.assertFalse(confirmed_notice(n,'haha',self.now))

@@ -550,6 +550,101 @@ def merge_notice_history(existing, past, today):
     return sorted(result.values(), key=lambda x: max(x.get("target_dates") or [""]), reverse=True)
 
 
+# Keep monitoring observations separate from the last confirmed presentation.
+def notice_vessels(n):
+    title = n.get("title") or ""
+    text = title if re.search(r"ははじま丸|おがさわら丸", title) else title + (n.get("body") or "")
+    ships = set()
+    if "ははじま丸" in text: ships.add("haha")
+    if "おがさわら丸" in text: ships.add("oga")
+    return ships or {"oga"}
+
+
+def confirmed_notice(n, ship, now):
+    dates = n.get("target_dates") or []
+    if not dates: return False
+    text = unicodedata.normalize("NFKC", (n.get("title") or "") + "。" + (n.get("body") or ""))
+    # Never treat an old time mentioned in an undecided announcement as a new time.
+    if re.search(r"未定|可能性|検討|決まり次第|調整中", text): return False
+    if ship == "oga":
+        # A single dated heading can supply context for the following port clause.
+        contextual = text
+        if len(dates) == 1:
+            prefix = datetime.fromisoformat(dates[0]).strftime("%Y年%m月%d日 ")
+            contextual += "。" + "。".join(prefix + c.strip() for c in re.split(r"[。\n]", n.get("body") or ""))
+        facts = extract_schedule_updates(contextual, now) + extract_cancellations(contextual, now)
+        return set(dates) <= {f["target_date"] for f in facts}
+    # The dated notice must explicitly connect the port to the NEW time.
+    time = r"(?:午前|午後)?\s*\d{1,2}\s*[:時]\s*\d{2}分?"
+    if len(dates) != 1: return False
+    return bool(re.search(r"(?:父島|母島)発(?:時刻)?\s*(?:を|は)?\s*" + time +
+                          r"(?:\s*(?:を|から|→)\s*" + time + r")?\s*(?:\([^)]*\)\s*)?(?:に|へ)", text)
+                or re.search(r"(?:全便|父島発|母島発)(?:便)?(?:は|を)?\s*欠航(?:です|します|となります|決定|。|$)", text))
+
+
+def confirmed_presentation(data, previous, now):
+    prior = previous.get("confirmed_view")
+    if not isinstance(prior, dict):
+        # Bootstrap from the old format only if its contents pass the same checks.
+        prior = confirmed_presentation(previous, {}, now) if previous else {}
+    today = now.date().isoformat()
+    all_notices = list(data.get("alerts") or [])
+    unresolved = list(data.get("unresolved_notices") or [])
+    status = data.get("source_status") or {}
+    pending = []
+    accepted = {}
+    for ship in ("oga", "haha"):
+        notices = [n for n in all_notices if ship in notice_vessels(n)]
+        uncertain = any(ship in notice_vessels(n) for n in unresolved)
+        uncertain |= any(not confirmed_notice(n, ship, now) for n in notices)
+        if ship == "oga":
+            summary = data.get("next_summary") or ""
+            facts = extract_schedule_updates(summary, now) + extract_cancellations(summary, now)
+            uncertain |= bool(re.search(CHANGE_RE, summary) and not facts)
+            uncertain |= bool(re.search(r"未定|可能性|検討|調整中", summary))
+            ready = (status.get("ogamaru_next") == "ok" and status.get("ogamaru_info") == "ok"
+                     and bool(re.fullmatch(r"ogamaru_blog_feed(?:_http)?: ok \(\d+ items\)", status.get("ogamaru_blog_feed", ""))))
+        else:
+            h = data.get("hahajima_status") or {}
+            rows = data.get("hahajima_live_rows") or []
+            ready = (status.get("hahajima_operator") == "ok" and h.get("target_date") == today
+                     and h.get("status") != "確認不能" and not h.get("stale"))
+            uncertain |= any(r.get("is_alert") and not (r.get("cancelled") or re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", r.get("departure") or "")) for r in rows)
+            uncertain |= h.get("is_alert") == "true" and not any(r.get("is_alert") for r in rows)
+        accepted[ship] = bool(ready and not uncertain)
+        if not accepted[ship]: pending.append(ship)
+    view = {"confirmation_schema": 1, "pending_ships": pending, "alerts": [], "unresolved_notices": [], "source_status": {}}
+    fields = {"oga": ["next_summary", "parsed_override", "persisted_overrides", "cancellations"],
+              "haha": ["hahajima_status", "hahajima_live_rows"]}
+    defaults = {"next_summary": "", "parsed_override": None, "persisted_overrides": [], "cancellations": [],
+                "hahajima_status": {"status": "確認不能", "is_alert": "false"}, "hahajima_live_rows": []}
+    for ship in ("oga", "haha"):
+        selected = data if accepted[ship] else prior
+        for field in fields[ship]: view[field] = selected.get(field, defaults[field])
+        for n in selected.get("alerts") or []:
+            if ship in notice_vessels(n) and n not in view["alerts"]: view["alerts"].append(n)
+        keys = ("ogamaru_next", "ogamaru_info", "ogamaru_blog_feed") if ship == "oga" else ("hahajima_operator", "hahajima_status")
+        for key in keys: view["source_status"][key] = (selected.get("source_status") or {}).get(key, "unconfirmed")
+        view[ship + "_confirmed_iso"] = data.get("updated_iso") if accepted[ship] else prior.get(ship + "_confirmed_iso")
+    # A confirmed cancellation remains actionable even while another change is pending.
+    if not accepted["oga"]:
+        cancellations = {(r["target_date"], r["type"]): r for r in view["cancellations"]}
+        for r in data.get("cancellations") or []:
+            cancellations[(r["target_date"], r["type"])] = r
+        view["cancellations"] = list(cancellations.values())
+    if not accepted["haha"]:
+        cancelled = [r for r in data.get("hahajima_live_rows") or [] if r.get("cancelled") and r.get("target_date") == today]
+        if cancelled:
+            replaced = {r["direction"] for r in cancelled}
+            retained = [r for r in view["hahajima_live_rows"] if r.get("target_date") == today and r.get("direction") not in replaced]
+            view["hahajima_live_rows"] = retained + cancelled
+            view["hahajima_status"] = summarize_hahajima(retained + cancelled, {}, False, {}, now)
+    # Missing information never advances the timestamp shown to the user.
+    stamps = [view.get(s + "_confirmed_iso") for s in ("oga", "haha")]
+    view["confirmed_updated_iso"] = (prior.get("confirmed_updated_iso") if pending else min(stamps) if all(stamps) else None)
+    return view
+
+
 def compute_fingerprint(data: Dict[str, Any]) -> str:
     comparable = {
         "next_summary": data.get("next_summary"),
@@ -677,6 +772,7 @@ def main() -> int:
     existing_history = []
     existing_cancellations = []
     previous_haha = {}
+    prev_data = {}
     if out_path.exists():
         try:
             prev_data = json.loads(out_path.read_text(encoding="utf-8"))
@@ -774,6 +870,7 @@ def main() -> int:
         "source_status": source_status,
         "sources": SOURCES,
     }
+    new_data["confirmed_view"] = confirmed_presentation(new_data, prev_data, now_jst)
     new_fingerprint = compute_fingerprint(new_data)
     new_data["fingerprint"] = new_fingerprint
 
