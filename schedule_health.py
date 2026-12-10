@@ -65,7 +65,7 @@ def inspect_snapshot(data, now, prefix="公開"):
     sources = data.get("source_status")
     rows = data.get("hahajima_live_rows")
     h = data.get("hahajima_status")
-    if (data.get("schema_version") != 2 or data.get("notice_schema") != 1
+    if (data.get("schema_version") != 2 or data.get("notice_schema") not in (1, 2)
             or not isinstance(sources, dict) or not isinstance(rows, list)
             or not isinstance(h, dict)
             or any(not isinstance(data.get(k), list) for k in
