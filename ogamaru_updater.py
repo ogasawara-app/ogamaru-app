@@ -923,7 +923,7 @@ def main() -> int:
     source_status["ogamaru_blog_feed"] = blog_debug
 
     info_items += blog_items
-    alerts, unresolved, past = classify_notices(info_items, now_jst)
+    alerts, unresolved, _ = classify_notices(info_items, now_jst)
     updates = extract_schedule_updates(next_summary, now_jst) if source_status["ogamaru_next"] == "ok" else []
     parsed_override = extract_schedule_override(next_summary, now_jst) if updates else None
     # Preserve explicitly cancelled events across source failures; only an explicit
@@ -942,7 +942,6 @@ def main() -> int:
         "updated_iso": now_jst.isoformat(),
         "next_summary": next_summary,
         "alerts": alerts,
-        "recent_info": info_items,
         "hahajima_status": haha_status,
         "hahajima_live_rows": operator_rows,
         "parsed_override": parsed_override,
@@ -958,7 +957,7 @@ def main() -> int:
     temp_path = out_path.with_suffix(out_path.suffix + ".tmp")
     temp_path.write_text(json.dumps(new_data, ensure_ascii=False, indent=2), encoding="utf-8")
     temp_path.replace(out_path)
-    print(f"[INFO] {out_path} を保存しました (changed={changed}, alerts={len(alerts)}, blog={len(blog_items)}, haha={haha_status['status']})")
+    print(f"[INFO] {out_path} を保存しました (changed={changed}, alerts={len(alerts)}, blog={len(blog_items)}, haha={new_data['hahajima_status']['status']})")
 
     if changed and (alerts or prev_fingerprint is not None):
         msg = build_notification_text(new_data)
