@@ -106,8 +106,8 @@
       "notice_state": "past_target"
     }
   ],
-  "updated_at": "2026-12-10 16:54 JST",
-  "updated_iso": "2026-12-10T16:54:21.537537+09:00",
+  "updated_at": "2026-12-10 18:50 JST",
+  "updated_iso": "2026-12-10T18:50:17.093795+09:00",
   "next_summary": "次のおがさわら丸の運航は、12/10(木) 東京 11時00分発、12/14(月) 父島 15時00分発 の予定です。ご乗船をお待ちしております。",
   "alerts": [],
   "recent_info": [
@@ -360,7 +360,7 @@
       }
     ],
     "cancellations": [],
-    "oga_confirmed_iso": "2026-12-10T16:54:21.537537+09:00",
+    "oga_confirmed_iso": "2026-12-10T18:50:17.093795+09:00",
     "hahajima_status": {
       "target_date": "2026-12-10",
       "source_url": "https://www.tokaikisen.co.jp/schedule/",
@@ -394,8 +394,8 @@
         "source_url": "https://www.tokaikisen.co.jp/schedule/"
       }
     ],
-    "haha_confirmed_iso": "2026-12-10T16:54:21.537537+09:00",
-    "confirmed_updated_iso": "2026-12-10T16:54:21.537537+09:00"
+    "haha_confirmed_iso": "2026-12-10T18:50:17.093795+09:00",
+    "confirmed_updated_iso": "2026-12-10T18:50:17.093795+09:00"
   },
   "fingerprint": "563b2de75d2294a23b40d33280203976c687b9c81674712b5935aea39eaff010"
 }
