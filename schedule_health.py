@@ -57,11 +57,12 @@ def inspect_snapshot(data, now, prefix="公開"):
             slots = [local.replace(hour=h, minute=0, second=0, microsecond=0) for h in UPDATE_HOURS]
             slots += [slot - timedelta(days=1) for slot in slots]
             due = max(slot for slot in slots if slot <= local)
-            if updated < due:
-                if local >= due + timedelta(minutes=STALE_MINUTES):
-                    err("stale", "予定更新時刻から60分以上、更新を確認できません。")
-                else:
-                    warn("delayed", "予定された更新を待っています。")
+            overdue = max(slot for slot in slots if slot + timedelta(minutes=STALE_MINUTES) <= local)
+            # A newly due run must not hide a missed earlier update during its grace period.
+            if updated < overdue:
+                err("stale", "予定更新時刻から60分以上、更新を確認できません。")
+            elif updated < due:
+                warn("delayed", "予定された更新を待っています。")
     sources = data.get("source_status")
     rows = data.get("hahajima_live_rows")
     h = data.get("hahajima_status")

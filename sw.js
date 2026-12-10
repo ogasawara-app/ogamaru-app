@@ -13,6 +13,9 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const dataCache = await caches.open(DATA_CACHE);
+    for (const request of await dataCache.keys()) {
+      if (new URL(request.url).pathname.endsWith('/schedule_history.csv')) await dataCache.delete(request);
+    }
     const shellCache = await caches.open(CACHE_NAME);
     const keys = (await caches.keys()).filter(key => key.startsWith('ogamaru-app-')).sort((a,b)=>Number(b.match(/v(\d+)$/)?.[1]||0)-Number(a.match(/v(\d+)$/)?.[1]||0));
     for (const key of keys) {
@@ -48,6 +51,10 @@ self.addEventListener('fetch', event => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin && !EXTERNAL.includes(url.href)) return;
+  if (url.origin === self.location.origin && url.pathname.endsWith('/schedule_history.csv')) {
+    event.respondWith(Promise.resolve(new Response('Gone', {status:410})));
+    return;
+  }
   // Never answer release verification with a cached HTML response.
   if (url.origin === self.location.origin && /\/index\.html$/.test(url.pathname) && url.searchParams.get('app-update-check') === '1') return;
   const isData = /\/(schedule_data\.json)$/.test(url.pathname);

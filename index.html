@@ -1081,7 +1081,7 @@
       const body=String(n.body||'').normalize('NFKC');
       const time='(?:(午前|午後)\\s*)?(\\d{1,2})(?::|時)\\s*(\\d{2})分?';
       const pair=body.match(new RegExp(port+'発(?:時刻)?\\s*を\\s*'+time+'\\s*\\(\\s*'+dest+'着\\s*'+time+'\\s*\\)\\s*(?:に|へ)'));
-      if(!pair&&!n.new_arrival)return null;
+      if(n.direction ? !n.new_arrival : !pair)return null;
       const minutes=(amp,h,m)=>{
         let hour=Number(h),minute=Number(m);
         if(amp&&(hour<1||hour>12))return null;
@@ -1755,7 +1755,7 @@
       if(!hahaObj || hahaObj.is_alert!=='true' || noticeShip(n)!=='haha')return false;
       const dates=n.target_dates||[];
       if(dates.length!==1||dates[0]!==today)return false;
-      const direction=String(n.title||'').match(/(父島|母島)発(?:時刻)?変更/);
+      const direction=n.direction?[null,n.direction==='out'?'父島':'母島']:String(n.title||'').match(/(父島|母島)発(?:時刻)?変更/);
       if(!direction)return false;
       const rows=hahaLiveRows(today).filter(r=>r.is_alert && r.direction===(direction[1]==='父島'?'out':'back'));
       // Suppress only a matching direction AND departure time, not a
@@ -2530,11 +2530,12 @@
           for (const field of ['cancelled','is_alert','scheduled_rest']) {
             if (row[field] != null && typeof row[field] !== 'boolean') return false;
           }
-          for (const field of ['title','body','status','remarks','target_date','departure','type','new_time']) {
+          for (const field of ['title','body','status','remarks','target_date','departure','type','new_time','vessel','direction','kind','new_departure','old_departure','new_arrival']) {
             if (row[field] != null && typeof row[field] !== 'string') return false;
           }
         }
       }
+      if (data.next_warning != null && typeof data.next_warning !== 'boolean') return false;
       if (data.confirmed_view != null) {
         const v=data.confirmed_view;
         if(!object(v)||v.confirmation_schema!==1||!object(v.source_status)||!Array.isArray(v.pending_ships)||v.pending_ships.some(x=>!['oga','haha'].includes(x)))return false;

@@ -99,6 +99,7 @@ async function retentionTests(){
   const external='https://cdn.tailwindcss.com/3.4.17';
   const cacheFor=key=>({
     keys:async()=>[...entries.get(key).keys()].map(url=>new Request(url)),
+    delete:async req=>entries.get(key).delete(typeof req==='string'?req:req.url),
     match:async req=>entries.get(key).get(typeof req==='string'?req:req.url)?.clone(),
     put:async(req,res)=>{if(failCopy&&key==='ogacale-data-v1')throw Error('quota');entries.get(key).set(typeof req==='string'?req:req.url,res.clone());}
   });
@@ -112,10 +113,14 @@ async function retentionTests(){
   const stamp=date=>new Response(JSON.stringify({updated_iso:date,alerts:[]}));
   const activate=()=>{let p;handlers.activate({waitUntil:x=>p=x});return p;};
   const read=()=>{let p;handlers.fetch({request:new Request(schedule+'?t=1'),respondWith:x=>p=x});return p;};
+  entries.set('ogacale-data-v1',new Map([['https://example.org/app/schedule_history.csv',new Response('retired history')]]));
   entries.set('ogamaru-app-v48',new Map([[schedule,stamp('2026-12-01T00:00:00Z')]]));
   entries.set('ogamaru-app-v49',new Map([[schedule,stamp('2026-12-02T00:00:00Z')],[external,new Response('cached-css')]]));
   await activate();
   assert.equal(entries.has('ogamaru-app-v49'),false);
+  assert.equal(await cacheFor('ogacale-data-v1').match('https://example.org/app/schedule_history.csv'),undefined);
+  let gone;handlers.fetch({request:new Request('https://example.org/app/schedule_history.csv'),respondWith:p=>gone=p});
+  assert.equal((await gone).status,410);
   let response=await read();assert.equal(response.headers.get('X-Ogamaru-Offline'),'1');assert.equal((await response.json()).updated_iso,'2026-12-02T00:00:00Z');
   assert.equal(await (await cacheFor(version).match(external)).text(),'cached-css');
   // A later application release keeps the independent data cache intact.
