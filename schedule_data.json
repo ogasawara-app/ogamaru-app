@@ -106,8 +106,8 @@
       "notice_state": "past_target"
     }
   ],
-  "updated_at": "2026-12-10 08:44 JST",
-  "updated_iso": "2026-12-10T08:44:50.172615+09:00",
+  "updated_at": "2026-12-10 09:48 JST",
+  "updated_iso": "2026-12-10T09:48:55.613972+09:00",
   "next_summary": "次のおがさわら丸の運航は、12/10(木) 東京 11時00分発、12/14(月) 父島 15時00分発 の予定です。ご乗船をお待ちしております。",
   "alerts": [],
   "recent_info": [
@@ -262,7 +262,7 @@
   "hahajima_status": {
     "target_date": "2026-12-10",
     "source_url": "https://www.tokaikisen.co.jp/schedule/",
-    "published_at": "2026-12-10T08:35:00+09:00",
+    "published_at": "2026-12-10T09:27:00+09:00",
     "status": "通常運航",
     "is_alert": "false"
   },
@@ -276,7 +276,7 @@
       "scheduled_rest": false,
       "status": "就航",
       "remarks": "",
-      "published_at": "2026-12-10T08:35:00+09:00",
+      "published_at": "2026-12-10T09:27:00+09:00",
       "source_url": "https://www.tokaikisen.co.jp/schedule/"
     },
     {
@@ -288,7 +288,7 @@
       "scheduled_rest": false,
       "status": "就航",
       "remarks": "",
-      "published_at": "2026-12-10T08:35:00+09:00",
+      "published_at": "2026-12-10T09:27:00+09:00",
       "source_url": "https://www.tokaikisen.co.jp/schedule/"
     }
   ],
@@ -360,11 +360,11 @@
       }
     ],
     "cancellations": [],
-    "oga_confirmed_iso": "2026-12-10T08:44:50.172615+09:00",
+    "oga_confirmed_iso": "2026-12-10T09:48:55.613972+09:00",
     "hahajima_status": {
       "target_date": "2026-12-10",
       "source_url": "https://www.tokaikisen.co.jp/schedule/",
-      "published_at": "2026-12-10T08:35:00+09:00",
+      "published_at": "2026-12-10T09:27:00+09:00",
       "status": "通常運航",
       "is_alert": "false"
     },
@@ -378,7 +378,7 @@
         "scheduled_rest": false,
         "status": "就航",
         "remarks": "",
-        "published_at": "2026-12-10T08:35:00+09:00",
+        "published_at": "2026-12-10T09:27:00+09:00",
         "source_url": "https://www.tokaikisen.co.jp/schedule/"
       },
       {
@@ -390,12 +390,12 @@
         "scheduled_rest": false,
         "status": "就航",
         "remarks": "",
-        "published_at": "2026-12-10T08:35:00+09:00",
+        "published_at": "2026-12-10T09:27:00+09:00",
         "source_url": "https://www.tokaikisen.co.jp/schedule/"
       }
     ],
-    "haha_confirmed_iso": "2026-12-10T08:44:50.172615+09:00",
-    "confirmed_updated_iso": "2026-12-10T08:44:50.172615+09:00"
+    "haha_confirmed_iso": "2026-12-10T09:48:55.613972+09:00",
+    "confirmed_updated_iso": "2026-12-10T09:48:55.613972+09:00"
   },
-  "fingerprint": "0ce05caa777f0f72fade200f519da1315db3474800497dedbf90f3c0a38c13a7"
+  "fingerprint": "380e15c31bded0288eb1c999b303856e11674205bd7758ac6d88d2c846ba9c8f"
 }
