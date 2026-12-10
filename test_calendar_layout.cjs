@@ -3,8 +3,32 @@ const {chromium}=require('playwright');
 const testUrl=process.env.OGACALE_TEST_URL || 'http://127.0.0.1:8765';
 const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
 (async()=>{
-  const browser=await chromium.launch({...(channel ? {channel} : {}),headless:true,args:['--no-sandbox']});
+  const browser=await chromium.launch({...(process.env.OGACALE_BROWSER_EXECUTABLE ? {executablePath:process.env.OGACALE_BROWSER_EXECUTABLE} : channel ? {channel} : {}),headless:true,args:['--no-sandbox']});
   try {
+    // Exercise the exact Python serializer output in Chrome, including the expiry boundary.
+    const minimal=JSON.parse(require('node:child_process').execFileSync('python',['test_source_minimization.py'],{encoding:'utf8'}));
+    const mc=await browser.newContext({viewport:{width:390,height:740},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+    await mc.route('**/schedule_data.json?*', route=>route.fulfill({json:minimal}));
+    const mp=await mc.newPage();
+    const minimalErrors=[];mp.on('pageerror',e=>minimalErrors.push(e.message));
+    await mp.clock.setFixedTime(new Date('2026-11-30T14:59:00+09:00'));
+    await mp.goto(testUrl+'/index.html',{waitUntil:'domcontentloaded'});
+    await mp.evaluate(()=>syncScheduleData());
+    assert.equal(await mp.evaluate(()=>state.liveData.notice_schema),2);
+    await mp.evaluate(()=>switchTab('changes'));
+    let changes=await mp.locator('#changesFeed').innerText();
+    assert.ok(changes.includes('父島発'));
+    assert.ok(!changes.includes('母島発'));
+    assert.ok(!changes.includes('保存禁止'));
+    assert.equal(await mp.evaluate(()=>coveredHahaNotice(currentNotices()[0],hahaLiveStatus(),getTodayStr())),true);
+    await mp.clock.setFixedTime(new Date('2026-11-30T15:00:00+09:00'));
+    await mp.evaluate(()=>renderChanges());
+    assert.equal(await mp.evaluate(()=>currentNotices().length),0);
+    assert.equal(await mp.evaluate(()=>hahaDisplayAlert().is_alert),'false');
+    assert.ok(!(await mp.locator('#changesFeed').innerText()).includes('父島発'));
+    assert.deepEqual(minimalErrors,[]);
+    await mc.close();
+    console.log('Chrome minimized snapshot, changed-direction display and two-hour expiry passed');
     const entry=await browser.newContext({viewport:{width:390,height:740},isMobile:true,hasTouch:true});
     const ep=await entry.newPage();
     await ep.goto(testUrl+'/index.html?install=1',{waitUntil:'domcontentloaded'});

@@ -2,7 +2,7 @@ name: Update Ogasawara Schedule
 
 on:
   schedule:
-    - cron: '2-57/5 * * * *'
+    - cron: '0 1,5,9,21 * * *'
   workflow_dispatch:
   pull_request:
     branches: [main]
@@ -15,6 +15,9 @@ on:
       - 'test_resilience.cjs'
       - 'test_calendar_layout.cjs'
       - 'test_regressions.py'
+      - 'test_source_minimization.py'
+      - 'test_source_minimization.cjs'
+      - 'scripts/minimize_snapshot.py'
       - 'sw.js'
       - '.github/workflows/update.yml'
       - 'scripts/push_schedule.sh'
@@ -69,28 +72,13 @@ jobs:
           npm install --no-save --no-package-lock playwright
           bash scripts/check.sh browser
 
-      - name: Probe official Hahajima source (read-only)
-        if: github.event_name == 'pull_request'
-        continue-on-error: true
-        run: |
-          python - <<'PY'
-          import json
-          from datetime import datetime
-          from ogamaru_updater import JST, SOURCES, fetch_html, parse_hahajima_operator
-          now = datetime.now(JST)
-          rows = parse_hahajima_operator(fetch_html(SOURCES["hahajima_operator"]), now)
-          print(json.dumps({"checked_at": now.isoformat(), "rows": rows}, ensure_ascii=False, indent=2))
-          if not rows:
-              raise SystemExit("No current dated Hahajima rows confirmed")
-          PY
-
       - name: Fetch latest official schedule
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name == 'schedule'
         env:
           LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
           WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
         run: python ogamaru_updater.py
 
       - name: Commit and push if changed
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name == 'schedule'
         run: bash scripts/push_schedule.sh

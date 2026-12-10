@@ -1,233 +1,33 @@
 {
   "schema_version": 2,
-  "cancellations": [],
-  "notice_schema": 1,
-  "unresolved_notices": [],
-  "notice_history": [],
-  "updated_at": "2026-12-11 05:36 JST",
-  "updated_iso": "2026-12-11T05:36:18.381941+09:00",
-  "next_summary": "次のおがさわら丸の運航は、12/10(木) 東京 11時00分発、12/14(月) 父島 15時00分発 の予定です。ご乗船をお待ちしております。",
+  "updated_at": "2026-12-11 06:04 JST",
+  "updated_iso": "2026-12-11T06:04:11.714538+09:00",
+  "notice_schema": 2,
+  "next_warning": false,
   "alerts": [],
-  "recent_info": [
-    {
-      "title": "船内キャッシュレス決済サービス開始のご案内",
-      "url": "https://www.ogasawarakaiun.co.jp/info/?p=13656",
-      "body": "",
-      "published_date": null,
-      "source": "official_info",
-      "is_alert": false,
-      "matched_keywords": []
-    },
-    {
-      "title": "【空き状況のお知らせ】1月ご予約受付中！～おがまるパック空室状況～（12月1日 16:00時点）",
-      "url": "https://www.ogasawarakaiun.co.jp/info/?p=13647",
-      "body": "",
-      "published_date": null,
-      "source": "official_info",
-      "is_alert": false,
-      "matched_keywords": []
-    },
-    {
-      "title": "1便（2026.12.22発）限定プラン！謝恩ツアー小笠原５泊６日",
-      "url": "https://www.ogasawarakaiun.co.jp/info/?p=13627",
-      "body": "",
-      "published_date": null,
-      "source": "official_info",
-      "is_alert": false,
-      "matched_keywords": []
-    },
-    {
-      "title": "【速報】2027年7～12月おがさわら丸時刻表（10/8発表）",
-      "url": "https://www.ogasawarakaiun.co.jp/info/?p=13584",
-      "body": "",
-      "published_date": null,
-      "source": "official_info",
-      "is_alert": false,
-      "matched_keywords": []
-    },
-    {
-      "title": "〖2026年12月実施〗ガイドと歩くぶらり森 小笠原6日間",
-      "url": "https://www.ogasawarakaiun.co.jp/info/?p=13534",
-      "body": "",
-      "published_date": null,
-      "source": "official_info",
-      "is_alert": false,
-      "matched_keywords": []
-    },
-    {
-      "title": "〖2026年10月～2027年1月毎便実施〗小笠原優雅旅～ホテルホライズンで楽しむ5泊6日の旅～",
-      "url": "https://www.ogasawarakaiun.co.jp/info/?p=13429",
-      "body": "",
-      "published_date": null,
-      "source": "official_info",
-      "is_alert": false,
-      "matched_keywords": []
-    },
-    {
-      "title": "〖2026年11･12月実施〗カカオを味わう。唯一無二の母島旅",
-      "url": "https://www.ogasawarakaiun.co.jp/info/?p=13428",
-      "body": "",
-      "published_date": null,
-      "source": "official_info",
-      "is_alert": false,
-      "matched_keywords": []
-    },
-    {
-      "title": "〖2026年11･12月実施〗おとな女子旅を楽しむ～癒しの小笠原～",
-      "url": "https://www.ogasawarakaiun.co.jp/info/?p=13425",
-      "body": "",
-      "published_date": null,
-      "source": "official_info",
-      "is_alert": false,
-      "matched_keywords": []
-    },
-    {
-      "title": "〖2026年10･11･12月実施〗歴史探訪と感動の小笠原6日間",
-      "url": "https://www.ogasawarakaiun.co.jp/info/?p=13427",
-      "body": "",
-      "published_date": null,
-      "source": "official_info",
-      "is_alert": false,
-      "matched_keywords": []
-    },
-    {
-      "title": "〖2026年10月～毎便実施〗小笠原ロングバケーション",
-      "url": "https://www.ogasawarakaiun.co.jp/info/?p=13424",
-      "body": "",
-      "published_date": null,
-      "source": "official_info",
-      "is_alert": false,
-      "matched_keywords": []
-    },
-    {
-      "title": "船内キャッシュレス決済サービス開始（12/4）",
-      "url": "http://blog.livedoor.jp/ogasawarakaiun/archives/1083867773.html",
-      "body": "おがさわら丸は12月4日(金)東京発便より、船内でキャッシュレスサービスを開始いたします。これに伴い父島営業所に設置しておりましたスイカチャージ機は12月1日をもって撤去いたしました。今までご利用ありがとうございました。詳しくは当社ホームページ　「お知らせ・新着...",
-      "published_date": "2026-12-01",
-      "modified_date": "2026-12-04",
-      "source": "official_blog",
-      "is_alert": false,
-      "matched_keywords": []
-    },
-    {
-      "title": "11月30日(月)ははじま丸の父島発時刻変更について",
-      "url": "http://blog.livedoor.jp/ogasawarakaiun/archives/1083867378.html",
-      "body": "11月30日(月)のははじま丸は海上模様が悪いため、父島発を午前11時00分（母島着午後1時00分）に遅らせて運航いたします。折返し母島発は午後2時00分（父島着午後4時）で変更はありません。ご不便をおかけいたしますがよろしくお願いいたします。",
-      "published_date": "2026-11-30",
-      "modified_date": "2026-11-30",
-      "source": "official_blog",
-      "is_alert": true,
-      "matched_keywords": [
-        "変更"
-      ]
-    },
-    {
-      "title": "11月29日(日)ははじま丸の母島発時刻変更について",
-      "url": "http://blog.livedoor.jp/ogasawarakaiun/archives/1083867016.html",
-      "body": "11月29日(日)のははじま丸は、午後からの海上不良が見込まれるため、母島発14時00分を12時00分に早めて運航いたします。（父島着：14時00分）母島12：00発→父島14：00着　2時間の早発お乗り遅れのにご注意ください。ご不便をおかけいたしますが、よろしくお願いいたします。...",
-      "published_date": "2026-11-29",
-      "modified_date": "2026-11-29",
-      "source": "official_blog",
-      "is_alert": true,
-      "matched_keywords": [
-        "変更"
-      ]
-    },
-    {
-      "title": "11月24日～27日は休業となります（父島営業所）",
-      "url": "http://blog.livedoor.jp/ogasawarakaiun/archives/1083864970.html",
-      "body": "父島営業所は11月24日～27日までの間、予定通り休業とさせていただきます。ご不便をおかけいたしますが、何卒宜しくお願いいたします。休業明け28日（おがさわら丸入港日）は午前9時から営業いたします。",
-      "published_date": "2026-11-22",
-      "modified_date": "2026-11-22",
-      "source": "official_blog",
-      "is_alert": false,
-      "matched_keywords": []
-    },
-    {
-      "title": "台風32号によるおがさわら丸、ははじま丸の運航変更において",
-      "url": "http://blog.livedoor.jp/ogasawarakaiun/archives/1083860732.html",
-      "body": "台風32号の影響により、おがさわら丸・ははじま丸は次のとおり運航を変更させていただきます。おがさわら丸　　変更後　11月10日(火)14:00父島発（1日と1時間早発）　　　　　　※父島発が通常より1時間早い午後2時となりますのでご注意ください。　　　　　　※なお、海上模...",
-      "published_date": "2026-11-09",
-      "modified_date": "2026-11-09",
-      "source": "official_blog",
-      "is_alert": true,
-      "matched_keywords": [
-        "変更",
-        "台風"
-      ]
-    }
-  ],
-  "hahajima_status": {
-    "target_date": "2026-12-11",
-    "source_url": "https://www.tokaikisen.co.jp/schedule/",
-    "published_at": null,
-    "status": "確認不能",
-    "is_alert": "false"
-  },
-  "hahajima_live_rows": [],
-  "parsed_override": null,
+  "unresolved_notices": [],
   "persisted_overrides": [
-    {
-      "target_date": "2026-12-01",
-      "type": "dep",
-      "new_time": "15:00"
-    },
-    {
-      "target_date": "2026-12-08",
-      "type": "dep",
-      "new_time": "15:00"
-    },
     {
       "target_date": "2026-12-14",
       "type": "dep",
       "new_time": "15:00"
     }
   ],
-  "source_status": {
-    "ogamaru_next": "ok",
-    "ogamaru_info": "ok",
-    "hahajima_status": "stale_or_uncertain",
-    "hahajima_operator": "stale_or_uncertain",
-    "ogamaru_blog_feed": "ogamaru_blog_feed_http: ok (5 items)"
-  },
-  "sources": {
-    "ogamaru_info": "https://www.ogasawarakaiun.co.jp/info/",
-    "ogamaru_next": "https://www.ogasawarakaiun.co.jp/info/?page_id=9",
-    "ogamaru_blog_feed": "https://blog.livedoor.jp/ogasawarakaiun/atom.xml",
-    "ogamaru_blog_feed_http": "http://blog.livedoor.jp/ogasawarakaiun/atom.xml",
-    "ogamaru_blog": "https://blog.livedoor.jp/ogasawarakaiun/",
-    "ogamaru_service": "https://www.ogasawarakaiun.co.jp/service/",
-    "hahajima_service": "https://www.ogasawarakaiun.co.jp/service/hahajima.html",
-    "hahajima_status": "https://www.islandaccess.metro.tokyo.lg.jp/traffic/hahajima/",
-    "hahajima_operator": "https://www.tokaikisen.co.jp/schedule/"
-  },
+  "cancellations": [],
+  "parsed_override": null,
   "confirmed_view": {
     "confirmation_schema": 1,
     "pending_ships": [
       "haha"
     ],
+    "confirmed_updated_iso": "2026-12-10T23:46:36.483877+09:00",
+    "oga_confirmed_iso": "2026-12-11T06:04:11.714538+09:00",
+    "haha_confirmed_iso": "2026-12-10T23:46:36.483877+09:00",
+    "notice_schema": 2,
+    "next_warning": false,
     "alerts": [],
     "unresolved_notices": [],
-    "source_status": {
-      "ogamaru_next": "ok",
-      "ogamaru_info": "ok",
-      "ogamaru_blog_feed": "ogamaru_blog_feed_http: ok (5 items)",
-      "hahajima_operator": "ok",
-      "hahajima_status": "ok"
-    },
-    "next_summary": "次のおがさわら丸の運航は、12/10(木) 東京 11時00分発、12/14(月) 父島 15時00分発 の予定です。ご乗船をお待ちしております。",
-    "parsed_override": null,
     "persisted_overrides": [
-      {
-        "target_date": "2026-12-01",
-        "type": "dep",
-        "new_time": "15:00"
-      },
-      {
-        "target_date": "2026-12-08",
-        "type": "dep",
-        "new_time": "15:00"
-      },
       {
         "target_date": "2026-12-14",
         "type": "dep",
@@ -235,42 +35,34 @@
       }
     ],
     "cancellations": [],
-    "oga_confirmed_iso": "2026-12-11T05:36:18.381941+09:00",
-    "hahajima_status": {
-      "target_date": "2026-12-10",
-      "source_url": "https://www.tokaikisen.co.jp/schedule/",
-      "published_at": "2026-12-10T16:29:00+09:00",
-      "status": "通常運航",
-      "is_alert": "false"
+    "parsed_override": null,
+    "source_status": {
+      "ogamaru_next": "ok",
+      "ogamaru_info": "ok",
+      "ogamaru_blog_feed": "ogamaru_blog_feed_http: ok (5 items)",
+      "hahajima_operator": "ok",
+      "hahajima_status": "ok"
     },
-    "hahajima_live_rows": [
-      {
-        "target_date": "2026-12-10",
-        "direction": "out",
-        "departure": "07:30",
-        "cancelled": false,
-        "is_alert": false,
-        "scheduled_rest": false,
-        "status": "就航",
-        "remarks": "",
-        "published_at": "2026-12-10T16:29:00+09:00",
-        "source_url": "https://www.tokaikisen.co.jp/schedule/"
-      },
-      {
-        "target_date": "2026-12-10",
-        "direction": "back",
-        "departure": "14:00",
-        "cancelled": false,
-        "is_alert": false,
-        "scheduled_rest": false,
-        "status": "就航",
-        "remarks": "",
-        "published_at": "2026-12-10T16:29:00+09:00",
-        "source_url": "https://www.tokaikisen.co.jp/schedule/"
-      }
-    ],
-    "haha_confirmed_iso": "2026-12-10T23:46:36.483877+09:00",
-    "confirmed_updated_iso": "2026-12-10T23:46:36.483877+09:00"
+    "hahajima_live_rows": [],
+    "hahajima_status": {
+      "is_alert": "false",
+      "status": "確認不能"
+    }
   },
-  "fingerprint": "2a12a16e20214a59762222dd97fba57b66d24e0d52a76ed986d069acc5918161"
+  "source_status": {
+    "ogamaru_next": "ok",
+    "ogamaru_info": "ok",
+    "hahajima_status": "stale_or_uncertain",
+    "hahajima_operator": "stale_or_uncertain",
+    "ogamaru_blog_feed": "ogamaru_blog_feed_http: ok (5 items)"
+  },
+  "hahajima_live_rows": [],
+  "hahajima_status": {
+    "target_date": "2026-12-11",
+    "source_url": "https://www.tokaikisen.co.jp/schedule/",
+    "published_at": null,
+    "is_alert": "false",
+    "status": "確認不能"
+  },
+  "fingerprint": "3bedf167f98a53b16f82a1d96844f0b9e70cd61278fe967e24e0bdfeed9a884c"
 }

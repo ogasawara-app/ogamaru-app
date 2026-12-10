@@ -9,12 +9,13 @@ case "$mode" in
 esac
 if [[ "$mode" == frontend || "$mode" == all || "$mode" == full ]]; then
   node test_frontend.cjs
+  node test_source_minimization.cjs
   node test_resilience.cjs
   node --check sw.js
 fi
 if [[ "$mode" == backend || "$mode" == all || "$mode" == full ]]; then
   python ogamaru_updater.py --test
-  python -m unittest test_regressions.py test_push_schedule.py test_schedule_health.py test_maintenance.py
+  python -m unittest test_regressions.py test_push_schedule.py test_schedule_health.py test_maintenance.py test_source_minimization.py
 fi
 
 if [[ "$mode" == browser || "$mode" == full ]]; then

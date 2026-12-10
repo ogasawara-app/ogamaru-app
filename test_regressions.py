@@ -39,7 +39,7 @@ class RegressionTests(unittest.TestCase):
         import sys
         with TemporaryDirectory() as tmp:
             output = Path(tmp)/'schedule.json'
-            with patch.object(updater,'fetch_html',side_effect=URLError('test')), patch.object(updater,'HISTORY_CSV',Path(tmp)/'history.csv'), patch.object(sys,'argv',['updater','--output',str(output)]), patch.dict(os.environ, {'LINE_CHANNEL_ACCESS_TOKEN':'','WEBHOOK_URL':''}):
+            with patch.object(updater,'fetch_html',side_effect=URLError('test')), patch.object(sys,'argv',['updater','--output',str(output)]), patch.dict(os.environ, {'LINE_CHANNEL_ACCESS_TOKEN':'','WEBHOOK_URL':''}):
                 self.assertEqual(updater.main(),0)
             data=json.loads(output.read_text())
             self.assertNotEqual(data['source_status']['ogamaru_next'],'ok')
@@ -103,9 +103,6 @@ class NoticeTests(unittest.TestCase):
         items,err = parse_ogamaru_blog_atom(xml)
         self.assertIsNone(err); self.assertEqual(items[0]['published_date'],'2026-11-09'); self.assertEqual(items[0]['modified_date'],'2026-11-28')
         self.assertEqual(len(classify_notices(items,NOW)[2]),1)
-    def test_history_deduplicates(self):
-        past = classify_notices([self.item('11月10日の父島出港便は欠航です。')],NOW)[2]
-        self.assertEqual(len(merge_notice_history(past,past,'2026-11-28')),1)
 
 class RangeTests(unittest.TestCase):
     item = NoticeTests.item

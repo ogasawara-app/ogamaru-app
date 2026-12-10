@@ -9,8 +9,8 @@ from urllib.request import Request, urlopen
 
 JST = timezone(timedelta(hours=9))
 PUBLIC_URL = "https://ogasawara-app.github.io/ogamaru-app/schedule_data.json"
-STALE_MINUTES = 120
-DISPLAY_STALE_MINUTES = 65
+UPDATE_HOURS = (6, 10, 14, 18)
+STALE_MINUTES = 60
 DEPLOY_LAG_MINUTES = 20
 TIME_RE = re.compile(r"^(?:[01]?\d|2[0-3]):[0-5]\d$")
 BLOG_OK = re.compile(r"ogamaru_blog_feed(?:_http)?: ok \([1-9]\d* items\)")
@@ -52,14 +52,21 @@ def inspect_snapshot(data, now, prefix="公開"):
         age = (now - updated).total_seconds() / 60
         if age < -5:
             err("future_timestamp", "最終更新日時が未来になっています。")
-        elif age > STALE_MINUTES:
-            err("stale", "運航データが120分以上更新されていません。")
-        elif age > DISPLAY_STALE_MINUTES:
-            warn("delayed", "更新が65分以上遅れています。")
+        else:
+            local = now.astimezone(JST)
+            slots = [local.replace(hour=h, minute=0, second=0, microsecond=0) for h in UPDATE_HOURS]
+            slots += [slot - timedelta(days=1) for slot in slots]
+            due = max(slot for slot in slots if slot <= local)
+            overdue = max(slot for slot in slots if slot + timedelta(minutes=STALE_MINUTES) <= local)
+            # A newly due run must not hide a missed earlier update during its grace period.
+            if updated < overdue:
+                err("stale", "予定更新時刻から60分以上、更新を確認できません。")
+            elif updated < due:
+                warn("delayed", "予定された更新を待っています。")
     sources = data.get("source_status")
     rows = data.get("hahajima_live_rows")
     h = data.get("hahajima_status")
-    if (data.get("schema_version") != 2 or data.get("notice_schema") != 1
+    if (data.get("schema_version") != 2 or data.get("notice_schema") not in (1, 2)
             or not isinstance(sources, dict) or not isinstance(rows, list)
             or not isinstance(h, dict)
             or any(not isinstance(data.get(k), list) for k in

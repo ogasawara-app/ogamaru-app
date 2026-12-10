@@ -50,7 +50,18 @@ class HealthTests(unittest.TestCase):
         self.assertFalse(e)
         self.assertIn("公開:delayed", w)
         data["updated_iso"] = (NOW - timedelta(minutes=121)).isoformat()
-        self.assertIn("公開:stale", inspect_snapshot(data, NOW)[0])
+        self.assertIn("公開:stale", inspect_snapshot(data, NOW.replace(hour=15, minute=0))[0])
+        data["updated_iso"] = NOW.replace(hour=18, minute=10).isoformat()
+        self.assertNotIn("公開:stale", inspect_snapshot(data, NOW.replace(hour=3, minute=0)+timedelta(days=1))[0])
+
+    def test_missed_previous_slot_stays_stale_during_next_grace(self):
+        data = normal()
+        data['updated_iso'] = NOW.replace(hour=6, minute=5).isoformat()
+        for hour, minute in ((11, 0), (13, 59), (14, 0), (14, 59)):
+            self.assertIn('公開:stale', inspect_snapshot(data, NOW.replace(hour=hour, minute=minute))[0])
+        data['updated_iso'] = NOW.replace(hour=10, minute=5).isoformat()
+        self.assertNotIn('公開:stale', inspect_snapshot(data, NOW.replace(hour=14, minute=59))[0])
+        self.assertIn('公開:stale', inspect_snapshot(data, NOW.replace(hour=15, minute=0))[0])
 
     def test_bad_sources_and_conflict(self):
         data = normal()
@@ -121,7 +132,7 @@ class HealthTests(unittest.TestCase):
         repository = normal()
         public = copy.deepcopy(repository)
         public["updated_iso"] = (NOW - timedelta(minutes=121)).isoformat()
-        report = inspect_pair(public, repository, NOW)
+        report = inspect_pair(public, repository, NOW.replace(hour=15, minute=0))
         self.assertIn("公開:stale", report["errors"])
         self.assertIn("公開:deploy_unverified", report["warnings"])
 
