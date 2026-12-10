@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="68" />
+  <meta name="ogacale-release" content="69" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -612,7 +612,7 @@
         <div class="space-y-1.5 pt-3 border-t border-slate-100">
           <h3 class="font-bold text-slate-900">利用規約・免責事項</h3>
           <p class="text-xs leading-relaxed">
-            本アプリは小笠原海運株式会社・伊豆諸島開発株式会社とは無関係の<strong>非公式アプリ</strong>です。表示される時刻・運航予定の正確性や最新性について保証するものではなく、利用によって生じた損害等について制作者は一切の責任を負いません。実際の乗船・貨物手配の際は、必ず小笠原海運公式サイト等の公式情報をご確認ください。
+            本アプリは<strong>非公式アプリ</strong>です。掲載情報の正確性・最新性を保証するものではありません。実際の乗船・貨物手配の際は、必ず公式情報をご確認ください。
           </p>
           <p class="text-xs leading-relaxed text-slate-500">
             利用状況の把握のため、Cookieを使用しないアクセス解析（Cloudflare Web Analytics）を利用する場合があります。個人を特定する情報は収集しません。
@@ -1044,7 +1044,13 @@
     function dataFresh(ship = null) {
       const data = state.liveData;
       const age = data ? (Date.now() - Date.parse(ship && data.confirmation_schema === 1 ? data[ship+'_confirmed_iso'] : data.updated_iso)) / 60000 : NaN;
-      return state.syncOK && Number.isFinite(age) && age >= -5 && age <= 65;
+      if (!state.syncOK || !Number.isFinite(age) || age < -5) return false;
+      if (data.notice_schema!==2) return age<=65;
+      const now = Date.now(), local = new Date(now+9*3600000);
+      const midnight = Date.UTC(local.getUTCFullYear(),local.getUTCMonth(),local.getUTCDate())-9*3600000;
+      const slots = [6,10,14,18].flatMap(h=>[midnight+h*3600000,midnight+(h-24)*3600000]);
+      const due = Math.max(...slots.filter(t=>t<=now-3600000));
+      return now-age*60000>=due;
     }
     function sourceOK(key) {
       return dataFresh(key.startsWith('ogamaru')?'oga':'haha') && state.liveData.source_status?.[key] === 'ok';
@@ -1069,13 +1075,13 @@
     }
     function completedHahaNotice(n,data=state.liveData,today=getTodayStr(),clock=getJstTimeStr()) {
       if(noticeShip(n)!=='haha'||n.target_dates?.length!==1||n.target_dates[0]!==today||data?.source_status?.hahajima_operator!=='ok'||data?.hahajima_status?.stale)return null;
-      const direction=String(n.title||'').match(/(父島|母島)発(?:時刻)?変更/);
+      const direction=n.direction?[null,n.direction==='out'?'父島':'母島']:String(n.title||'').match(/(父島|母島)発(?:時刻)?変更/);
       if(!direction)return null;
       const port=direction[1], dest=port==='父島'?'母島':'父島';
       const body=String(n.body||'').normalize('NFKC');
       const time='(?:(午前|午後)\\s*)?(\\d{1,2})(?::|時)\\s*(\\d{2})分?';
       const pair=body.match(new RegExp(port+'発(?:時刻)?\\s*を\\s*'+time+'\\s*\\(\\s*'+dest+'着\\s*'+time+'\\s*\\)\\s*(?:に|へ)'));
-      if(!pair)return null;
+      if(!pair&&!n.new_arrival)return null;
       const minutes=(amp,h,m)=>{
         let hour=Number(h),minute=Number(m);
         if(amp&&(hour<1||hour>12))return null;
@@ -1083,7 +1089,7 @@
         if(amp==='午後')hour=hour%12+12;
         return hour<24&&minute<60?hour*60+minute:null;
       };
-      const dep=minutes(...pair.slice(1,4)),arr=minutes(...pair.slice(4,7)),now=hahaTimeMinutes(clock);
+      const dep=n.direction?hahaTimeMinutes(n.new_departure):minutes(...pair.slice(1,4)),arr=n.direction?hahaTimeMinutes(n.new_arrival):minutes(...pair.slice(4,7)),now=hahaTimeMinutes(clock);
       if(dep===null||arr===null||now===null||arr<=dep||now<arr+120)return null;
       const dir=port==='父島'?'out':'back';
       const rows=(data.hahajima_live_rows||[]).filter(r=>r.target_date===today&&r.direction===dir);
@@ -1168,14 +1174,15 @@
         /^ogamaru_blog_feed(?:_http)?: ok \(\d+ items\)$/.test(state.liveData.source_status?.ogamaru_blog_feed || '');
     }
     function currentNotices(data = state.liveData) {
-      if (data?.notice_schema !== 1) return [];
+      if (![1,2].includes(data?.notice_schema)) return [];
       return (data.alerts || []).filter(n => n.target_dates?.some(d => d >= getTodayStr()) && !completedHahaNotice(n,data));
     }
     function unresolvedNotices(data = state.liveData) {
-      return data?.notice_schema === 1 ? (data.unresolved_notices || []) : (data?.alerts || []);
+      return [1,2].includes(data?.notice_schema) ? (data.unresolved_notices || []) : (data?.alerts || []);
     }
     // Explicit ship in headline takes precedence over contextual references in body.
     function noticeShip(n) {
+      if(n?.vessel)return n.vessel;
       const title = n?.title || '';
       const body = n?.body || '';
       const oga = /おがさわら丸|おが丸/;
@@ -1189,12 +1196,13 @@
     function hahaNotices(items) { return items.filter(n => ['haha','both'].includes(noticeShip(n))); }
     function pendingNoticeCount() { return unresolvedNotices().length; }
     function nextSummaryWarning(data = state.liveData) {
+      if(typeof data?.next_warning==='boolean')return data.next_warning;
       return /欠航|運休|変更|遅延|繰り上げ|繰り下げ|未定|条件付|延発|抜港/.test(data?.next_summary || '');
     }
     function ogaNeedsCheck(date = null) {
       if (!ogaConfirmed()) return true;
       const d = state.liveData;
-      if (d?.notice_schema !== 1) return true;
+      if (![1,2].includes(d?.notice_schema)) return true;
       if (!date) return Boolean(ogaNotices(currentNotices(d)).length || ogaNotices(unresolvedNotices(d)).length || nextSummaryWarning(d) || d.cancellations?.some(c => c.target_date >= getTodayStr()));
       return nextSummaryWarning(d) || ogaNotices(currentNotices(d)).some(n => n.target_dates.includes(date)) ||
         Boolean(d.cancellations?.some(c => c.target_date === date));
@@ -1215,9 +1223,8 @@
       const url = officialDisplayUrl(n.url);
       return `<div class="rounded-xl border border-slate-200 bg-white p-3 space-y-1">
         <div class="text-[11px] text-slate-500">発表日：${escapeHtml(n.published_date || '不明')} ${n.modified_date ? '・更新日：'+escapeHtml(n.modified_date) : ''}</div>
-        <div class="text-sm font-bold text-slate-800">${escapeHtml(n.title)}</div>
+        <div class="text-sm font-bold text-slate-800">${escapeHtml(compactNoticeTitle(n))}</div>
         <div class="text-xs text-slate-600">対象日：${escapeHtml(n.target_dates?.join('、') || '未判定')}${archived ? '（過去の対象日）' : ''}</div>
-        ${n.body ? `<p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(n.body)}</p>` : ''}
         ${url ? `<a class="text-xs text-sky-700 underline" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">公式サイトを確認</a>` : ''}
       </div>`;
     }
@@ -1411,7 +1418,7 @@
     function ogaChangeLines(change,today=getTodayStr(),notices=ogaNotices(currentNotices()),events=getEventsList()) {
       const lines=[];
       for(const n of notices){
-        if(change&&n.title===change.title&&safeNoticeUrl(n.url)===change.url)continue;
+        if(change&&compactNoticeTitle(n)===change.title&&safeNoticeUrl(n.url)===change.url)continue;
         const dates=(n.target_dates||[]).filter(d=>validOperationDate(d)&&d>=today).sort();
         if(!dates.length)continue;
         lines.push({date:dates[0],text:withOperationDate(dates,today,compactNoticeChange(n))});
@@ -1701,11 +1708,13 @@
     // Concise notices preserve original source links and do not infer
     // times when the notice only announces a possible change.
     function compactNoticeTitle(n) {
+      if(n.vessel){const ship=n.vessel==='haha'?'ははじま丸':n.vessel==='oga'?'おがさわら丸':'';const kind={cancelled:'欠航・運休',conditional:'条件付運航',skipped:'抜港',time_change:'時刻変更',change:'運航変更'}[n.kind]||'運航変更';return [ship,n.direction?(n.direction==='out'?'父島発':'母島発'):'',kind].filter(Boolean).join(' ');}
       return String(n.title || '運航変更のお知らせ').normalize('NFKC')
         .replace(/^\s*(?:\d{4}年)?\d{1,2}(?:月|\/)\d{1,2}日?(?:\s*[-~〜～]\s*(?:\d{1,2}(?:月|\/))?\d{1,2}日?)?(?:\s*\([日月火水木金土]\))?\s*/,'')
         .replace(/について[。.]?$/,'').trim() || '運航変更のお知らせ';
     }
     function compactNoticeChange(n) {
+      if(n.vessel){if(n.direction&&n.new_departure){const port=n.direction==='out'?'父島':'母島';const fmt=t=>t.replace(/^0/,'');return 'ははじま丸 '+port+'発 '+(n.old_departure?fmt(n.old_departure)+' → '+fmt(n.new_departure):fmt(n.new_departure)+'に変更');}return compactNoticeTitle(n);}
       const title=compactNoticeTitle(n);
       const body=String(n.body||'').normalize('NFKC');
       const direction=title.match(/(父島|母島)発(?:時刻)?変更/);
@@ -1823,7 +1832,7 @@
       }
 
       // The top official-source summary already links to these rows; do not repeat a second card.
-      const other = currentNotices().filter(n => (!activeChange || n.url !== activeChange.url || n.title !== activeChange.title) && !coveredHahaNotice(n,hahaObj,today));
+      const other = currentNotices().filter(n => (!activeChange || n.url !== activeChange.url || compactNoticeTitle(n) !== activeChange.title) && !coveredHahaNotice(n,hahaObj,today));
       if (other.length) html += '<div class="divide-y divide-slate-100">'+compactNoticeRows(other).map(row=>compactNoticeRow(row,today)).join('')+'</div>';
       feed.innerHTML = html;
       window.lucide?.createIcons();
@@ -2575,8 +2584,8 @@
             type: ov ? ov.type : '',
             newTime: ov ? ov.new_time : '',
             oldTime: '',
-            title: topAlert ? topAlert.title : (ov ? `${ov.target_date} 運航時刻変更のお知らせ` : '運航変更・欠航情報（要確認）'),
-            desc: topAlert ? (topAlert.body || '公式サイトで詳細をご確認ください。') : (data.next_summary || '公式サイトで詳細をご確認ください。'),
+            title: topAlert ? compactNoticeTitle(topAlert) : (ov ? `${ov.target_date} 運航時刻変更のお知らせ` : '運航変更・欠航情報（要確認）'),
+            desc: topAlert ? compactNoticeChange(topAlert) : '公式サイトで詳細をご確認ください。',
             publishedDate: topAlert?.published_date || null,
             targetDates: topAlert ? (topAlert.target_dates || []) : ov ? [ov.target_date] : [],
             url: safeNoticeUrl(topAlert?.url || 'https://www.ogasawarakaiun.co.jp/info/?page_id=9'),
