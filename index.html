@@ -1825,8 +1825,6 @@
       // The top official-source summary already links to these rows; do not repeat a second card.
       const other = currentNotices().filter(n => (!activeChange || n.url !== activeChange.url || n.title !== activeChange.title) && !coveredHahaNotice(n,hahaObj,today));
       if (other.length) html += '<div class="divide-y divide-slate-100">'+compactNoticeRows(other).map(row=>compactNoticeRow(row,today)).join('')+'</div>';
-      const history = [...(state.liveData?.notice_history || []),...completedHahaNotices()];
-      if (history.length) html += '<details class="space-y-1 pt-2 border-t border-slate-100"><summary class="font-bold text-xs text-slate-600">過去の変更</summary>'+compactNoticeRows(history).map(compactNoticeRow).join('')+'</details>';
       feed.innerHTML = html;
       window.lucide?.createIcons();
     }

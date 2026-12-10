@@ -842,7 +842,8 @@ def main() -> int:
 
     info_items += blog_items
     alerts, unresolved, past = classify_notices(info_items, now_jst)
-    history = merge_notice_history(existing_history, past, now_jst.date().isoformat())
+    # Do not retain expired notices in the public snapshot.
+    history = []
     updates = extract_schedule_updates(next_summary, now_jst) if source_status["ogamaru_next"] == "ok" else []
     parsed_override = extract_schedule_override(next_summary, now_jst) if updates else None
     # Preserve explicitly cancelled events across source failures; only an explicit
@@ -879,20 +880,6 @@ def main() -> int:
     temp_path.write_text(json.dumps(new_data, ensure_ascii=False, indent=2), encoding="utf-8")
     temp_path.replace(out_path)
     print(f"[INFO] {out_path} を保存しました (changed={changed}, alerts={len(alerts)}, blog={len(blog_items)}, haha={haha_status['status']})")
-
-    if changed:
-        is_new_csv = not HISTORY_CSV.exists()
-        kws = "・".join(sorted({kw for a in alerts for kw in a.get("matched_keywords", [])})) if alerts else "通常更新"
-        with HISTORY_CSV.open("a", encoding="utf-8-sig", newline="") as f:
-            writer = csv.writer(f)
-            if is_new_csv:
-                writer.writerow(["記録日時", "変更種別", "ははじま丸状況", "次回運航概要"])
-            writer.writerow([
-                new_data["updated_at"],
-                kws,
-                haha_status.get("status", ""),
-                next_summary[:160],
-            ])
 
     if changed and (alerts or prev_fingerprint is not None):
         msg = build_notification_text(new_data)

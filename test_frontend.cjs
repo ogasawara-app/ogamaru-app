@@ -535,7 +535,7 @@ assert.equal(run("completedHahaNotice(elapsedFixture,{...elapsedData,hahajima_li
 assert.equal(run("completedHahaNotice(elapsedFixture,{...elapsedData,hahajima_live_rows:[{...elapsedData.hahajima_live_rows[0],cancelled:true}]},'2026-11-30','16:07')"),null);
 assert.equal(run("completedHahaNotice(elapsedFixture,{...elapsedData,hahajima_live_rows:[{...elapsedData.hahajima_live_rows[0],remarks:'条件付運航'}]},'2026-11-30','16:07')"),null);
 assert.equal(run("completedHahaNotice(elapsedFixture,{...elapsedData,source_status:{hahajima_operator:'error'}},'2026-11-30','16:07')"),null);
-assert.ok(html.includes('...completedHahaNotices()'));
+assert.ok(!html.includes('...completedHahaNotices()'));
 console.log('Elapsed Hahajima notice, separate later leg and unknown arrival assertions passed');
 
 assert.equal(run("alertStatus(activeHahaStatus(elapsedStatus,elapsedData,'2026-11-30','16:07'))"),false);
@@ -600,7 +600,7 @@ console.log('Home timeline selection, single event summary and official link pla
 assert.ok(!html.includes('id="homeTimelineLabel"')&&!html.includes('id="homeReturnNext"'));
 assert.ok(html.includes('id="homeTodayReset"'));
 assert.ok(!html.includes('公式発表の記録（運航実績ではありません）'));
-assert.ok(html.includes('>過去の変更</summary>'));
+assert.ok(!html.includes('>過去の変更</summary>'));
 assert.ok(html.includes('#homeTimelineCard { padding-top: clamp('));
 console.log('Simplified home labels, history heading and responsive spacing assertions passed');
 
