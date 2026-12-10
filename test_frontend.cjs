@@ -95,7 +95,7 @@ run(`state.liveData.alerts=[];state.liveData.cancellations=[{target_date:'9999-1
 assert.equal(run('ogaNeedsCheck()'),true);
 assert.equal(run('hahaDateKey(2026,11,3)'),'2026-11-03');
 run("state.hahaFilter='cancel'");
-assert.equal(run("hahaMatchesFilter(getDayInfo('2026-11-04'))"),true);
+assert.equal(run("hahaMatchesFilter(getDayInfo('2026-12-03'))"),true);
 assert.equal(run("hahaMatchesFilter(getDayInfo('2026-11-28'))"),false);
 assert.ok(html.includes('data-haha-view="calendar"'));
 assert.ok(!html.includes('運航状況は公式確認が必要です'));
@@ -297,9 +297,6 @@ assert.equal(run('compactNoticeChange(historyFixture)'),'ははじま丸 母島�
 assert.equal(run('compactNoticeChange(actualFixture)'),'ははじま丸 父島発 11:00に変更');
 assert.equal(run("compactNoticeChange({title:'10月29日ははじま丸の母島発時刻変更について',body:'母島発を10時00分に早めて運航します',target_dates:['2026-10-29']})"),'ははじま丸 母島発 10:00に変更');
 assert.equal(run("compactNoticeChange({title:'11/3-4のははじま丸の運航について',target_dates:['2026-11-03','2026-11-04']})"),'のははじま丸の運航');
-assert.ok(run('compactNoticeRows([historyFixture,actualFixture])[0].date')==='2026-11-30');
-assert.ok(run('compactNoticeRow(compactNoticeRows([historyFixture])[0])').includes('14:00 → 12:00'));
-assert.ok(!run('compactNoticeRow(compactNoticeRows([historyFixture])[0])').includes('早めて運航します'));
 run("actualFixture.target_dates=[getTodayStr()];state.liveData.updated_iso=new Date().toISOString();state.syncOK=true;state.liveData.hahajima_status={target_date:getTodayStr(),is_alert:'true'};state.liveData.hahajima_live_rows=[{target_date:getTodayStr(),direction:'out',departure:'11:00',is_alert:true,cancelled:false}];state.liveData.source_status.hahajima_operator='ok'");
 assert.equal(run('coveredHahaNotice(actualFixture,hahaLiveStatus(),getTodayStr())'),true);
 run("state.liveData.hahajima_live_rows[0].departure='12:00'");
@@ -388,12 +385,10 @@ assert.equal(run("datedHahaAlert({status:'通常運航',target_date:'2026-11-30'
 assert.equal(run("hahaChangeLines(datedLive,'2026-11-30',[futureNotice]).join('|')"),'父島発11:00に変更|12/1 母島発12:00に変更');
 assert.equal(run("hahaChangeLines({status:'通常運航'},'2026-11-30',[futureNotice]).join('|')"),'12/1 母島発12:00に変更');
 assert.equal(run("hahaChangeLines(null,'2026-12-02',[futureNotice]).length"),0);
-assert.equal(run("compactNoticeRow(compactNoticeRows([futureNotice])[0],'2026-11-30').includes('12/1')"),true);
 assert.equal(run("ogaChangeLines({title:'日付不明の変更',targetDates:[],targetDate:'2026-12-01'},'2026-11-30',[],[])[0]"),'対象日未判定 日付不明の変更');
 assert.equal(run("ogaChangeLines(null,'2026-11-30',[],[{date:'2026-12-01',label:'出港',isChanged:true,time:'13:00'}])[0]"),'12/1 父島出港 13:00に変更');
 assert.equal(run("ogaChangeLines({title:'欠航',targetDates:['2026-11-29']},'2026-11-30',[],[]).length"),0);
 assert.ok(html.includes('const hahaLines=hahaChangeLines(hahaDisplayAlert())'));
-assert.ok(html.includes('const hahaAlertText = datedHahaAlert(hahaObj,today)'));
 assert.ok(html.includes("targetDates: topAlert ? (topAlert.target_dates || []) : ov ? [ov.target_date] : []"));
 console.log('Dated ferry alerts and view button ordering assertions passed');
 
@@ -404,7 +399,6 @@ assert.ok(html.includes("hahaText.className='text-xs sm:text-sm font-extrabold t
 
 assert.equal(run("withOperationDate(['2026-11-30'],'2026-11-30','欠航')"),'欠航');
 assert.equal(run("withOperationDate(['2026-11-30','2026-12-01'],'2026-11-30','欠航')"),'11/30・12/1 欠航');
-assert.ok(!run("compactNoticeRow({dates:['2026-11-30'],date:'2026-11-30',change:'父島発変更'},'2026-11-30')").includes('text-[11px] text-slate-500'));
 assert.equal(run("ogaChangeLines(null,'2026-11-30',[],[{date:'2026-11-30',label:'出港',isChanged:true,time:'13:00'}])[0]"),'父島出港 13:00に変更');
 
 context.departureExample={out:'11:00発（着時刻未確認）',back:'14:00 → 16:00',changedDirections:['out']};
@@ -425,23 +419,15 @@ assert.equal(run("applyHahaLive(getTodayStr(),{out:'7:30 → 9:30',back:'14:00 �
 console.log('Departure-only and changed-leg display assertions passed');
 
 context.URL=URL;
-// Display links follow the company's homepage policy without collapsing article IDs.
-for (const value of ['https://www.ogasawarakaiun.co.jp/info/?p=123','http://ogasawarakaiun.co.jp/info/?page_id=9','https://blog.livedoor.jp/ogasawarakaiun/archives/123.html']) {
-  context.linkFixture=value;
-  assert.equal(run('officialDisplayUrl(linkFixture)'), 'https://www.ogasawarakaiun.co.jp/');
-  assert.equal(run('safeNoticeUrl(linkFixture)'), value);
-  assert.ok(run("compactNoticeRow({date:'2026-12-06',change:'時刻変更',url:linkFixture})").includes('href="https://www.ogasawarakaiun.co.jp/"'));
-}
-assert.equal(run("officialDisplayUrl('https://www.tokaikisen.co.jp/schedule/')"),'https://www.tokaikisen.co.jp/schedule/');
-assert.equal(run("officialDisplayUrl('javascript:alert(1)')"),'');
-assert.equal(run("officialDisplayUrl('https://blog.livedoor.jp/another/')"),'https://blog.livedoor.jp/another/');
-assert.equal(run("officialDisplayUrl('https://ogasawarakaiun.co.jp.example.com/info/')"),'https://ogasawarakaiun.co.jp.example.com/info/');
+// Source identifiers still support deduplication; removed pages render no links.
+assert.equal(run("safeNoticeUrl('javascript:alert(1)')"),'');
+assert.equal(run("safeNoticeUrl('https://www.ogasawarakaiun.co.jp/')"),'https://www.ogasawarakaiun.co.jp/');
 
 assert.equal(manifest.name,'おがカレ');
 assert.equal(manifest.short_name,'おがカレ');
 assert.ok(html.includes('name="apple-mobile-web-app-title" content="おがカレ"'));
-assert.ok(html.includes('id="ogaStatusDetailBtn" data-goto="changes"'));
-assert.ok(html.includes('id="hahaStatusDetailBtn" data-goto="changes"'));
+assert.ok(!html.includes('id="ogaStatusDetailBtn"'));
+assert.ok(!html.includes('id="hahaStatusDetailBtn"'));
 assert.ok(!html.includes('運航変更情報あり・公式確認'));
 assert.ok(!html.includes('※予定表です。'));
 assert.ok(!html.includes('船の位置は予定に基づく表示です。'));
@@ -591,10 +577,9 @@ assert.ok(!html.includes('id="homeUnverified"'));
 assert.ok(!html.includes('（要公式確認）'));
 assert.ok(!html.includes('id="nextTimeNormal"'));
 assert.ok(html.includes('id="nextTimeContainer" class="hidden'));
-assert.ok(html.includes('id="changesOfficialLinks"'));
+assert.ok(!html.includes('id="changesOfficialLinks"'));
 const allOfficialLinks=[...html.matchAll(/<a\b[^>]*href="https:\/\/www\.(?:ogasawarakaiun|tokaikisen)\.co\.jp[^"]*"[^>]*>/g)].map(m=>m.index);
-assert.equal(allOfficialLinks.length,2);
-assert.ok(allOfficialLinks.every(i=>i>html.indexOf('id="changesOfficialLinks"')&&i<html.indexOf('id="memoFullDialog"')));
+assert.equal(allOfficialLinks.length,0);
 console.log('Home timeline selection, single event summary and official link placement assertions passed');
 
 assert.ok(!html.includes('id="homeTimelineLabel"')&&!html.includes('id="homeReturnNext"'));
@@ -653,3 +638,14 @@ run("state.liveData.hahajima_live_rows[0].remarks='【運休日】荒天のた�
 assert.equal(run("getDayInfo('2026-12-09').haha.liveChanged"),true);
 assert.equal(run("hahaDisplayAlert().is_alert"),'true');
 console.log('Decorated holiday and real alert preservation passed');
+
+// Removed features must be absent from both markup and implementation.
+for (const removed of ['archiveTableContainer','renderArchiveTable','view-changes','renderChanges','navChangeDot','noticeCard','compactNoticeRows','HAHAJIMA_SPECIAL','depChanged: true']) {
+  assert.ok(!html.includes(removed),removed);
+}
+assert.deepEqual(Array.from(run('TAB_ORDER')),['home','calendar','hahajima']);
+assert.equal(run("BASE_VOYAGES.some(v=>v.tokyoArr<'2026-12-01')"),false);
+assert.equal(run("getDayInfo('2026-12-01').ogamaru.role"),'dep');
+assert.equal(run("getDayInfo('2026-12-12').haha.status"),'post_arr');
+assert.equal(run("getDayInfo('2026-11-03').haha.status"),'unknown');
+console.log('Archive UI, renderer, historic overrides and changes page removed; shared calendar preserved');

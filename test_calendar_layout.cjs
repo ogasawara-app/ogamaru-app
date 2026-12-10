@@ -15,17 +15,35 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
     await mp.goto(testUrl+'/index.html',{waitUntil:'domcontentloaded'});
     await mp.evaluate(()=>syncScheduleData());
     assert.equal(await mp.evaluate(()=>state.liveData.notice_schema),2);
-    await mp.evaluate(()=>switchTab('changes'));
-    let changes=await mp.locator('#changesFeed').innerText();
+    await mp.evaluate(()=>switchTab('home'));
+    let changes=await mp.locator('#hahaStatusMainText').innerText();
     assert.ok(changes.includes('父島発'));
     assert.ok(!changes.includes('母島発'));
     assert.ok(!changes.includes('保存禁止'));
     assert.equal(await mp.evaluate(()=>coveredHahaNotice(currentNotices()[0],hahaLiveStatus(),getTodayStr())),true);
     await mp.clock.setFixedTime(new Date('2026-11-30T15:00:00+09:00'));
-    await mp.evaluate(()=>renderChanges());
+    await mp.evaluate(()=>renderHome());
     assert.equal(await mp.evaluate(()=>currentNotices().length),0);
     assert.equal(await mp.evaluate(()=>hahaDisplayAlert().is_alert),'false');
-    assert.ok(!(await mp.locator('#changesFeed').innerText()).includes('父島発'));
+    assert.equal(await mp.locator('#hahaStatusDivider').isVisible(),false);
+    assert.deepEqual(minimalErrors,[]);
+    assert.deepEqual(await mp.locator('.nav-btn').evaluateAll(nodes=>nodes.map(n=>n.dataset.tab)),['home','calendar','hahajima']);
+    assert.equal(await mp.locator('#view-changes, #archiveTableContainer, [data-goto="changes"]').count(),0);
+    await mp.locator('#openInfoModalBtn').click();
+    assert.ok(await mp.locator('#infoModal').isVisible());
+    assert.ok(!(await mp.locator('#infoModal').innerText()).includes('過去データ'));
+    await mp.locator('#closeInfoModalBtn').click();
+    await mp.evaluate(()=>{
+      sessionStorage.setItem(APP_RESUME_KEY,JSON.stringify({at:Date.now(),release:currentAppRelease(),view:{tab:'changes'}}));
+      saveStartTab('hahajima');
+    });
+    await mp.reload({waitUntil:'domcontentloaded'});
+    assert.equal(await mp.evaluate(()=>state.tab),'hahajima');
+    for(const tab of ['home','calendar','hahajima']){
+      await mp.locator('[data-tab="'+tab+'"]').click();
+      assert.equal(await mp.evaluate(()=>state.tab),tab);
+      assert.ok(await mp.locator('#view-'+tab).isVisible());
+    }
     assert.deepEqual(minimalErrors,[]);
     await mc.close();
     console.log('Chrome minimized snapshot, changed-direction display and two-hour expiry passed');
@@ -316,14 +334,12 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       assert.equal(await page.locator('#nextCountdown').textContent(),'本日 13:00');
       assert.ok(await page.locator('#nextTimeContainer').isVisible());
       assert.ok(await page.locator('#operationStatusBox').isVisible());
-      await page.locator('#ogaStatusDetailBtn').click();
-      assert.equal(await page.evaluate(()=>state.tab),'changes');
-      assert.ok(await page.locator('#changesOfficialLinks').isVisible());
+      assert.equal(await page.locator('#ogaStatusDetailBtn').count(),0);
+      assert.equal(await page.locator('#changesOfficialLinks').count(),0);
       await page.evaluate(()=>{state.liveData=null;state.syncOK=false;switchTab('home');});
       assert.equal(await page.evaluate(()=>state.tab),'home');
-      await page.evaluate(()=>switchTab('changes'));
-      await swipe('#view-changes > div > div:first-child',110);
-      assert.equal(await page.evaluate(()=>state.tab),'changes');
+      await swipe('#homeTimelineCard',110);
+      assert.equal(await page.evaluate(()=>state.tab),'home');
       // The current official holiday is a normal rest day, even with legacy false-alert data.
       await page.evaluate(()=>{
         getTodayStr=()=> '2026-12-02';
@@ -363,16 +379,16 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       // Background/foreground uses the configured start screen; resize alone does not.
       for(const start of ['home','calendar','hahajima']){
         await page.evaluate(start=>{
-          saveStartTab(start);switchTab('changes');
+          saveStartTab(start);switchTab(start==='home'?'calendar':'home');
           Object.defineProperty(document,'hidden',{configurable:true,value:true});
           document.dispatchEvent(new Event('visibilitychange'));
           Object.defineProperty(document,'hidden',{configurable:true,value:false});
           document.dispatchEvent(new Event('visibilitychange'));
         },start);
         assert.equal(await page.evaluate(()=>state.tab),start);
-        await page.evaluate(()=>{switchTab('changes');window.dispatchEvent(new Event('resize'));});
+        await page.evaluate(()=>{switchTab('home');window.dispatchEvent(new Event('resize'));});
         await page.waitForTimeout(150);
-        assert.equal(await page.evaluate(()=>state.tab),'changes');
+        assert.equal(await page.evaluate(()=>state.tab),'home');
       }
       // Simulate a stale viewport height from before suspension and recover without a tap.
       await page.evaluate(()=>{

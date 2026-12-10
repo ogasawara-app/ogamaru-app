@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="69" />
+  <meta name="ogacale-release" content="70" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -275,7 +275,7 @@
       </div>
 
       <div class="flex items-center gap-1.5 shrink-0">
-        <!-- Info / Settings / Archive button (Always shows text even on mobile) -->
+        <!-- Info / Settings button (Always shows text even on mobile) -->
         <button id="openInfoModalBtn" type="button" aria-label="設定・情報" class="px-2.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 flex items-center gap-1 text-[11px] sm:text-xs font-bold text-white transition whitespace-nowrap">
           <i data-lucide="settings-2" class="w-3.5 h-3.5 shrink-0"></i>
           <span>設定・情報</span>
@@ -357,7 +357,6 @@
               <p id="ogaStatusDetailText" class="hidden text-xs text-rose-900 mt-0.5 leading-snug"></p>
             </div>
           </div>
-          <button type="button" id="ogaStatusDetailBtn" data-goto="changes" class="hidden text-[11px] font-bold text-rose-700 hover:underline shrink-0 mt-0.5">詳細 →</button>
         </div>
 
         <!-- Hahajima Maru Row -->
@@ -371,7 +370,6 @@
               </div>
             </div>
           </div>
-          <button type="button" id="hahaStatusDetailBtn" data-goto="changes" class="text-[11px] font-bold text-teal-700 hover:underline shrink-0 mt-0.5">詳細 →</button>
         </div>
       </div>
 
@@ -500,26 +498,6 @@
       
     </section>
 
-    <!-- ==================== CHANGES VIEW ==================== -->
-    <section id="view-changes" class="hidden space-y-4">
-      <div class="bg-white rounded-3xl shadow-sm border border-sky-100/80 p-4 sm:p-5">
-        <div class="flex items-center gap-2 mb-4">
-          <i data-lucide="bell-ring" class="w-4 h-4 text-sky-600"></i>
-          <h2 class="text-base font-bold text-slate-900">日時の変更・運航情報</h2>
-        </div>
-
-        <!-- Active Change Feed -->
-        <div id="changesFeed" class="space-y-3">
-          <!-- Populated by JS -->
-        </div>
-        <div id="changesOfficialLinks" class="mt-4 pt-3 border-t border-slate-100 text-xs text-slate-600 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span>公式情報：</span>
-          <a href="https://www.ogasawarakaiun.co.jp/" target="_blank" rel="noopener noreferrer" class="text-sky-700 underline">おが丸</a>
-          <a href="https://www.tokaikisen.co.jp/schedule/" target="_blank" rel="noopener noreferrer" class="text-teal-700 underline">はは丸</a>
-        </div>
-      </div>
-    </section>
-
   </main>
 
   <dialog id="shareInstallDialog" aria-labelledby="shareInstallTitle" style="width:min(90vw,380px);max-height:85dvh;overflow:auto;padding:24px;border:0;border-radius:24px;" class="bg-white text-slate-800 shadow-xl">
@@ -628,18 +606,6 @@
           </a>
         </div>
 
-        <!-- Past Data (Hidden at the bottom inside a collapsed toggle) -->
-        <details class="pt-3 border-t border-slate-100">
-          <summary class="text-[11px] text-slate-400 cursor-pointer select-none hover:text-slate-600 list-none flex items-center justify-between">
-            <span>過去データ</span>
-            <span>▸</span>
-          </summary>
-          <div class="mt-3 space-y-2">
-            <div id="archiveTableContainer" class="max-h-44 overflow-y-auto rounded-2xl border border-slate-200 divide-y divide-slate-100 text-xs">
-              <!-- Populated by JS -->
-            </div>
-          </div>
-        </details>
       </div>
     </div>
   </div>
@@ -651,7 +617,7 @@
 
   <!-- Bottom Navigation Bar -->
   <nav class="shrink-0 max-w-xl mx-auto mt-1 bg-white/95 backdrop-blur border border-slate-200/90 rounded-2xl shadow-xl z-40" style="width:calc(100% - 1.5rem);margin-bottom:0.75rem">
-    <div class="grid grid-cols-4 py-3">
+    <div class="grid grid-cols-3 py-3">
       <button type="button" data-tab="home" class="nav-btn tab-active flex flex-col items-center justify-center gap-1.5 text-sm sm:text-base font-extrabold py-0.5">
         <i data-lucide="home" class="w-6 h-6"></i>
         <span>ホーム</span>
@@ -664,24 +630,15 @@
         <i data-lucide="ship" class="w-6 h-6"></i>
         <span>はは丸</span>
       </button>
-      <button type="button" data-tab="changes" class="nav-btn text-slate-400 flex flex-col items-center justify-center gap-1.5 text-sm sm:text-base font-extrabold hover:text-slate-600 relative py-0.5">
-        <i data-lucide="alert-circle" class="w-6 h-6"></i>
-        <span>日時の変更</span>
-        <span id="navChangeDot" class="hidden absolute top-2 right-5 w-2.5 h-2.5 rounded-full bg-rose-600"></span>
-      </button>
     </div>
   </nav>
 
   <script>
     // =========================================================================
-    // 1. Official Schedule Data (Ogasawara Kaiun 2026-11 to 2027-05)
+    // 1. Planned timetable (December 2026 onward, including the boundary voyage)
     // =========================================================================
     const BASE_VOYAGES = [
-      // 2026-11 (11/3, 11/10 は台風31号・32号による繰り上げ実績を反映)
-      { id: '2026-11-01', tokyoDep: '2026-10-31', chichiArr: '2026-11-01', stayDates: ['2026-11-02'], chichiDep: '2026-11-03', tokyoArr: '2026-11-04', arrTime: '11:00', depTime: '15:00', depChanged: true },
-      { id: '2026-11-08', tokyoDep: '2026-11-07', chichiArr: '2026-11-08', stayDates: ['2026-11-09'], chichiDep: '2026-11-10', tokyoArr: '2026-11-11', arrTime: '11:00', depTime: '14:00', depChanged: true },
-      { id: '2026-11-14', tokyoDep: '2026-11-13', chichiArr: '2026-11-14', stayDates: ['2026-11-15', '2026-11-16'], chichiDep: '2026-11-17', tokyoArr: '2026-11-18', arrTime: '11:00', depTime: '15:00' },
-      { id: '2026-11-20', tokyoDep: '2026-11-19', chichiArr: '2026-11-20', stayDates: ['2026-11-21', '2026-11-22'], chichiDep: '2026-11-23', tokyoArr: '2026-11-24', arrTime: '11:00', depTime: '15:00' },
+      // Boundary voyage: required for December 1 departure and month adjacency.
       { id: '2026-11-28', tokyoDep: '2026-11-27', chichiArr: '2026-11-28', stayDates: ['2026-11-29', '2026-11-30'], chichiDep: '2026-12-01', tokyoArr: '2026-12-02', arrTime: '11:00', depTime: '15:00' },
       // 2026-12
       { id: '2026-12-05', tokyoDep: '2026-12-04', chichiArr: '2026-12-05', stayDates: ['2026-12-06', '2026-12-07'], chichiDep: '2026-12-08', tokyoArr: '2026-12-09', arrTime: '11:00', depTime: '15:00' },
@@ -715,19 +672,12 @@
     ];
 
     const HAHAJIMA_REST_DAYS = new Set([
-      '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-11', '2026-11-12', '2026-11-18', '2026-11-24', '2026-11-26',
       '2026-12-02', '2026-12-03', '2026-12-09', '2026-12-15', '2026-12-21', '2026-12-27',
       '2027-01-03', '2027-01-04', '2027-01-11', '2027-01-17', '2027-01-18', '2027-01-24', '2027-01-25', '2027-01-31',
       '2027-02-06', '2027-02-12', '2027-02-18', '2027-02-19', '2027-02-25',
       '2027-03-03', '2027-03-04', '2027-03-10', '2027-03-16', '2027-03-22', '2027-03-23', '2027-03-29',
       '2027-04-04', '2027-04-05', '2027-04-11', '2027-04-17', '2027-04-23', '2027-04-29'
     ]);
-    const HAHAJIMA_SPECIAL = {
-      '2026-11-03': { out: '7:30 → 9:30', back: '10:00 → 12:00', note: '台風31号・母島発繰り上げ' },
-      '2026-11-07': { out: '7:30 → 9:30', back: '10:30 → 12:30', note: '臨時・午前便' },
-      '2026-11-10': { out: '7:30 → 9:30', back: '11:00 → 13:00', note: '台風32号・母島発繰り上げ' }
-    };
-
     const SCENARIOS = {
       none: null,
       live: null
@@ -1210,24 +1160,6 @@
     function safeNoticeUrl(value) {
       try { const u = new URL(value); return ['https:', 'http:'].includes(u.protocol) ? u.href : ''; } catch (_) { return ''; }
     }
-    // Only navigation URLs change; article identity remains available for deduplication.
-    function officialDisplayUrl(value) {
-      const safe = safeNoticeUrl(value);
-      if (!safe) return '';
-      const u = new URL(safe);
-      const isCompany = ['ogasawarakaiun.co.jp','www.ogasawarakaiun.co.jp'].includes(u.hostname);
-      const isCompanyBlog = u.hostname === 'blog.livedoor.jp' && /^\/ogasawarakaiun(?:\/|$)/.test(u.pathname);
-      return isCompany || isCompanyBlog ? 'https://www.ogasawarakaiun.co.jp/' : safe;
-    }
-    function noticeCard(n, archived = false) {
-      const url = officialDisplayUrl(n.url);
-      return `<div class="rounded-xl border border-slate-200 bg-white p-3 space-y-1">
-        <div class="text-[11px] text-slate-500">発表日：${escapeHtml(n.published_date || '不明')} ${n.modified_date ? '・更新日：'+escapeHtml(n.modified_date) : ''}</div>
-        <div class="text-sm font-bold text-slate-800">${escapeHtml(compactNoticeTitle(n))}</div>
-        <div class="text-xs text-slate-600">対象日：${escapeHtml(n.target_dates?.join('、') || '未判定')}${archived ? '（過去の対象日）' : ''}</div>
-        ${url ? `<a class="text-xs text-sky-700 underline" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">公式サイトを確認</a>` : ''}
-      </div>`;
-    }
     function escapeHtml(value) {
       return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
@@ -1274,7 +1206,7 @@
         });
 
         let depTime = v.depTime;
-        let depChanged = Boolean(v.depChanged);
+        let depChanged = false;
         const ovDep = overrides[`${v.chichiDep}_dep`];
         if (ovDep) {
           depTime = ovDep;
@@ -1309,7 +1241,7 @@
         }
         if (v.chichiDep === dateStr) {
           const ovDep = overrides[`${dateStr}_dep`];
-          ogamaru = { role: 'dep', label: '父島出港', time: ovDep || v.depTime, isChanged: ovDep ? ovDep !== v.depTime : Boolean(v.depChanged), voyage: v };
+          ogamaru = { role: 'dep', label: '父島出港', time: ovDep || v.depTime, isChanged: Boolean(ovDep && ovDep !== v.depTime), voyage: v };
           break;
         }
         if (v.tokyoDep === dateStr) {
@@ -1319,12 +1251,11 @@
 
       // Hahajima Maru
       let haha = { status: 'regular', out: '7:30 → 9:30', back: '14:00 → 16:00', note: '' };
-      if (dateStr < '2026-11-01' || dateStr > '2027-04-30') {
+      if (dateStr < '2026-11-27' || dateStr > '2027-04-30') {
         haha = { status: 'unknown', out: '', back: '', note: 'ダイヤ未収録' };
       } else if (HAHAJIMA_REST_DAYS.has(dateStr)) {
         haha = { status: 'rest', out: '', back: '', note: '運休日' };
-      } else if (HAHAJIMA_SPECIAL[dateStr]) {
-        haha = { status: 'special', ...HAHAJIMA_SPECIAL[dateStr] };
+
       } else if (ogamaru.role === 'arr') {
         haha = { status: 'arr_conn', out: '12:00 → 14:00', back: '', note: 'おが丸入港日' };
       } else if (ogamaru.role === 'dep') {
@@ -1441,12 +1372,10 @@
       const ogaDot=document.getElementById('ogaStatusDot');
       const ogaText=document.getElementById('ogaStatusMainText');
       const ogaDetailText=document.getElementById('ogaStatusDetailText');
-      const ogaDetailBtn=document.getElementById('ogaStatusDetailBtn');
       const ogaRow=ogaDot.parentElement.parentElement;
       const hahaRow=document.getElementById('hahaStatusDivider');
       const hahaDot=document.getElementById('hahaStatusDot');
       const hahaText=document.getElementById('hahaStatusMainText');
-      const hahaDetailBtn=document.getElementById('hahaStatusDetailBtn');
       const hahaBanner=document.getElementById('hahaLiveBanner');
       const hahaBannerText=document.getElementById('hahaBannerText');
       const hahaBannerDot=document.getElementById('hahaBannerDot');
@@ -1467,13 +1396,11 @@
         ogaText.className='text-xs sm:text-sm font-extrabold text-rose-950';
         ogaDetailText.textContent=activeChange?.desc||'';
         ogaDetailText.classList.toggle('hidden',!activeChange?.desc);
-        ogaDetailBtn.classList.remove('hidden');
       }
       if(hasHahaAlert) {
         hahaDot.className='w-2.5 h-2.5 rounded-full bg-rose-600 shrink-0 mt-1.5 animate-pulse';
         hahaText.textContent=hahaLines.join('\n');
         hahaText.className='text-xs sm:text-sm font-extrabold text-rose-800';
-        hahaDetailBtn.classList.remove('hidden');
         hahaBannerText.textContent=hahaLines.join('\n');
         hahaBannerText.className='font-extrabold text-rose-800';
         hahaBannerDot.className='w-2 h-2 rounded-full bg-rose-600 shrink-0 animate-pulse';
@@ -1548,20 +1475,6 @@
       document.getElementById('nextTimeChanged').textContent='時刻変更';
       renderOperationStatus();
 
-      // Bottom nav dot indicator
-      const activeChange = SCENARIOS[state.scenario];
-      const navDot = document.getElementById('navChangeDot');
-      const hahaObjHome = hahaDisplayAlert();
-      const hasHahaAlertHome = hahaChangeLines(hahaObjHome,today).length>0;
-
-      const hasOgaAlertHome=ogaChangeLines(activeChange,today).length>0;
-      if (hasOgaAlertHome || hasHahaAlertHome || currentNotices().length) {
-        navDot.classList.add('bg-rose-600');
-        navDot.classList.remove('bg-amber-500');
-        navDot.classList.remove('hidden');
-      } else {
-        navDot.classList.add('hidden');
-      }
     }
 
     function renderCalendar() {
@@ -1741,16 +1654,6 @@
       }
       return title;
     }
-    function compactNoticeRows(items) {
-      return items.map(n=>{
-        const dates=(n.target_dates||[]).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
-        return {date:dates.join(' / ')||'対象日未判定', dates, sortDate:dates.at(-1)||'', change:compactNoticeChange(n), url:safeNoticeUrl(n.url)};
-      }).sort((a,b)=>b.sortDate.localeCompare(a.sortDate));
-    }
-    function compactNoticeRow(row,today=null) {
-      const dateLabel=typeof today==='string'?operationDateLabel(row.dates,today):row.date;
-      return '<div class="py-2 border-b border-slate-100 last:border-b-0 flex items-start gap-2 text-xs"><div class="min-w-0 flex-1">'+(dateLabel?'<div class="text-[11px] text-slate-500">'+escapeHtml(dateLabel)+'</div>':'')+'<div class="font-semibold text-slate-700">'+escapeHtml(row.change)+'</div></div>'+(row.url?'<a class="text-[11px] text-sky-700 underline shrink-0" href="'+escapeHtml(officialDisplayUrl(row.url))+'" target="_blank" rel="noopener noreferrer">公式</a>':'')+'</div>';
-    }
     function coveredHahaNotice(n,hahaObj,today) {
       if(!hahaObj || hahaObj.is_alert!=='true' || noticeShip(n)!=='haha')return false;
       const dates=n.target_dates||[];
@@ -1765,79 +1668,6 @@
       const last=times.at(-1);
       return Boolean(last && rows.some(r=>!r.cancelled&&r.departure===last[1].padStart(2,'0')+':'+last[2]));
     }
-    function renderChanges() {
-      const feed = document.getElementById('changesFeed');
-      const activeChange = SCENARIOS[state.scenario];
-      const overrides = getActiveOverridesMap();
-      const today = state.simDate;
-
-      // Upcoming changed events & Hahajima concise alert
-      const upcomingChanges = getEventsList().filter(ev => (ev.isChanged || ev.cancelled) && ev.date >= today);
-      const hahaObj = hahaDisplayAlert();
-      const hahaAlertText = datedHahaAlert(hahaObj,today);
-
-      let html = '';
-      if (activeChange || upcomingChanges.length > 0 || hahaAlertText || currentNotices().length) {
-        if (hahaAlertText) {
-          html += `
-            <div class="rounded-2xl bg-rose-50 border border-rose-300 p-4 flex items-center justify-between gap-2">
-              <div class="space-y-0.5">
-                <div class="text-[11px] font-extrabold text-rose-700">ははじま丸</div>
-                <div class="text-sm font-extrabold text-rose-950">${escapeHtml(hahaAlertText)}</div>
-              </div>
-              <a href="${escapeHtml(officialDisplayUrl(hahaObj?.source_url) || 'https://www.tokaikisen.co.jp/schedule/')}" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-rose-700 underline shrink-0">公式確認</a>
-            </div>
-          `;
-        }
-        if (upcomingChanges.length > 0) {
-          const rows = upcomingChanges.map(ev => {
-            const defT = ev.type === 'arr' ? '11:00' : '15:00';
-            return `
-              <div class="flex items-center justify-between py-2 border-b border-rose-200/70 last:border-b-0 text-xs sm:text-sm">
-                <div class="flex items-center gap-2">
-                  ${operationDateLabel([ev.date],today)?`<span class="font-extrabold text-rose-950">${escapeHtml(operationDateLabel([ev.date],today))}</span>`:""}
-                  <span class="px-2 py-0.5 rounded bg-rose-600 text-white text-[11px] font-bold">父島${ev.label}</span>
-                </div>
-                <div class="font-extrabold text-rose-700">
-                  ${ev.cancelled ? "欠航情報" : `<span class="text-slate-400 line-through font-normal text-xs mr-1">${defT}</span>→ ${ev.time}`}
-                </div>
-              </div>
-            `;
-          }).join('');
-
-          html += `
-            <div class="rounded-2xl bg-rose-50 border border-rose-300 p-4 space-y-2">
-              <div class="text-xs font-extrabold text-rose-700">時刻変更・欠航情報（適用中）</div>
-              <div class="divide-y divide-rose-200/60">${rows}</div>
-            </div>
-          `;
-        }
-
-        if (activeChange) {
-          html += `
-            <div class="rounded-2xl bg-rose-50/70 border border-rose-200 p-4">
-              <div class="flex items-center justify-between text-[11px] text-rose-700 font-bold mb-1">
-                <span>${activeChange.publishedDate ? "発表日" : "情報確認日時"}</span>
-                <span>${escapeHtml(activeChange.publishedDate || activeChange.updatedAt)}</span>
-              </div>
-              <div class="text-sm font-bold text-rose-950">${escapeHtml(activeOgaDates(activeChange).some(validOperationDate)?compactNoticeTitle(activeChange):activeChange.title)}</div>
-              ${operationDateLabel(activeOgaDates(activeChange),today)?`<p class="text-xs font-bold text-rose-800">対象日：${escapeHtml(operationDateLabel(activeOgaDates(activeChange),today))}</p>`:""}
-              <p class="text-xs text-rose-900 mt-1 leading-relaxed">${escapeHtml(activeChange.desc)}</p>
-              ${activeChange.url ? `<a class="text-xs text-sky-700 underline" href="${escapeHtml(officialDisplayUrl(activeChange.url))}" target="_blank" rel="noopener noreferrer">公式サイトを確認</a>` : ''}
-            </div>
-          `;
-        }
-      } else {
-        html += '<p class="text-sm text-slate-500 py-2">掲載中の変更情報はありません。</p>';
-      }
-
-      // The top official-source summary already links to these rows; do not repeat a second card.
-      const other = currentNotices().filter(n => (!activeChange || n.url !== activeChange.url || compactNoticeTitle(n) !== activeChange.title) && !coveredHahaNotice(n,hahaObj,today));
-      if (other.length) html += '<div class="divide-y divide-slate-100">'+compactNoticeRows(other).map(row=>compactNoticeRow(row,today)).join('')+'</div>';
-      feed.innerHTML = html;
-      window.lucide?.createIcons();
-    }
-
     function hahaMatchesFilter(info) {
       return state.hahaFilter === 'all' ||
         (state.hahaFilter === 'ogamaru' && ['arr','dep'].includes(info.ogamaru.role)) ||
@@ -1973,7 +1803,7 @@
       }
     }
 
-    const TAB_ORDER = ['home', 'calendar', 'hahajima', 'changes'];
+    const TAB_ORDER = ['home', 'calendar', 'hahajima'];
 
     function switchTab(tabName) {
       if (!TAB_ORDER.includes(tabName)) tabName = 'home';
@@ -2001,7 +1831,6 @@
           });
         }
       }
-      if (tabName === 'changes') renderChanges();
     }
 
     // Android may restore a stale dvh value before the system bars settle.
@@ -2061,7 +1890,6 @@
         renderHome();
         if(state.tab==='calendar')renderCalendar();
         else if(state.tab==='hahajima')renderHahajima();
-        else if(state.tab==='changes')renderChanges();
         settleAppViewport();syncScheduleData();
       }
     }
@@ -2162,7 +1990,6 @@
       renderHome();
       if (state.tab === 'calendar') renderCalendar();
       if (state.tab === 'hahajima') renderHahajima();
-      if (state.tab === 'changes') renderChanges();
     }
 
     function updateTimestampText(data) {
@@ -2513,16 +2340,12 @@
       });
     }
     document.getElementById('homeTodayReset').addEventListener('click',()=>{state.homeEventKey=null;renderHome();});
-    document.querySelectorAll('[data-goto]').forEach(btn => {
-      btn.addEventListener('click', () => switchTab(btn.dataset.goto));
-    });
-
     // Reject malformed snapshots before replacing the last usable data.
     function validScheduleSnapshot(data) {
       const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
       if (Date.parse(data?.updated_iso) > Date.now() + 5 * 60000) return false;
       if (!object(data) || !Array.isArray(data.alerts) || !object(data.source_status) || !Number.isFinite(Date.parse(data.updated_iso))) return false;
-      for (const key of ['alerts','unresolved_notices','notice_history','persisted_overrides','cancellations','hahajima_live_rows']) {
+      for (const key of ['alerts','unresolved_notices','persisted_overrides','cancellations','hahajima_live_rows']) {
         if (data[key] == null) continue;
         if (!Array.isArray(data[key]) || !data[key].every(object)) return false;
         for (const row of data[key]) {
@@ -2616,50 +2439,6 @@
       selectHahaMonth(e.target.value);
     });
 
-    function renderArchiveTable() {
-      const container = document.getElementById('archiveTableContainer');
-      const events = getEventsList().filter(ev => ev.date < state.simDate);
-      const byMonth = {};
-      for (const ev of events) {
-        const ym = ev.date.slice(0, 7);
-        if (!byMonth[ym]) byMonth[ym] = [];
-        byMonth[ym].push(ev);
-      }
-
-      const months = Object.keys(byMonth).sort();
-      container.className = 'max-h-56 overflow-y-auto space-y-2.5 text-xs';
-      container.innerHTML = months.map((ym, idx) => {
-        const [y, m] = ym.split('-').map(Number);
-        const list = byMonth[ym];
-        const chgCount = list.filter(e => e.isChanged).length;
-        const rowsHtml = list.map(ev => {
-          const dayNum = Number(ev.date.slice(8, 10));
-          return `
-            <div class="px-3 py-1.5 flex items-center justify-between gap-2">
-              <div class="flex items-center gap-1.5">
-                <span class="font-bold text-slate-700 w-14">${m}/${dayNum}${fmtWeekday(ev.date)}</span>
-                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${ev.type === 'arr' ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-800'}">${ev.label}</span>
-                ${ev.isChanged ? '<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold">変更あり</span>' : ''}
-              </div>
-              <span class="text-slate-500 font-medium">${ev.time}</span>
-            </div>
-          `;
-        }).join('');
-
-        return `
-          <details ${idx === 0 ? 'open' : ''} class="rounded-2xl border border-slate-200 bg-white overflow-hidden">
-            <summary class="px-3 py-2 bg-slate-50 font-bold text-slate-700 cursor-pointer select-none flex items-center justify-between">
-              <span>${y}年${m}月</span>
-              <span class="text-[11px] font-medium text-slate-500">${list.length}件${chgCount > 0 ? `・変更${chgCount}件` : ''}</span>
-            </summary>
-            <div class="divide-y divide-slate-100">
-              ${rowsHtml}
-            </div>
-          </details>
-        `;
-      }).join('');
-    }
-
     document.querySelectorAll('.start-tab-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const chosen = btn.dataset.startTab;
@@ -2695,7 +2474,6 @@
 
     document.getElementById('openInfoModalBtn').addEventListener('click', () => {
       updateStartTabButtons();
-      renderArchiveTable();
       document.getElementById('infoModal').classList.remove('hidden');
       window.lucide?.createIcons();
     });
@@ -2723,8 +2501,7 @@
     setInterval(() => {
       refreshCurrentDate();
       renderHome();
-      if (state.tab === 'changes') renderChanges();
-      else if (state.tab === 'hahajima') renderHahajima();
+      if (state.tab === 'hahajima') renderHahajima();
       else if (state.tab === 'calendar') renderCalendar();
     }, 60 * 1000);
     setInterval(syncScheduleData, 2 * 60 * 1000);
