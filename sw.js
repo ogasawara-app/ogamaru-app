@@ -1,5 +1,5 @@
 // Network first; cached data is explicitly identified as unverified.
-const CACHE_NAME = 'ogamaru-app-v68';
+const CACHE_NAME = 'ogamaru-app-v69';
 const DATA_CACHE = 'ogacale-data-v1';
 const SHELL = ['./', './index.html', './manifest.json', './manifest.json?v=13', './manifest.json?v=12', './share-qr.svg', './icon.jpg', './icon-192.png', './icon-512.png', './icon-192.png?v=12', './icon-512.png?v=12'];
 const EXTERNAL = ['https://cdn.tailwindcss.com/3.4.17', 'https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js'];
@@ -21,7 +21,7 @@ self.addEventListener('activate', event => {
       try {
         for (const request of await old.keys()) {
           const url = new URL(request.url);
-          const isData = /\/(schedule_data\.json|schedule_history\.csv)$/.test(url.pathname);
+          const isData = /\/(schedule_data\.json)$/.test(url.pathname);
           if (!isData && !EXTERNAL.includes(url.href)) continue;
           const target = isData ? dataCache : shellCache;
           const cacheKey = isData ? new URL(url.pathname,url.origin).href : request;
@@ -50,7 +50,7 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin && !EXTERNAL.includes(url.href)) return;
   // Never answer release verification with a cached HTML response.
   if (url.origin === self.location.origin && /\/index\.html$/.test(url.pathname) && url.searchParams.get('app-update-check') === '1') return;
-  const isData = /\/(schedule_data\.json|schedule_history\.csv)$/.test(url.pathname);
+  const isData = /\/(schedule_data\.json)$/.test(url.pathname);
   const key = isData ? new URL(url.pathname, url.origin).href : req;
   event.respondWith((async () => {
     const cache = await caches.open(isData ? DATA_CACHE : CACHE_NAME);
