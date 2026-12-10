@@ -4,7 +4,7 @@ set -euo pipefail
 
 git config user.name 'github-actions[bot]'
 git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-git add schedule_data.json schedule_history.csv
+git add schedule_data.json
 if git diff --cached --quiet; then
   echo 'Schedule unchanged; nothing to publish.'
   exit 0
