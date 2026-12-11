@@ -267,3 +267,70 @@ class ConfirmedPresentationTests(unittest.TestCase):
         self.assertTrue(confirmed_notice(n,'haha',self.now))
         n['body']='父島発11時00分を変更します。新しい時刻は決まり次第掲載。'
         self.assertFalse(confirmed_notice(n,'haha',self.now))
+
+class OneWayConfirmationTests(unittest.TestCase):
+    def row(self, day, direction='out', **changes):
+        return {'target_date':day, 'direction':direction, 'departure':'12:00',
+                'is_alert':False, 'cancelled':False, 'scheduled_rest':False,
+                'published_at':day+'T08:00:00+09:00', **changes}
+
+    def test_one_way_and_missing_round_trip_reports(self):
+        for day, direction, expected in [
+            ('2026-12-11','out','通常運航'), ('2026-12-12','back','通常運航'),
+            ('2026-12-11','back','確認不能'), ('2026-12-12','out','確認不能'),
+            ('2026-12-13','out','確認不能'), ('2026-12-14','back','確認不能'),
+            ('2026-12-09','out','確認不能'), ('2027-05-11','out','確認不能')]:
+            with self.subTest(day=day,direction=direction):
+                now=datetime.fromisoformat(day+'T15:00:00+09:00')
+                self.assertEqual(summarize_hahajima([self.row(day,direction)],{},False,{},now)['status'],expected)
+
+    def test_confirmed_timestamp_advances_for_both_one_way_days(self):
+        for day, direction in [('2026-12-11','out'),('2026-12-12','back')]:
+            now=datetime.fromisoformat(day+'T15:00:00+09:00')
+            rows=[self.row(day,direction)]
+            data={'updated_iso':now.isoformat(), 'source_status':{'ogamaru_next':'ok','ogamaru_info':'ok','ogamaru_blog_feed':'ogamaru_blog_feed: ok (2 items)','hahajima_operator':'ok'},
+                  'hahajima_live_rows':rows, 'hahajima_status':summarize_hahajima(rows,{},False,{},now)}
+            view=confirmed_presentation(data,{},now)
+            self.assertEqual(view['pending_ships'],[])
+            self.assertEqual(view['confirmed_updated_iso'],now.isoformat())
+            self.assertEqual(public_snapshot({'confirmed_view':view},now)['confirmed_view']['haha_confirmed_iso'],now.isoformat())
+
+    def test_rest_direction_counts_but_unknown_does_not(self):
+        now=datetime(2026,12,13,15,tzinfo=JST)
+        rows=[self.row('2026-12-13'),self.row('2026-12-13','back',departure=None,scheduled_rest=True)]
+        self.assertEqual(summarize_hahajima(rows,{},False,{},now)['status'],'通常運航')
+        rows[1]['scheduled_rest']=False
+        self.assertEqual(summarize_hahajima(rows,{},False,{},now)['status'],'確認不能')
+
+    def test_one_way_does_not_hide_conflicts_or_previous_alerts(self):
+        now=datetime(2026,12,11,15,tzinfo=JST)
+        rows=[self.row('2026-12-11')]
+        self.assertEqual(summarize_hahajima(rows,{'is_alert':'true','status':'欠航'},True,{},now)['is_alert'],'true')
+        old={'target_date':'2026-12-11','is_alert':'true','status':'母島発 臨時便変更','published_at':'2026-12-11T07:00:00+09:00'}
+        self.assertTrue(summarize_hahajima(rows,{},False,old,now)['stale'])
+        rows[0].update(cancelled=True,is_alert=True,departure=None)
+        self.assertIn('欠航',summarize_hahajima(rows,{},False,{},now)['status'])
+
+    def test_missing_timetable_fails_closed(self):
+        from unittest.mock import patch
+        with patch.object(Path,'read_text',side_effect=OSError):
+            self.assertIsNone(planned_hahajima_directions('2026-12-11'))
+
+    def test_planned_directions_match_calendar_across_coverage(self):
+        import subprocess
+        script = r"""
+const fs=require('fs'),vm=require('vm');
+const html=fs.readFileSync('index.html','utf8');
+const app=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(x=>x[1]).sort((a,b)=>b.length-a.length)[0];
+const ctx=vm.createContext({console,document:{addEventListener(){}}});
+vm.runInContext(app.split('// 5. Event Listeners & Init')[0]+`
+const result={};
+for(let d=new Date('2026-11-26T12:00:00Z'); d<=new Date('2027-05-02T12:00:00Z'); d.setUTCDate(d.getUTCDate()+1)){
+ const day=d.toISOString().slice(0,10), h=getDayInfo(day).haha;
+ result[day]=h.status==='unknown'?null:['out','back'].filter(k=>h[k]);
+}
+console.log(JSON.stringify(result));`,ctx);
+"""
+        actual=json.loads(subprocess.check_output(['node','-e',script],text=True))
+        for day, directions in actual.items():
+            self.assertEqual(planned_hahajima_directions(day),None if directions is None else set(directions),day)
