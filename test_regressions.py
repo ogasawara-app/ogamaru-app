@@ -220,7 +220,8 @@ class ConfirmedPresentationTests(unittest.TestCase):
                 'source_status':{'ogamaru_next':'ok','ogamaru_info':'ok','ogamaru_blog_feed':'ogamaru_blog_feed: ok (2 items)','hahajima_operator':'ok'},
                 'alerts':[],'unresolved_notices':[],'cancellations':[], 'persisted_overrides':[],
                 'hahajima_status':{'target_date':'2026-12-09','status':'通常運航','is_alert':'false'},
-                'hahajima_live_rows':[{'direction':'out','target_date':'2026-12-09','departure':'11:00','is_alert':False,'cancelled':False}]}
+                'hahajima_live_rows':[{'direction':'out','target_date':'2026-12-09','departure':'11:00','is_alert':False,'cancelled':False},
+                                      {'direction':'back','target_date':'2026-12-09','departure':'14:00','is_alert':False,'cancelled':False}]}
     def test_pending_keeps_confirmed_time_and_sailing(self):
         old=self.fixture();old['confirmed_view']=confirmed_presentation(old,{},self.now)
         new=self.fixture();new['updated_iso']=(self.now+timedelta(minutes=10)).isoformat()
@@ -334,3 +335,68 @@ console.log(JSON.stringify(result));`,ctx);
         actual=json.loads(subprocess.check_output(['node','-e',script],text=True))
         for day, directions in actual.items():
             self.assertEqual(planned_hahajima_directions(day),None if directions is None else set(directions),day)
+
+class HahajimaRecoveryTests(unittest.TestCase):
+    def report(self, day, hour, entries):
+        now=datetime.fromisoformat(f'{day}T{hour:02d}:00:00+09:00')
+        stamp=f'{now.year}年{now.month}月{now.day}日 {hour}:00 現在 運航状況'
+        html='<p>'+stamp+'</p><table>'+''.join(
+            f'<tr><td>{time}</td><td>{port}</td><td>ははじま丸</td><td>沖港</td><td>{status}</td><td>{remarks}</td></tr>'
+            for time,port,status,remarks in entries)+'</table>'
+        return now, parse_hahajima_operator(html,now)
+
+    def snapshot(self, day, hour, entries, previous=None):
+        now, rows=self.report(day,hour,entries)
+        previous=previous or {}
+        prior=previous.get('confirmed_view',previous)
+        h=summarize_hahajima(rows,{},False,prior.get('hahajima_status',{}),now,prior.get('hahajima_live_rows',[]))
+        data={'schema_version':2,'updated_iso':now.isoformat(),
+              'source_status':{'ogamaru_next':'ok','ogamaru_info':'ok','ogamaru_blog_feed':'ogamaru_blog_feed: ok (2 items)','hahajima_operator':'ok','hahajima_status':'ok'},
+              'hahajima_status':h,'hahajima_live_rows':rows}
+        data['confirmed_view']=confirmed_presentation(data,previous,now)
+        return public_snapshot(data,now)
+
+    def test_partial_report_keeps_missing_cancellation_until_explicit_recovery(self):
+        day='2026-12-13'
+        old=self.snapshot(day,8,[('07:30','父島発','就航',''),('---','父島行','欠航','海上不良')])
+        partial=self.snapshot(day,10,[('08:00','父島発','就航','時刻変更')],old)
+        for data in [partial,self.snapshot(day,11,[('08:00','父島発','就航','時刻変更')],partial)]:
+            v=data['confirmed_view']; rows={r['direction']:r for r in v['hahajima_live_rows']}
+            self.assertTrue(rows['back']['cancelled'])
+            self.assertEqual(rows['out']['departure'],'08:00')
+            self.assertIn('haha',v['pending_ships'])
+            self.assertEqual(v['confirmed_updated_iso'],old['updated_iso'])
+        recovered=self.snapshot(day,12,[('08:00','父島発','就航','時刻変更'),('14:00','父島行','就航','')],partial)
+        self.assertEqual(recovered['confirmed_view']['pending_ships'],[])
+        self.assertFalse(recovered['confirmed_view']['hahajima_live_rows'][1]['cancelled'])
+
+    def test_one_way_normal_recovery_both_directions_and_cancellation(self):
+        for day,port in [('2026-12-11','父島発'),('2026-12-12','父島行')]:
+            for initial in [('11:00',port,'就航','時刻変更'),('---',port,'欠航','海上不良')]:
+                with self.subTest(day=day,initial=initial):
+                    old=self.snapshot(day,8,[initial])
+                    same=self.snapshot(day,8,[('12:00',port,'就航','')],old)
+                    self.assertIn('haha',same['confirmed_view']['pending_ships'])
+                    new=self.snapshot(day,10,[('12:00',port,'就航','')],same)
+                    self.assertEqual(new['confirmed_view']['pending_ships'],[])
+                    self.assertEqual(new['confirmed_view']['confirmed_updated_iso'],new['updated_iso'])
+                    self.assertEqual(new['confirmed_view']['hahajima_status']['status'],'通常運航')
+
+    def test_unscheduled_return_cancellation_survives_one_way_normal_report(self):
+        old=self.snapshot('2026-12-11',8,[('12:00','父島発','就航',''),('---','父島行','欠航','臨時便欠航')])
+        new=self.snapshot('2026-12-11',10,[('12:00','父島発','就航','')],old)
+        self.assertIn('haha',new['confirmed_view']['pending_ships'])
+        self.assertTrue(next(r for r in new['confirmed_view']['hahajima_live_rows'] if r['direction']=='back')['cancelled'])
+
+    def test_incomplete_initial_report_never_advances_full_confirmation(self):
+        for entry in [('08:00','父島発','就航','時刻変更'),('---','父島発','欠航','')]:
+            data=self.snapshot('2026-12-13',10,[entry])
+            self.assertIn('haha',data['confirmed_view']['pending_ships'])
+            self.assertIsNone(data['confirmed_view']['confirmed_updated_iso'])
+            self.assertTrue(data['confirmed_view']['hahajima_live_rows'][0]['is_alert'])
+
+    def test_same_timestamp_cannot_clear_cancellation_via_other_changed_leg(self):
+        old=self.snapshot('2026-12-13',8,[('07:30','父島発','就航',''),('---','父島行','欠航','')])
+        new=self.snapshot('2026-12-13',8,[('08:00','父島発','就航','時刻変更'),('14:00','父島行','就航','')],old)
+        self.assertIn('haha',new['confirmed_view']['pending_ships'])
+        self.assertTrue(next(r for r in new['confirmed_view']['hahajima_live_rows'] if r['direction']=='back')['cancelled'])

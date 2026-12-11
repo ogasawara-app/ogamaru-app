@@ -183,3 +183,21 @@ class HealthTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class PlannedReportHealthTests(unittest.TestCase):
+    def test_same_normal_completeness_as_updater(self):
+        from hahajima_rules import complete_hahajima_report
+        for day, directions, rest, complete in [
+            ('2026-12-11',['out'],False,True),('2026-12-12',['back'],False,True),
+            ('2026-12-13',['out'],False,False),('2026-12-11',['back'],False,False),
+            ('2026-12-13',['out','back'],True,True),('2027-05-10',['out'],False,False)]:
+            with self.subTest(day=day,directions=directions):
+                now=datetime.fromisoformat(day+'T15:00:00+09:00')
+                data=normal();data['updated_iso']=now.isoformat()
+                data['hahajima_status']['target_date']=day
+                data['hahajima_live_rows']=[{'target_date':day,'direction':direction,'departure':'12:00',
+                    'cancelled':False,'is_alert':False} for direction in directions]
+                if rest:data['hahajima_live_rows'][-1].update(departure=None,scheduled_rest=True)
+                self.assertEqual(complete_hahajima_report(data['hahajima_live_rows'],day),complete)
+                errors=inspect_snapshot(data,now)[0]
+                self.assertEqual('公開:incomplete_normal' not in errors,complete)

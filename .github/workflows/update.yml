@@ -11,6 +11,7 @@ on:
     paths:
       - 'index.html'
       - 'ogamaru_updater.py'
+      - 'hahajima_rules.py'
       - 'test_frontend.cjs'
       - 'test_resilience.cjs'
       - 'test_calendar_layout.cjs'

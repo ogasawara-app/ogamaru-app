@@ -30,3 +30,29 @@ for(const [now,expected] of [['2026-12-01T05:59:00+09:00',true],['2026-12-01T06:
   ctx.stamp=Date.parse(now);run('Date.now=()=>stamp');assert.equal(run('dataFresh()'),expected,now);
 }
 console.log('Python-to-JavaScript minimized snapshot, changed direction, two-hour expiry, ambiguity and overnight freshness passed');
+// Real parser -> repeated partial updates -> public JSON -> rendered day state.
+const recoveryCases=JSON.parse(execFileSync('python',['-c',`
+import json
+from test_regressions import HahajimaRecoveryTests
+r=HahajimaRecoveryTests()
+old=r.snapshot('2026-12-13',8,[('07:30','父島発','就航',''),('---','父島行','欠航','海上不良')])
+partial=r.snapshot('2026-12-13',10,[('08:00','父島発','就航','時刻変更')],old)
+partial2=r.snapshot('2026-12-13',11,[('08:00','父島発','就航','時刻変更')],partial)
+changed=r.snapshot('2026-12-11',8,[('11:00','父島発','就航','時刻変更')])
+normal=r.snapshot('2026-12-11',10,[('12:00','父島発','就航','')],changed)
+print(json.dumps({'partial':partial2,'normal':normal}))
+`],{encoding:'utf8'}));
+ctx.recovery=recoveryCases.partial;
+ctx.stamp=Date.parse(ctx.recovery.updated_iso);
+run("getTodayStr=()=> '2026-12-13';getJstTimeStr=()=> '11:00';state.liveData={...recovery,...recovery.confirmed_view};state.syncOK=true;");
+assert.equal(run('validScheduleSnapshot(recovery)'),true);
+assert.equal(run("getDayInfo('2026-12-13').haha.back"),'欠航・運休');
+assert.equal(run("getDayInfo('2026-12-13').haha.out"),'08:00発（着時刻未確認）');
+assert.equal(run('updateTimestampText(state.liveData)'),'最終更新：12/13 08:00');
+ctx.recovery=recoveryCases.normal;
+ctx.stamp=Date.parse(ctx.recovery.updated_iso);
+run("getTodayStr=()=> '2026-12-11';state.liveData={...recovery,...recovery.confirmed_view};");
+assert.equal(run('validScheduleSnapshot(recovery)'),true);
+assert.equal(run("getDayInfo('2026-12-11').haha.out"),'12:00 → 14:00');
+assert.equal(run('updateTimestampText(state.liveData)'),'最終更新：12/11 10:00');
+console.log('Partial reports preserve the missing cancellation on screen; one-way recovery advances the displayed time');

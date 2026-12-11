@@ -1,4 +1,6 @@
 """Read-only health checks for the published schedule and repository snapshot."""
+from hahajima_rules import complete_hahajima_report
+
 import argparse
 import json
 import re
@@ -132,8 +134,8 @@ def inspect_snapshot(data, now, prefix="公開"):
     if h.get("status") == "通常運航":
         if any(r.get("is_alert") is True for r in current_rows):
             err("summary_conflict", "通常運航の要約と変更便データが矛盾しています。")
-        if {r.get("direction") for r in current_rows if valid_time(r.get("departure"))} != {"out", "back"}:
-            err("incomplete_normal", "通常運航と表示するための両方向の時刻が揃っていません。")
+        if not complete_hahajima_report(current_rows, h.get("target_date")):
+            err("incomplete_normal", "通常運航と表示するための予定便の報告が揃っていません。")
     if h.get("is_alert") == "false" and any(r.get("is_alert") is True for r in current_rows):
         err("summary_alert", "はは丸の要約で変更情報が欠落しています。")
     for key in ("persisted_overrides", "cancellations", "alerts", "unresolved_notices"):

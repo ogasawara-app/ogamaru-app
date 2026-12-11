@@ -8,12 +8,16 @@ on:
     branches: [main]
     paths:
       - 'schedule_health.py'
+      - 'hahajima_rules.py'
+      - 'index.html'
       - 'test_schedule_health.py'
       - '.github/workflows/health.yml'
   push:
     branches: [main]
     paths:
       - 'schedule_health.py'
+      - 'hahajima_rules.py'
+      - 'index.html'
       - 'test_schedule_health.py'
       - '.github/workflows/health.yml'
 
