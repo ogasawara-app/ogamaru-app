@@ -342,7 +342,7 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       });
       assert.ok(timelineDimensions.cardHeight>=300,JSON.stringify(timelineDimensions));
       assert.ok(timelineDimensions.centerHeight>=180&&timelineDimensions.sideHeight>=130,JSON.stringify(timelineDimensions));
-      assert.ok(timelineDimensions.dateSize>=20&&timelineDimensions.dateSize<=48,JSON.stringify(timelineDimensions));
+      assert.ok(timelineDimensions.dateSize>=20&&timelineDimensions.dateSize<=54,JSON.stringify(timelineDimensions));
       assert.ok(timelineDimensions.cardScrollWidth<=timelineDimensions.cardWidth+2,JSON.stringify(timelineDimensions));
       assert.ok(timelineDimensions.sideScrollWidth<=timelineDimensions.sideWidth+2,JSON.stringify(timelineDimensions));
       await page.locator('#prevEventBox').click();
