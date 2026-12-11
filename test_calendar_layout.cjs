@@ -46,6 +46,32 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
     }
     assert.deepEqual(minimalErrors,[]);
     await mc.close();
+    // Long dates must leave visible space on both sides, even before web fonts load.
+    const dc=await browser.newContext({viewport:{width:390,height:844},isMobile:true,serviceWorkers:'block'});
+    const dp=await dc.newPage();
+    await dp.goto(testUrl+'/index.html',{waitUntil:'networkidle'});
+    await dp.evaluate(async()=>{switchTab('home');await document.fonts.ready;});
+    for(const width of [320,360,375,390,412,430,640,768,1024]){
+      await dp.setViewportSize({width,height:844});
+      const failures=await dp.evaluate(()=>{
+        const el=document.getElementById('nextDate'),card=document.getElementById('nextEventBox');
+        const failures=[];
+        for(const font of ['', 'sans-serif', 'serif']){
+          el.style.fontFamily=font;
+          for(let month=1;month<=12;month++)for(let day=1;day<=31;day++){
+            el.textContent=month+'月'+day+'日';
+            const range=document.createRange();range.selectNodeContents(el);
+            const text=range.getBoundingClientRect(),box=card.getBoundingClientRect();
+            if(text.left-box.left<10||box.right-text.right<10)
+              failures.push({font,date:el.textContent,left:text.left-box.left,right:box.right-text.right});
+          }
+        }
+        return failures;
+      });
+      assert.deepEqual(failures,[],`Home date overflow at ${width}px`);
+    }
+    await dc.close();
+    console.log('Home dates retain 10px side margins across nine widths and three font settings');
     console.log('Chrome minimized snapshot, changed-direction display and two-hour expiry passed');
     const entry=await browser.newContext({viewport:{width:390,height:740},isMobile:true,hasTouch:true});
     const ep=await entry.newPage();
@@ -316,7 +342,7 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       });
       assert.ok(timelineDimensions.cardHeight>=300,JSON.stringify(timelineDimensions));
       assert.ok(timelineDimensions.centerHeight>=180&&timelineDimensions.sideHeight>=130,JSON.stringify(timelineDimensions));
-      assert.ok(timelineDimensions.dateSize>=40,JSON.stringify(timelineDimensions));
+      assert.ok(timelineDimensions.dateSize>=20&&timelineDimensions.dateSize<=40,JSON.stringify(timelineDimensions));
       assert.ok(timelineDimensions.cardScrollWidth<=timelineDimensions.cardWidth+2,JSON.stringify(timelineDimensions));
       assert.ok(timelineDimensions.sideScrollWidth<=timelineDimensions.sideWidth+2,JSON.stringify(timelineDimensions));
       await page.locator('#prevEventBox').click();
