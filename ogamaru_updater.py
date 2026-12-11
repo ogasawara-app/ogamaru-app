@@ -30,6 +30,7 @@ from urllib.parse import urljoin
 from urllib.error import URLError, HTTPError
 
 from bs4 import BeautifulSoup
+from hahajima_rules import planned_hahajima_directions, complete_hahajima_report
 
 JST = timezone(timedelta(hours=9))
 
@@ -345,36 +346,7 @@ def parse_hahajima_operator(html, now):
             records[direction]={**record,"departure":None,"cancelled":False,"scheduled_rest":False,"is_alert":True,"remarks":"同時刻の複数便・異なる情報あり。原文を確認"}
     return list(records.values())
 
-def planned_hahajima_directions(day):
-    """Read the same bounded planned timetable used by the calendar.
-
-    Fail closed if its declarations change or the day is outside coverage.
-    This is only a completeness check, never evidence that a ship operated.
-    """
-    try:
-        html = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
-        voyages = re.search(r"const BASE_VOYAGES = \[(.*?)\n    \];", html, re.S)
-        rests = re.search(r"const HAHAJIMA_REST_DAYS = new Set\(\[(.*?)\]\);", html, re.S)
-        bounds = re.search(r"if \(dateStr < '(\d{4}-\d{2}-\d{2})' \|\| dateStr > '(\d{4}-\d{2}-\d{2})'\)", html)
-        if not (voyages and rests and bounds) or not bounds[1] <= day <= bounds[2]:
-            return None
-        arrivals = set(re.findall(r"chichiArr: '(\d{4}-\d{2}-\d{2})'", voyages[1]))
-        departures = set(re.findall(r"chichiDep: '(\d{4}-\d{2}-\d{2})'", voyages[1]))
-        if not arrivals or not departures:
-            return None
-        if day in re.findall(r"'([0-9-]+)'", rests[1]):
-            return set()
-        if day in arrivals:
-            return {"out"}
-        if day in departures:
-            return {"out", "back"}
-        yesterday = (datetime.fromisoformat(day) - timedelta(days=1)).date().isoformat()
-        return {"back"} if yesterday in arrivals else {"out", "back"}
-    except (OSError, ValueError):
-        return None
-
-
-def summarize_hahajima(operator_rows, metro, metro_current, previous, now):
+def summarize_hahajima(operator_rows, metro, metro_current, previous, now, previous_rows=None):
     today = now.date().isoformat()
     rows = [r for r in operator_rows if r.get("target_date") == today]
     published = max((r.get("published_at") or "" for r in rows), default="")
@@ -394,13 +366,18 @@ def summarize_hahajima(operator_rows, metro, metro_current, previous, now):
             return {**primary, "status": "運航なし", "is_alert": "false"}
     # An incomplete or older primary report cannot clear an existing alert.
     prior_alert = previous.get("target_date") == today and previous.get("is_alert") == "true"
-    operating = {r["direction"] for r in rows if re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", r.get("departure") or "")}
-    reported = {r["direction"] for r in rows}
-    resolved = operating | {r["direction"] for r in rows if r.get("scheduled_rest")}
-    planned = planned_hahajima_directions(today)
-    complete = resolved == {"out", "back"} or (bool(planned) and operating == reported == planned)
-    # A missing direction may still carry a previously reported exceptional trip.
-    if prior_alert and (resolved != {"out", "back"} or (previous.get("published_at") and published <= previous["published_at"])):
+    complete = complete_hahajima_report(rows, today)
+    # Clear prior alerts only with newer reports for every previously affected leg.
+    affected = [r for r in (previous_rows or []) if r.get("target_date") == today and r.get("is_alert")]
+    by_direction = {r["direction"]: r for r in rows}
+    if affected:
+        recovered = all(r["direction"] in by_direction and
+                        (by_direction[r["direction"]].get("published_at") or "") >
+                        (r.get("published_at") or previous.get("published_at") or "") for r in affected)
+    else:
+        # Older snapshots may lack leg details; do not guess the affected direction.
+        recovered = {r["direction"] for r in rows} == {"out", "back"} and published > (previous.get("published_at") or "")
+    if prior_alert and (not complete or not recovered):
         return {**previous, "status": "前回の変更情報あり（最新未確認）", "stale": True}
     # The primary operator's complete current report does not depend on a
     # second source being available. If they disagree, expose the conflict.
@@ -617,6 +594,7 @@ def confirmed_presentation(data, previous, now):
     status = data.get("source_status") or {}
     pending = []
     accepted = {}
+    haha_partial_safe = False
     for ship in ("oga", "haha"):
         notices = [n for n in all_notices if ship in notice_vessels(n)]
         uncertain = any(ship in notice_vessels(n) for n in unresolved)
@@ -635,6 +613,19 @@ def confirmed_presentation(data, previous, now):
                      and h.get("status") != "確認不能" and not h.get("stale"))
             uncertain |= any(r.get("is_alert") and not (r.get("cancelled") or re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", r.get("departure") or "")) for r in rows)
             uncertain |= h.get("is_alert") == "true" and not any(r.get("is_alert") for r in rows)
+            haha_partial_safe = ready and not uncertain
+            reported = {r.get("direction") for r in rows if r.get("target_date") == today}
+            prior_alert_directions = {r.get("direction") for r in prior.get("hahajima_live_rows", [])
+                                      if r.get("target_date") == today and r.get("is_alert")}
+            uncertain |= not complete_hahajima_report(rows, today)
+            uncertain |= not prior_alert_directions <= reported
+            by_direction = {r.get("direction"): r for r in rows if r.get("target_date") == today}
+            for old in prior.get("hahajima_live_rows", []):
+                new = by_direction.get(old.get("direction"))
+                if old.get("target_date") == today and old.get("is_alert") and new:
+                    clearing = not new.get("is_alert") or (old.get("cancelled") and not new.get("cancelled"))
+                    uncertain |= clearing and (new.get("published_at") or "") <= (old.get("published_at") or "")
+
         accepted[ship] = bool(ready and not uncertain)
         if not accepted[ship]: pending.append(ship)
     view = {"confirmation_schema": 1, "pending_ships": pending, "alerts": [], "unresolved_notices": [], "source_status": {}}
@@ -660,12 +651,21 @@ def confirmed_presentation(data, previous, now):
             cancellations[(r["target_date"], r["type"])] = r
         view["cancellations"] = list(cancellations.values())
     if not accepted["haha"]:
-        cancelled = [r for r in data.get("hahajima_live_rows") or [] if r.get("cancelled") and r.get("target_date") == today]
-        if cancelled:
-            replaced = {r["direction"] for r in cancelled}
-            retained = [r for r in view["hahajima_live_rows"] if r.get("target_date") == today and r.get("direction") not in replaced]
-            view["hahajima_live_rows"] = retained + cancelled
-            view["hahajima_status"] = summarize_hahajima(retained + cancelled, {}, False, {}, now)
+        # Partial reports may add definite changes, but never erase another leg.
+        retained = {r["direction"]: r for r in view["hahajima_live_rows"] if r.get("target_date") == today}
+        for r in data.get("hahajima_live_rows") or []:
+            if r.get("target_date") != today:
+                continue
+            definite = r.get("cancelled") or (haha_partial_safe and r.get("is_alert") and
+                       re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", r.get("departure") or ""))
+            old = retained.get(r["direction"])
+            if old and old.get("cancelled") and not r.get("cancelled") and (r.get("published_at") or "") <= (old.get("published_at") or ""):
+                continue
+            if definite and (not old or (r.get("published_at") or "") >= (old.get("published_at") or "")):
+                retained[r["direction"]] = r
+        if retained:
+            view["hahajima_live_rows"] = list(retained.values())
+            view["hahajima_status"] = summarize_hahajima(list(retained.values()), {}, False, {}, now)
     # Missing information never advances the timestamp shown to the user.
     stamps = [view.get(s + "_confirmed_iso") for s in ("oga", "haha")]
     view["confirmed_updated_iso"] = (prior.get("confirmed_updated_iso") if pending else min(stamps) if all(stamps) else None)
@@ -894,7 +894,7 @@ def main() -> int:
         try:
             prev_data = json.loads(out_path.read_text(encoding="utf-8"))
             prev_fingerprint = prev_data.get("fingerprint")
-            previous_haha = prev_data.get("hahajima_status") or {}
+            previous_haha = (prev_data.get("confirmed_view") or prev_data).get("hahajima_status") or {}
             existing_cancellations = prev_data.get("cancellations") or []
             existing_overrides = (prev_data.get("persisted_overrides") or []) if prev_data.get("schema_version") == 2 else []
         except Exception:
@@ -936,7 +936,8 @@ def main() -> int:
     except Exception as e:
         operator_rows = []
         source_status["hahajima_operator"] = f"error: {e}"
-    haha_status = summarize_hahajima(operator_rows,haha_status,metro_current,previous_haha,now_jst)
+    haha_status = summarize_hahajima(operator_rows,haha_status,metro_current,previous_haha,now_jst,
+                                      (prev_data.get("confirmed_view") or prev_data).get("hahajima_live_rows", []))
 
     blog_items: List[Dict[str, Any]] = []
     blog_debug = ""
