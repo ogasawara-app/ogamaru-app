@@ -345,6 +345,35 @@ def parse_hahajima_operator(html, now):
             records[direction]={**record,"departure":None,"cancelled":False,"scheduled_rest":False,"is_alert":True,"remarks":"同時刻の複数便・異なる情報あり。原文を確認"}
     return list(records.values())
 
+def planned_hahajima_directions(day):
+    """Read the same bounded planned timetable used by the calendar.
+
+    Fail closed if its declarations change or the day is outside coverage.
+    This is only a completeness check, never evidence that a ship operated.
+    """
+    try:
+        html = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
+        voyages = re.search(r"const BASE_VOYAGES = \[(.*?)\n    \];", html, re.S)
+        rests = re.search(r"const HAHAJIMA_REST_DAYS = new Set\(\[(.*?)\]\);", html, re.S)
+        bounds = re.search(r"if \(dateStr < '(\d{4}-\d{2}-\d{2})' \|\| dateStr > '(\d{4}-\d{2}-\d{2})'\)", html)
+        if not (voyages and rests and bounds) or not bounds[1] <= day <= bounds[2]:
+            return None
+        arrivals = set(re.findall(r"chichiArr: '(\d{4}-\d{2}-\d{2})'", voyages[1]))
+        departures = set(re.findall(r"chichiDep: '(\d{4}-\d{2}-\d{2})'", voyages[1]))
+        if not arrivals or not departures:
+            return None
+        if day in re.findall(r"'([0-9-]+)'", rests[1]):
+            return set()
+        if day in arrivals:
+            return {"out"}
+        if day in departures:
+            return {"out", "back"}
+        yesterday = (datetime.fromisoformat(day) - timedelta(days=1)).date().isoformat()
+        return {"back"} if yesterday in arrivals else {"out", "back"}
+    except (OSError, ValueError):
+        return None
+
+
 def summarize_hahajima(operator_rows, metro, metro_current, previous, now):
     today = now.date().isoformat()
     rows = [r for r in operator_rows if r.get("target_date") == today]
@@ -365,8 +394,13 @@ def summarize_hahajima(operator_rows, metro, metro_current, previous, now):
             return {**primary, "status": "運航なし", "is_alert": "false"}
     # An incomplete or older primary report cannot clear an existing alert.
     prior_alert = previous.get("target_date") == today and previous.get("is_alert") == "true"
-    complete = {r["direction"] for r in rows if r.get("departure")} == {"out", "back"}
-    if prior_alert and (not complete or (previous.get("published_at") and published <= previous["published_at"])):
+    operating = {r["direction"] for r in rows if re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", r.get("departure") or "")}
+    reported = {r["direction"] for r in rows}
+    resolved = operating | {r["direction"] for r in rows if r.get("scheduled_rest")}
+    planned = planned_hahajima_directions(today)
+    complete = resolved == {"out", "back"} or (bool(planned) and operating == reported == planned)
+    # A missing direction may still carry a previously reported exceptional trip.
+    if prior_alert and (resolved != {"out", "back"} or (previous.get("published_at") and published <= previous["published_at"])):
         return {**previous, "status": "前回の変更情報あり（最新未確認）", "stale": True}
     # The primary operator's complete current report does not depend on a
     # second source being available. If they disagree, expose the conflict.
