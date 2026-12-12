@@ -75,7 +75,7 @@ async function workerTests(){
   let mode='hang',lastSignal;
   const cache={match:async()=>cached.clone(),put:async()=>mode==='body'?new Promise(()=>{}):undefined};
   const ctx=vm.createContext({URL,Request,Response,Headers,AbortController,Promise,Error,
-    self:{location:{origin:'https://example.org'},addEventListener:(type,fn)=>handlers[type]=fn},
+    self:{location:{origin:'https://example.org',href:'https://example.org/sw.js'},addEventListener:(type,fn)=>handlers[type]=fn},
     caches:{open:async()=>cache},setTimeout:fn=>{waits.set(++id,fn);return id;},clearTimeout:id=>waits.delete(id),
     fetch:async(req,opts)=>{lastSignal=opts.signal;if(mode==='hang')return new Promise(()=>{});if(mode==='error')throw Error('offline');if(mode==='503')return new Response('',{status:503});return new Response('fresh');}
   });
@@ -104,7 +104,7 @@ async function retentionTests(){
     put:async(req,res)=>{if(failCopy&&key==='ogacale-data-v1')throw Error('quota');entries.get(key).set(typeof req==='string'?req:req.url,res.clone());}
   });
   const ctx=vm.createContext({URL,Request,Response,Headers,AbortController,setTimeout,clearTimeout,
-    self:{location:{origin:'https://example.org'},clients:{claim:async()=>{}},addEventListener:(type,fn)=>handlers[type]=fn},
+    self:{location:{origin:'https://example.org',href:'https://example.org/sw.js'},clients:{claim:async()=>{}},addEventListener:(type,fn)=>handlers[type]=fn},
     caches:{keys:async()=>[...entries.keys()],delete:async key=>entries.delete(key),open:async key=>{if(!entries.has(key))entries.set(key,new Map());return cacheFor(key);}},
     fetch:async()=>{throw Error('offline');}
   });

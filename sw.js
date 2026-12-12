@@ -1,12 +1,157 @@
 // Network first; cached data is explicitly identified as unverified.
-const CACHE_NAME = 'ogamaru-app-v74';
+const CACHE_NAME = 'ogamaru-app-v75';
 const DATA_CACHE = 'ogacale-data-v1';
 const SHELL = ['./', './index.html', './manifest.json', './manifest.json?v=13', './manifest.json?v=12', './share-qr.svg', './icon.jpg', './icon-192.png', './icon-512.png', './icon-192.png?v=12', './icon-512.png?v=12'];
+// BEGIN LOCAL ASSETS (scripts/list_offline_assets.py)
+const LOCAL_ASSETS = [
+  "./assets/fonts/03bf431c8dcc5a043166.woff2",
+  "./assets/fonts/05eb327616e48937147a.woff2",
+  "./assets/fonts/06655404559fda1bf0b9.woff2",
+  "./assets/fonts/090e85801d3da6148fa1.woff2",
+  "./assets/fonts/0a6dabfc0f6b4e99ae40.woff2",
+  "./assets/fonts/0a97e9262a73c74d1ccc.woff2",
+  "./assets/fonts/0b73a2c76f11ac2ac0a9.woff2",
+  "./assets/fonts/0ea23f68111c10dfe14f.woff2",
+  "./assets/fonts/0f5646c4f2bf2de36499.woff2",
+  "./assets/fonts/131cb5deb5379048a292.woff2",
+  "./assets/fonts/19a473d4f0504f801dd1.woff2",
+  "./assets/fonts/1bb1552b93c25c28f701.woff2",
+  "./assets/fonts/1eac86f14942901d579a.woff2",
+  "./assets/fonts/1ec4db99d66fceb6bb0a.woff2",
+  "./assets/fonts/1fab5a5d9f0de1bbb31f.woff2",
+  "./assets/fonts/20351fbbe8fcc7e739c4.woff2",
+  "./assets/fonts/24c222b2d60e2f62debd.woff2",
+  "./assets/fonts/24ddf402156c3a8fbd0a.woff2",
+  "./assets/fonts/267bedd602beebaecf5d.woff2",
+  "./assets/fonts/29e6ed156850d86c0a45.woff2",
+  "./assets/fonts/2c96122226f704fae0c2.woff2",
+  "./assets/fonts/2d0ff572acdbd792698e.woff2",
+  "./assets/fonts/2f595ba56ca48bdae2f7.woff2",
+  "./assets/fonts/33073eaeb89b7ae8412f.woff2",
+  "./assets/fonts/35f61456fe8cd7e45bac.woff2",
+  "./assets/fonts/365a796181f81088ea02.woff2",
+  "./assets/fonts/375389c31458009da30f.woff2",
+  "./assets/fonts/37e0105f2fe2b27ec459.woff2",
+  "./assets/fonts/380630c3cd11177bce17.woff2",
+  "./assets/fonts/394d6d1d24578c9a7068.woff2",
+  "./assets/fonts/3b416a05c7a5ec2e3bef.woff2",
+  "./assets/fonts/3ccfc29617e515080b0d.woff2",
+  "./assets/fonts/3cf72c78ccf7541b81fc.woff2",
+  "./assets/fonts/3d092f87bae2a2290840.woff2",
+  "./assets/fonts/4018a74149fd0d619277.woff2",
+  "./assets/fonts/415cc3373aaf34cf0ba1.woff2",
+  "./assets/fonts/43638a6f90cef3693489.woff2",
+  "./assets/fonts/443b930d4db9f8195396.woff2",
+  "./assets/fonts/46fbec3740699094a803.woff2",
+  "./assets/fonts/4737d08f9ac0863564ae.woff2",
+  "./assets/fonts/48e76369167d05227a73.woff2",
+  "./assets/fonts/497863b400a658bdd7a8.woff2",
+  "./assets/fonts/49889babb61d6002330c.woff2",
+  "./assets/fonts/4b517a529f3d74d51365.woff2",
+  "./assets/fonts/4f0a22629985b093a16b.woff2",
+  "./assets/fonts/5631adc8c5167c582e5e.woff2",
+  "./assets/fonts/57878877c510eb5e67ae.woff2",
+  "./assets/fonts/58050ad2b98fc9c89fb1.woff2",
+  "./assets/fonts/5aa41f6eb6b7f7df17c8.woff2",
+  "./assets/fonts/5c565e991c42f2684024.woff2",
+  "./assets/fonts/5cee506f9a6f1193026b.woff2",
+  "./assets/fonts/61bd1e3cbcb99b082747.woff2",
+  "./assets/fonts/63bc942f0cc29132e4ed.woff2",
+  "./assets/fonts/679e9a18ed51e3bb3ee8.woff2",
+  "./assets/fonts/68fdb73ef0fab5a8981e.woff2",
+  "./assets/fonts/6990e1398f1b176370b0.woff2",
+  "./assets/fonts/6b597fda95e18b4208f0.woff2",
+  "./assets/fonts/6e32047cf4c747acb6a3.woff2",
+  "./assets/fonts/6ee2e0f02e550e840363.woff2",
+  "./assets/fonts/7017220718b4ae622e6a.woff2",
+  "./assets/fonts/7117941be36a881b1c63.woff2",
+  "./assets/fonts/713acf07c941f86ed866.woff2",
+  "./assets/fonts/714a5a532f9dd0943d9f.woff2",
+  "./assets/fonts/715ff180c2fa660e5fad.woff2",
+  "./assets/fonts/7185bd48e9f999d78a9d.woff2",
+  "./assets/fonts/799a4673a6dd6ff3044b.woff2",
+  "./assets/fonts/7b70c656e584f40fac9d.woff2",
+  "./assets/fonts/7ea142cf55cb5638580a.woff2",
+  "./assets/fonts/815bbaf9c974ae58fd21.woff2",
+  "./assets/fonts/8669b33bb96e998fa8b2.woff2",
+  "./assets/fonts/869eb98e8da1f4a0b348.woff2",
+  "./assets/fonts/88b36db1de703a066b32.woff2",
+  "./assets/fonts/8aaea7d5ef196c6e292b.woff2",
+  "./assets/fonts/929ea881e4ac38c5bbb8.woff2",
+  "./assets/fonts/9497cb5b7968aaa55df7.woff2",
+  "./assets/fonts/9648fad5d731c31e9f7b.woff2",
+  "./assets/fonts/969b3475893dad42d68b.woff2",
+  "./assets/fonts/97368ea66f683dc1f329.woff2",
+  "./assets/fonts/98b7ce60e4ad3b206837.woff2",
+  "./assets/fonts/9a7b47e2bb8dde034202.woff2",
+  "./assets/fonts/9d29c1f76d49c2f057e2.woff2",
+  "./assets/fonts/9e1173b12c49f8ba52cc.woff2",
+  "./assets/fonts/a1def4fac7cd18c8b5bb.woff2",
+  "./assets/fonts/a3b96dd5025a73fa242c.woff2",
+  "./assets/fonts/a5c409e2303204870446.woff2",
+  "./assets/fonts/a62a9d44832b9dc9ed15.woff2",
+  "./assets/fonts/a7ce5ed63870213907d0.woff2",
+  "./assets/fonts/aa4bb4255a89208fcb43.woff2",
+  "./assets/fonts/acad036af4571fab43f7.woff2",
+  "./assets/fonts/b1dd4234672134a91236.woff2",
+  "./assets/fonts/b29ba5de0a46f0aa1d47.woff2",
+  "./assets/fonts/b3dfbca305af856e1590.woff2",
+  "./assets/fonts/ba08dc514bc9434244c8.woff2",
+  "./assets/fonts/bbe8d0fe73344e42be25.woff2",
+  "./assets/fonts/bd25931726513d368719.woff2",
+  "./assets/fonts/c0c87d8ee0543e9809ca.woff2",
+  "./assets/fonts/c1ab9387279da93cb1cd.woff2",
+  "./assets/fonts/c25ee20cfe50138b3913.woff2",
+  "./assets/fonts/c4686fdffea47967b9ff.woff2",
+  "./assets/fonts/c699c8e487938d300969.woff2",
+  "./assets/fonts/c87190d27684baaeca23.woff2",
+  "./assets/fonts/c913b3dbb6a85929a088.woff2",
+  "./assets/fonts/cb44738a4acc1abf2749.woff2",
+  "./assets/fonts/cd36df33a882164a7af2.woff2",
+  "./assets/fonts/cec6b1e8963fb6d2ab4a.woff2",
+  "./assets/fonts/d3ee9160df5330107c81.woff2",
+  "./assets/fonts/d797cd60ad425137c5b8.woff2",
+  "./assets/fonts/d7c95d9600d85c59606d.woff2",
+  "./assets/fonts/d911325865cc89cfa35a.woff2",
+  "./assets/fonts/d9fabfc95dc2a4de3086.woff2",
+  "./assets/fonts/dc3765be55dd56eb0b4f.woff2",
+  "./assets/fonts/de77ac496f5017c5ca18.woff2",
+  "./assets/fonts/e0b7a0438d8fae04bac3.woff2",
+  "./assets/fonts/e0f8a4eaad4757e3c5db.woff2",
+  "./assets/fonts/e2df1fe9081cb6f4912b.woff2",
+  "./assets/fonts/e549e22fede94e3009bc.woff2",
+  "./assets/fonts/e70ab80ef4f8f9a96689.woff2",
+  "./assets/fonts/e761a8335b5ec6e111a7.woff2",
+  "./assets/fonts/e8ae5f7fea7a7e3f78bc.woff2",
+  "./assets/fonts/e9aaa6d3c4725602d68d.woff2",
+  "./assets/fonts/eae49dcae81954a2294a.woff2",
+  "./assets/fonts/ef37361a8e60702d25df.woff2",
+  "./assets/fonts/f00b049e1118122ff505.woff2",
+  "./assets/fonts/f19f4c65fc225ceb7e33.woff2",
+  "./assets/fonts/f1c06efa4f277f2a2827.woff2",
+  "./assets/fonts/f47a47dd2197e50ba5f0.woff2",
+  "./assets/fonts/f5133bf404888e6ab2e5.woff2",
+  "./assets/fonts/f612ea4b8a7b99688418.woff2",
+  "./assets/fonts/fb7d1cc1498861e9e9a6.woff2",
+  "./assets/fonts/fbe0d729f3b5ffb46fba.woff2",
+  "./assets/fonts/fdde230514f052b0fa3e.woff2",
+  "./assets/fonts/fonts-v1.css",
+  "./assets/vendor/lucide-0.460.0.min.js",
+  "./assets/vendor/tailwind-3.4.17.js"
+];
+// END LOCAL ASSETS
 const EXTERNAL = ['https://cdn.tailwindcss.com/3.4.17', 'https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js'];
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    await Promise.allSettled(SHELL.map(url => cache.add(new Request(url,{cache:'reload'}))));
+    // Installation is atomic: a missing asset must not replace a working worker.
+    // Bound a stalled download so the old worker can remain usable and retry later.
+    const controller = new AbortController();
+    const timer = setTimeout(()=>controller.abort(), 120000);
+    try {
+      await cache.addAll([...SHELL, ...LOCAL_ASSETS].map(url =>
+        new Request(url, {cache:'reload', signal:controller.signal})));
+    } finally { clearTimeout(timer); }
     await self.skipWaiting();
   })());
 });
@@ -61,6 +206,12 @@ self.addEventListener('fetch', event => {
   const key = isData ? new URL(url.pathname, url.origin).href : req;
   event.respondWith((async () => {
     const cache = await caches.open(isData ? DATA_CACHE : CACHE_NAME);
+    // Vendored files have versioned/content-derived names and never change in place.
+    // Serve them immediately even when the connection hangs.
+    if (LOCAL_ASSETS.some(path => new URL(path, self.location.href).href === url.href)) {
+      const saved = await cache.match(key);
+      if (saved) return saved;
+    }
     const controller = new AbortController();
     let timer;
     try {
