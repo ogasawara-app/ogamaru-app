@@ -306,11 +306,12 @@ def parse_hahajima_operator(html, now):
     for row in soup.select("tr"):
         cells = [unicodedata.normalize("NFKC", x.get_text(" ",strip=True) + " " + " ".join(img.get("alt","") for img in x.select("img"))).strip() for x in row.find_all("td",recursive=False)]
         if len(cells) < 5 or not re.search(r"ははじま丸",cells[2]): continue
-        direction = "out" if "父島発" in cells[1] and "沖港" in cells[3] else "back" if "父島行" in cells[1] and "沖港" in cells[3] else None
-        # Cancellation rows can omit destination; ship and direction still identify route.
-        if not direction and ("父島発" in cells[1] or "父島行" in cells[1]):
-            direction = "out" if "父島発" in cells[1] else "back"
-        if not direction: continue
+        # The same route is labelled by either origin or destination.
+        outbound = "父島発" in cells[1] or "母島行" in cells[1]
+        inbound = "母島発" in cells[1] or "父島行" in cells[1]
+        if outbound == inbound:
+            continue
+        direction = "out" if outbound else "back"
         published = None
         for prev in row.find_all_previous(string=True,limit=350):
             v = unicodedata.normalize("NFKC",str(prev))

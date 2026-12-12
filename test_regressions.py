@@ -400,3 +400,21 @@ class HahajimaRecoveryTests(unittest.TestCase):
         new=self.snapshot('2026-12-13',8,[('08:00','父島発','就航','時刻変更'),('14:00','父島行','就航','')],old)
         self.assertIn('haha',new['confirmed_view']['pending_ships'])
         self.assertTrue(next(r for r in new['confirmed_view']['hahajima_live_rows'] if r['direction']=='back')['cancelled'])
+
+class HahajimaPortLabelTests(unittest.TestCase):
+    def test_origin_and_destination_labels(self):
+        now=datetime(2026,12,12,11,40,tzinfo=JST)
+        def parse(label, status='就航'):
+            return parse_hahajima_operator(
+                '<p>2026年12月12日（土）11:22 現在 運航状況</p><table><tr>'
+                f'<td>14:00</td><td>{label}</td><td>客船 ははじま丸</td>'
+                f'<td>沖港</td><td>{status}</td></tr></table>',now)
+        for label in ['母島発','父島行','母島発 父島行き']:
+            rows=parse(label)
+            self.assertEqual(rows[0]['direction'],'back')
+            self.assertEqual(summarize_hahajima(rows,{},False,{},now)['status'],'通常運航')
+            self.assertTrue(parse(label,'欠航')[0]['cancelled'])
+        for label in ['父島発','母島行','父島発 母島行き']:
+            self.assertEqual(parse(label)[0]['direction'],'out')
+        for label in ['父島発 母島発','父島行 母島行','不明']:
+            self.assertEqual(parse(label),[])

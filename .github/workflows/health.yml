@@ -11,6 +11,7 @@ on:
       - 'hahajima_rules.py'
       - 'index.html'
       - 'test_schedule_health.py'
+      - 'test_monitor.cjs'
       - '.github/workflows/health.yml'
   push:
     branches: [main]
@@ -19,6 +20,7 @@ on:
       - 'hahajima_rules.py'
       - 'index.html'
       - 'test_schedule_health.py'
+      - 'test_monitor.cjs'
       - '.github/workflows/health.yml'
 
 permissions:
@@ -42,6 +44,8 @@ jobs:
           python-version: '3.11'
       - name: Verify health-check logic
         run: python -m unittest -v test_schedule_health.py
+      - name: Verify notification behavior without sending messages
+        run: node test_monitor.cjs
       - name: Inspect published data (read-only)
         if: github.event_name != 'pull_request'
         run: python schedule_health.py
@@ -65,8 +69,8 @@ jobs:
               .addList(entries.length ? entries.map(([,m])=>m) : ['重大な異常なし'])
               .addList(warningEntries.map(([,m])=>m)).write();
             if (!entries.length) {
-              if (incident) {
-                await github.rest.issues.createComment({owner,repo,issue_number:incident.number,body:'監視で復旧を確認しました。異常が再発した場合は新たに通知します。'});
+              const pending = warningEntries.some(([key]) => /:(deploy_pending|deploy_unverified|delayed)$/.test(key));
+              if (incident && !pending) {
                 await github.rest.issues.update({owner,repo,issue_number:incident.number,state:'closed',state_reason:'completed'});
               }
               return;
@@ -79,7 +83,6 @@ jobs:
             if (incident) {
               if (!incident.body.includes('<!-- incident:' + key + ' -->')) {
                 await github.rest.issues.update({owner,repo,issue_number:incident.number,body});
-                await github.rest.issues.createComment({owner,repo,issue_number:incident.number,body:'監視で検知した異常の種類が変わりました。Issue本文を更新しました。'});
               }
             } else {
               const result=await github.rest.issues.create({owner,repo,title,body,assignees:['ogasawaraapp']});
