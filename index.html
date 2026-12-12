@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="74" />
+  <meta name="ogacale-release" content="75" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -33,11 +33,9 @@
       window.ogamaruInstallOffer = null;
     });
   </script>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="./assets/vendor/tailwind-3.4.17.js"></script>
+  <script src="./assets/vendor/lucide-0.460.0.min.js"></script>
+  <link href="./assets/fonts/fonts-v1.css" rel="stylesheet" />
   <style>
     html, body {
       overscroll-behavior-y: none;
@@ -2283,7 +2281,12 @@
     }
     function initAppUpdates() {
       if('serviceWorker' in navigator){
-        navigator.serviceWorker.addEventListener('controllerchange',()=>checkAppRelease(true));
+        navigator.serviceWorker.addEventListener('controllerchange',()=>{
+          checkAppRelease(true);
+          // The first request may have run before the worker controlled this page.
+          // Repeat after it settles so the first visit also saves live data offline.
+          Promise.resolve(scheduleSyncPromise).then(()=>syncScheduleData());
+        });
         navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{
           appWorkerRegistration=reg;
           reg.update().catch(()=>{});
