@@ -56,7 +56,17 @@ if(options.channel==='')delete options.channel;
 const profile=fs.mkdtempSync(path.join(os.tmpdir(),'ogacale-offline-'));
 const upgradeProfile=fs.mkdtempSync(path.join(os.tmpdir(),'ogacale-upgrade-'));
 let context,browser,origin;
-const errors=[];
+const errors=[],visualIssues=[];
+const artifacts=path.join(root,'offline-test-results');fs.mkdirSync(artifacts,{recursive:true});
+async function capture(page,name){
+  await page.evaluate(()=>document.activeElement.blur());
+  await page.evaluate(()=>document.fonts.ready);
+  const shot=await page.screenshot({path:path.join(artifacts,name+'.png'),animations:'disabled'});
+  const detail=await page.evaluate(()=>({text:document.body.innerText,viewport:{width:innerWidth,height:innerHeight},
+    elements:[...document.querySelectorAll('#view-calendar *, #lastUpdated')].filter(e=>e.getBoundingClientRect().height).map(e=>({tag:e.tagName,id:e.id,text:e.textContent.slice(0,80),class:e.className,rect:e.getBoundingClientRect().toJSON(),font:getComputedStyle(e).font,background:getComputedStyle(e).backgroundColor,color:getComputedStyle(e).color}))}));
+  fs.writeFileSync(path.join(artifacts,name+'.json'),JSON.stringify(detail,null,2));
+  return shot;
+}
 const settings={viewport:{width:390,height:844},isMobile:true,hasTouch:true};
 async function persistent(dir,offline=false,legacy=false){
   const ctx=await chromium.launchPersistentContext(dir,{...options,...settings,offline});
@@ -107,11 +117,11 @@ async function main(){
   await loaded(page);await controlled(page);await assertConfirmed(page);
   await memo(page,'初回に保存したメモ');
   await page.evaluate(()=>document.activeElement.blur());
-  const online=await page.screenshot();
+  const online=await capture(page,'online');
   await context.setOffline(true);await page.reload({waitUntil:'domcontentloaded'});await loaded(page);
   await page.evaluate(()=>{state.selectedDate='2027-01-01';state.calYear=2027;state.calMonth=1;switchTab('calendar');});
   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
-  assert.ok(online.equals(await page.screenshot()),'Online and offline appearance must match');
+  if(!online.equals(await capture(page,'offline')))visualIssues.push('Online/offline screenshot mismatch');
   assert.equal(await page.evaluate(()=>state.syncOK),false);await assertConfirmed(page);
   await memo(page,'圏外で編集したメモ',true);
   page=await restart(profile,true);await assertConfirmed(page);
@@ -188,10 +198,11 @@ async function main(){
     for(const p of [before,after])await p.setViewportSize({width,height:844});
     for(const tab of ['home','calendar','hahajima']){
       for(const p of [before,after])await p.evaluate(async tab=>{switchTab(tab);await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));},tab);
-      const a=await before.screenshot(),b=await after.screenshot();
-      assert.ok(a.equals(b),`Appearance changed: ${width}px ${tab}`);
+      const a=await capture(before,`before-${width}-${tab}`),b=await capture(after,`after-${width}-${tab}`);
+      if(!a.equals(b))visualIssues.push(`Appearance changed: ${width}px ${tab}`);
     }
   }
+  assert.deepEqual(visualIssues,[]);
   console.log('PASS: exact before/after screenshot equality for three tabs at 320, 390, 768px; manifest byte-identical');
   assert.deepEqual(errors,[],'New version browser errors');
 }
