@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="73" />
+  <meta name="ogacale-release" content="74" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -1582,7 +1582,7 @@
           : `父島 出港（${og.time}発）`;
         ogBadge = `<span class="px-2 py-0.5 rounded-md ${og.isChanged ? 'bg-rose-600 text-white' : 'bg-amber-500 text-white'} text-[11px] font-bold">${og.isChanged ? '時間変更' : '出港日'}</span>`;
       } else if (og.role === 'stay') {
-        ogText = '父島 停泊中';
+        ogText = state.selectedDate === getTodayStr() ? '父島 停泊中' : '父島泊';
         ogBadge = '<span class="px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 text-[11px] font-bold">父島泊</span>';
       } else if (og.role === 'tokyoDep') {
         ogText = '東京(竹芝) 11:00発 → 翌日父島着';
