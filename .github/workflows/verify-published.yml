@@ -1,0 +1,49 @@
+name: Verify published v75
+on:
+  push:
+    branches: [verify-offline-release-v75]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python scripts/check_published.py
+      - name: Verify deployed offline assets and data
+        run: |
+          python - <<'PY'
+          import concurrent.futures, hashlib, json, pathlib, re, urllib.request
+          base = 'https://ogasawara-app.github.io/ogamaru-app/'
+          def get(name):
+              request = urllib.request.Request(base + name, headers={'Cache-Control':'no-cache'})
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  assert response.status == 200
+                  return response.read()
+          html = get('index.html?app-update-check=1').decode()
+          assert 'name="ogacale-release" content="75"' in html
+          for name in ['assets/vendor/tailwind-3.4.17.js', 'assets/vendor/lucide-0.460.0.min.js', 'assets/fonts/fonts-v1.css']:
+              assert './' + name in html
+          worker = get('sw.js').decode()
+          assert "const CACHE_NAME = 'ogamaru-app-v75'" in worker
+          assert worker == pathlib.Path('sw.js').read_text()
+          assets = json.loads(re.search(r'const LOCAL_ASSETS = (\[.*?\]);',worker,re.S).group(1))
+          def verify(name):
+              expected = pathlib.Path(name).read_bytes()
+              actual = get(name)
+              assert hashlib.sha256(expected).digest() == hashlib.sha256(actual).digest(), name
+              return len(actual)
+          with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+              sizes = list(pool.map(verify,assets))
+          assert get('manifest.json') == pathlib.Path('manifest.json').read_bytes()
+          data = json.loads(get('schedule_data.json'))
+          assert data['notice_schema'] == 2 and data['confirmed_view']['confirmation_schema'] == 1
+          print('PASS: public HTML release 75 and local asset references')
+          print('PASS: public service worker matches the tested version')
+          print('PASS:',len(assets),'public assets byte-identical;',sum(sizes),'bytes')
+          print('PASS: public PWA identity unchanged and confirmed schedule available')
+          PY
