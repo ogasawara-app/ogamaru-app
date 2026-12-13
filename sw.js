@@ -1,5 +1,5 @@
 // Network first; cached data is explicitly identified as unverified.
-const CACHE_NAME = 'ogamaru-app-v82';
+const CACHE_NAME = 'ogamaru-app-v83';
 const DATA_CACHE = 'ogacale-data-v1';
 const SHELL = ['./analytics-config.js', './analytics.js', './', './index.html', './manifest.json', './manifest.json?v=13', './manifest.json?v=12', './share-qr.svg', './icon.jpg', './icon-192.png', './icon-512.png', './icon-192.png?v=12', './icon-512.png?v=12'];
 // BEGIN LOCAL ASSETS (scripts/list_offline_assets.py)
