@@ -33,9 +33,10 @@ const { chromium } = require('playwright');
       await new Promise(resolve => setTimeout(resolve, 25));
     }
   }
-  async function context({ enabled = true, country = 'JP', fail = false, signal = false, blockedCookies = false, configGate = null } = {}) {
+  async function context({ enabled = true, country = 'JP', fail = false, signal = false, dnt = false, blockedCookies = false, configGate = null } = {}) {
     const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
     if (signal) await c.addInitScript(() => Object.defineProperty(navigator, 'globalPrivacyControl', { get: () => true }));
+    if (dnt) await c.addInitScript(() => Object.defineProperty(navigator, 'doNotTrack', { get: () => '1' }));
     if (blockedCookies) await c.addInitScript(() => Object.defineProperty(document, 'cookie', { get: () => '', set: () => {} }));
     await c.route('**/analytics-config.js', r => r.fulfill({ contentType: 'text/javascript', body: `window.OGACALE_ANALYTICS={endpoint:${JSON.stringify(enabled ? 'https://analytics.test' : '')}};` }));
     await c.route('https://**/*', async r => {
@@ -77,11 +78,17 @@ const { chromium } = require('playwright');
       assert.ok(!r.headers.cookie);
     }
     await page.locator('#openInfoModalBtn').click();
-    await page.locator('#analyticsToggle').click();
-    assert.equal((await c.cookies()).some(x => x.name === 'ogacale_browser_v1'), false);
+    assert.equal(await page.locator('#analyticsToggle').count(), 0);
+    assert.ok(!(await page.locator('#analyticsStatus').innerText()).includes('いつでも停止'));
+    await page.locator('#analyticsDetails summary').click();
+    assert.equal(await page.locator('#analyticsDetails > div').isVisible(), true);
+    // Simulate a stop choice saved by v76/v77 before upgrading to this release.
+    await page.evaluate(() => localStorage.setItem('ogacale_analytics_off_v1', '1'));
     const stopped = requests.length;
     await page.reload({ waitUntil: 'networkidle' });
-    assert.equal(requests.length, stopped, 'opt-out suppresses config and collection requests');
+    assert.equal((await c.cookies()).some(x => x.name === 'ogacale_browser_v1'), false);
+    assert.equal(requests.length, stopped, 'legacy opt-out suppresses config and collection requests');
+    assert.equal(await page.locator('#analyticsStatus').textContent(), 'このブラウザでの計測は停止しています。');
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('ogamaru_day_memos_v1'))['2026-12-13']), 'DO-NOT-SEND-MEMO');
     await c.close();
     const second = await context();
@@ -89,7 +96,7 @@ const { chromium } = require('playwright');
     await until(() => count() === 3);
     assert.equal((await report(env.DB, env.MEASUREMENT_STARTED_AT)).rolling[0].browsers, 2);
     await second.close();
-    for (const options of [{ enabled: false }, { signal: true }, { blockedCookies: true }, { country: 'DE' }, { country: '' }, { fail: true }]) {
+    for (const options of [{ enabled: false }, { signal: true }, { dnt: true }, { blockedCookies: true }, { country: 'DE' }, { country: '' }, { fail: true }]) {
       const before = count(), ctx = await context(options), p = await ctx.newPage();
       await p.goto(url, { waitUntil: 'networkidle' });
       assert.equal(count(), before, JSON.stringify(options));
@@ -104,15 +111,19 @@ const { chromium } = require('playwright');
     const dp = await delayed.newPage(), beforeDelayed = count();
     await dp.goto(url, { waitUntil: 'domcontentloaded' });
     assert.equal((await delayed.cookies()).some(x => x.name === 'ogacale_browser_v1'), false);
-    await dp.locator('#openInfoModalBtn').click();
-    await dp.locator('#analyticsToggle').click();
+    // An older tab can still save a stop choice while the new tab awaits /config.
+    const legacy = await delayed.newPage();
+    await legacy.route(origin + '/legacy-settings-test.html', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Legacy setting test</title>' }));
+    await legacy.goto(origin + '/legacy-settings-test.html');
+    await legacy.evaluate(() => localStorage.setItem('ogacale_analytics_off_v1', '1'));
+    await dp.waitForFunction(() => document.getElementById('analyticsStatus').textContent === 'このブラウザでの計測は停止しています。');
     releaseConfig();
     await dp.waitForLoadState('networkidle');
     assert.equal(count(), beforeDelayed, 'stop while config is in flight prevents late identification');
     assert.equal((await delayed.cookies()).some(x => x.name === 'ogacale_browser_v1'), false);
     await delayed.close();
     assert.deepEqual(errors, []);
-    console.log('Analytics browser integration passed: no consent UI; same/new browsers; opt-out; GPC; cookies blocked; geography; outage; memo isolation.');
+    console.log('Analytics browser integration passed: no consent UI or toggle; same/new browsers; legacy opt-out and cross-tab race; GPC/DNT; cookies blocked; geography; outage; memo isolation.');
   } finally {
     await browser.close();
     await new Promise(resolve => server.close(resolve));

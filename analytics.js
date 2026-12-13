@@ -5,9 +5,8 @@
   const OFF = 'ogacale_analytics_off_v1';
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
   const cookiePath = new URL('.', document.baseURI).pathname;
-  const button = document.getElementById('analyticsToggle');
   const status = document.getElementById('analyticsStatus');
-  let forcedOff = false, busy = false, lastAttempt = 0, generation = 0;
+  let busy = false, lastAttempt = 0, generation = 0;
   let endpoint = '';
   try {
     const url = new URL(window.OGACALE_ANALYTICS?.endpoint);
@@ -18,20 +17,19 @@
     return navigator.globalPrivacyControl === true || navigator.doNotTrack === '1' || window.doNotTrack === '1';
   }
   function disabled() {
-    try { return forcedOff || privacySignal() || localStorage.getItem(OFF) === '1'; }
+    // Preserve opt-outs chosen in earlier releases, even without an in-app toggle.
+    try { return privacySignal() || localStorage.getItem(OFF) === '1'; }
     catch (_) { return true; }
   }
   function clearId() {
     try { document.cookie = `${COOKIE}=; Max-Age=0; Path=${cookiePath}; SameSite=Lax; Secure`; } catch (_) {}
   }
   function render() {
-    if (!button || !status) return;
+    if (!status) return;
     const off = disabled();
-    button.textContent = off ? '利用状況の計測を有効にする' : '利用状況の計測を停止する';
-    button.disabled = privacySignal();
     status.textContent = privacySignal() ? 'ブラウザの追跡拒否設定により停止しています。' :
       off ? 'このブラウザでの計測は停止しています。' :
-      endpoint ? '日本からのアクセスを対象に計測します。いつでも停止できます。' : '利用状況の計測はまだ開始していません。';
+      endpoint ? '日本からのアクセスを対象に計測します。' : '利用状況の計測はまだ開始していません。';
   }
   function browserId() {
     const entry = document.cookie.split(';').map(x => x.trim()).find(x => x.startsWith(COOKIE + '='));
@@ -75,19 +73,9 @@
       // Do not queue offline history or retry potentially accepted events.
     } finally { busy = false; }
   }
-  button?.addEventListener('click', () => {
-    const turnOff = !disabled();
-    generation++;
-    forcedOff = turnOff;
-    try {
-      if (turnOff) localStorage.setItem(OFF, '1'); else localStorage.removeItem(OFF);
-    } catch (_) { forcedOff = true; }
-    if (disabled()) clearId(); else { lastAttempt = 0; void record(); }
-    render();
-  });
   window.addEventListener('storage', e => {
     if (e.key === OFF || e.key === null) {
-      generation++; forcedOff = false;
+      generation++;
       if (disabled()) clearId();
       render();
     }
