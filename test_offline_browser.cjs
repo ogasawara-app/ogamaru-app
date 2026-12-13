@@ -10,7 +10,11 @@ const {chromium} = require('playwright');
 const root = __dirname;
 const base = process.env.OGACALE_BASE_REF || 'origin/main';
 const originalHtml = execFileSync('git',['show',`${base}:index.html`],{encoding:'utf8'});
-const originalSw = execFileSync('git',['show',`${base}:sw.js`],{encoding:'utf8'});
+// Keep the upgrade fixture independent of the moving visual-comparison base.
+const legacyRef = '4224945d583e437bc335b2d9e77a25a6312e7861';
+const legacyHtml = execFileSync('git',['show',`${legacyRef}:index.html`],{encoding:'utf8'});
+const legacySw = execFileSync('git',['show',`${legacyRef}:sw.js`],{encoding:'utf8'});
+assert.match(legacySw, /ogamaru-app-v74/, 'Upgrade fixture must remain v74');
 const originalManifest = execFileSync('git',['show',`${base}:manifest.json`],{encoding:'utf8'});
 assert.equal(fs.readFileSync(path.join(root,'manifest.json'),'utf8'),originalManifest,'PWA identity must not change');
 const now = Date.now();
@@ -41,8 +45,9 @@ const server=http.createServer((req,res)=>{
   if(file==='assets/vendor/lucide-0.460.0.min.js' && brokenAsset){res.writeHead(503).end('interrupted download');return;}
   const isBaseline=url.pathname.startsWith('/baseline/');
   let body;
-  if(file==='index.html'&&(serveOld||isBaseline))body=originalHtml;
-  else if(file==='sw.js'&&serveOld)body=originalSw;
+  if(file==='index.html'&&serveOld)body=legacyHtml;
+  else if(file==='index.html'&&isBaseline)body=originalHtml;
+  else if(file==='sw.js'&&serveOld)body=legacySw;
   else {
     try { body=fs.readFileSync(path.join(root,file)); }
     catch (_) {res.writeHead(404).end();return;}
@@ -135,13 +140,15 @@ async function main(){
   // A newer unresolved observation must retain the confirmed time and timestamp.
   snapshot={...good,updated_iso:newer,confirmed_view:{...confirmed,pending_ships:['oga']}};
   await context.setOffline(false);
-  await page.waitForFunction(()=>state.syncOK);
+  // Wait for this fixture, not a previous successful sync or an in-flight request.
+  await page.waitForFunction(()=>state.syncOK && state.liveData.pending_ships?.includes('oga') && scheduleSyncPromise===null);
   await assertConfirmed(page);
   assert.equal(await page.evaluate(()=>state.liveData.confirmed_updated_iso),stamp);
   snapshot={...snapshot,confirmed_view:{...confirmed,confirmed_updated_iso:newer,oga_confirmed_iso:newer,
     persisted_overrides:[{target_date:'2026-12-30',type:'arr',new_time:'15:30'}]}};
   assert.equal(await page.evaluate(()=>syncScheduleData()),true);await assertConfirmed(page,'15:30');
   assert.equal(await page.evaluate(()=>getMemo('2027-01-01')),'再起動後に編集したメモ');
+  await page.waitForFunction(()=>scheduleSyncPromise===null);
   dataFailure=true;assert.equal(await page.evaluate(()=>syncScheduleData()),false);await assertConfirmed(page,'15:30');dataFailure=false;
   page=await restart(profile,true);await assertConfirmed(page,'15:30');
   console.log('PASS: first visit, no third-party access, offline reload, full browser restart, memo add/edit/delete, confirmed/pending/cancelled data, online recovery, HTTP 503, repeat restart');
