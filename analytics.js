@@ -27,9 +27,10 @@
   function render() {
     if (!status) return;
     const off = disabled();
+    status.hidden = !off;
     status.textContent = privacySignal() ? 'ブラウザの追跡拒否設定により停止しています。' :
       off ? 'このブラウザでの計測は停止しています。' :
-      endpoint ? '日本からのアクセスを対象に計測します。' : '利用状況の計測はまだ開始していません。';
+      '';
   }
   function browserId() {
     const entry = document.cookie.split(';').map(x => x.trim()).find(x => x.startsWith(COOKIE + '='));
