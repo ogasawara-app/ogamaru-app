@@ -1,0 +1,120 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+(async () => {
+  const { default: worker, report } = await import('./analytics/worker.mjs');
+  const { testDatabase } = await import('./analytics/test-support.mjs');
+  const requests = [], errors = [];
+  const server = http.createServer((req, res) => {
+    const file = new URL(req.url, 'http://localhost').pathname.replace(/^\/ogamaru-app\//, '') || 'index.html';
+    if (file.includes('..')) return res.writeHead(403).end();
+    try {
+      const content = fs.readFileSync(path.join(__dirname, file));
+      const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }[path.extname(file)];
+      res.writeHead(200, { 'Content-Type': type || 'application/octet-stream' }).end(content);
+    } catch (_) { res.writeHead(404).end(); }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const env = { DB: testDatabase(), HASH_SECRET: 'a'.repeat(64), REPORT_TOKEN: 'b'.repeat(64),
+    COLLECTION_ENABLED: 'true', MEASUREMENT_STARTED_AT: '2026-12-01T00:00:00Z', ALLOWED_ORIGIN: origin,
+    RATE_LIMITER: { async limit() { return { success: true }; } } };
+  const channel = process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
+  const browser = await chromium.launch({ ...(process.env.OGACALE_BROWSER_EXECUTABLE ? { executablePath: process.env.OGACALE_BROWSER_EXECUTABLE } : channel ? { channel } : {}), headless: true, args: ['--no-sandbox'] });
+  const url = origin + '/ogamaru-app/index.html';
+  const count = () => env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM events').get().n;
+  async function until(check) {
+    const end = Date.now() + 8000;
+    while (!check()) {
+      if (Date.now() > end) throw Error('condition timed out');
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+  }
+  async function context({ enabled = true, country = 'JP', fail = false, signal = false, blockedCookies = false, configGate = null } = {}) {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+    if (signal) await c.addInitScript(() => Object.defineProperty(navigator, 'globalPrivacyControl', { get: () => true }));
+    if (blockedCookies) await c.addInitScript(() => Object.defineProperty(document, 'cookie', { get: () => '', set: () => {} }));
+    await c.route('**/analytics-config.js', r => r.fulfill({ contentType: 'text/javascript', body: `window.OGACALE_ANALYTICS={endpoint:${JSON.stringify(enabled ? 'https://analytics.test' : '')}};` }));
+    await c.route('https://**/*', async r => {
+      if (!r.request().url().startsWith('https://analytics.test/')) return r.abort();
+      requests.push({ url: r.request().url(), body: r.request().postData(), headers: r.request().headers() });
+      if (fail) return r.abort();
+      if (configGate && r.request().url().endsWith('/config')) await configGate;
+      const request = new Request(r.request().url(), { method: r.request().method(), headers: r.request().headers(),
+        ...(r.request().postData() ? { body: r.request().postData() } : {}) });
+      Object.defineProperty(request, 'cf', { value: { country } });
+      const response = await worker.fetch(request, env);
+      return r.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
+    });
+    c.on('page', p => p.on('pageerror', e => errors.push(e.message)));
+    return c;
+  }
+  try {
+    const c = await context();
+    const page = await c.newPage();
+    await page.goto(url, { waitUntil: 'networkidle' });
+    await until(() => count() === 1);
+    assert.equal(await page.locator('dialog[open]').count(), 0, 'no startup consent dialog');
+    assert.equal(await page.locator('#infoModal').isVisible(), false);
+    const first = (await c.cookies()).find(x => x.name === 'ogacale_browser_v1');
+    assert.ok(first && first.secure && first.sameSite === 'Lax');
+    assert.equal(first.path, '/ogamaru-app/');
+    assert.ok(first.expires * 1000 - Date.now() <= 181 * 86400000);
+    await page.evaluate(() => localStorage.setItem('ogamaru_day_memos_v1', JSON.stringify({ '2026-12-13': 'DO-NOT-SEND-MEMO' })));
+    await page.reload({ waitUntil: 'networkidle' });
+    await until(() => count() === 2);
+    assert.equal((await c.cookies()).find(x => x.name === 'ogacale_browser_v1').value, first.value);
+    const snapshot = await report(env.DB, env.MEASUREMENT_STARTED_AT);
+    assert.equal(snapshot.rolling[0].browsers, 1);
+    assert.equal(snapshot.rolling[0].opens, 2);
+    assert.ok(!JSON.stringify(requests).includes('DO-NOT-SEND-MEMO'));
+    for (const r of requests.filter(x => x.body)) {
+      assert.deepEqual(Object.keys(JSON.parse(r.body)).sort(), ['browser_id', 'event_id']);
+      assert.ok(!r.headers.referer);
+      assert.ok(!r.headers.cookie);
+    }
+    await page.locator('#openInfoModalBtn').click();
+    await page.locator('#analyticsToggle').click();
+    assert.equal((await c.cookies()).some(x => x.name === 'ogacale_browser_v1'), false);
+    const stopped = requests.length;
+    await page.reload({ waitUntil: 'networkidle' });
+    assert.equal(requests.length, stopped, 'opt-out suppresses config and collection requests');
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('ogamaru_day_memos_v1'))['2026-12-13']), 'DO-NOT-SEND-MEMO');
+    await c.close();
+    const second = await context();
+    await (await second.newPage()).goto(url, { waitUntil: 'networkidle' });
+    await until(() => count() === 3);
+    assert.equal((await report(env.DB, env.MEASUREMENT_STARTED_AT)).rolling[0].browsers, 2);
+    await second.close();
+    for (const options of [{ enabled: false }, { signal: true }, { blockedCookies: true }, { country: 'DE' }, { country: '' }, { fail: true }]) {
+      const before = count(), ctx = await context(options), p = await ctx.newPage();
+      await p.goto(url, { waitUntil: 'networkidle' });
+      assert.equal(count(), before, JSON.stringify(options));
+      assert.equal((await ctx.cookies()).some(x => x.name === 'ogacale_browser_v1'), false);
+      await p.locator('[data-tab="hahajima"]').click();
+      assert.equal(await p.evaluate(() => state.tab), 'hahajima');
+      await ctx.close();
+    }
+    let releaseConfig;
+    const gate = new Promise(resolve => { releaseConfig = resolve; });
+    const delayed = await context({ configGate: gate });
+    const dp = await delayed.newPage(), beforeDelayed = count();
+    await dp.goto(url, { waitUntil: 'domcontentloaded' });
+    assert.equal((await delayed.cookies()).some(x => x.name === 'ogacale_browser_v1'), false);
+    await dp.locator('#openInfoModalBtn').click();
+    await dp.locator('#analyticsToggle').click();
+    releaseConfig();
+    await dp.waitForLoadState('networkidle');
+    assert.equal(count(), beforeDelayed, 'stop while config is in flight prevents late identification');
+    assert.equal((await delayed.cookies()).some(x => x.name === 'ogacale_browser_v1'), false);
+    await delayed.close();
+    assert.deepEqual(errors, []);
+    console.log('Analytics browser integration passed: no consent UI; same/new browsers; opt-out; GPC; cookies blocked; geography; outage; memo isolation.');
+  } finally {
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

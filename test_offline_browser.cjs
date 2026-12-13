@@ -11,6 +11,8 @@ const root = __dirname;
 const base = process.env.OGACALE_BASE_REF || 'origin/main';
 const originalHtml = execFileSync('git',['show',`${base}:index.html`],{encoding:'utf8'});
 const originalSw = execFileSync('git',['show',`${base}:sw.js`],{encoding:'utf8'});
+const originalCache = originalSw.match(/const CACHE_NAME = '([^']+)'/)?.[1];
+assert.ok(originalCache, 'baseline cache name must be known');
 const originalManifest = execFileSync('git',['show',`${base}:manifest.json`],{encoding:'utf8'});
 assert.equal(fs.readFileSync(path.join(root,'manifest.json'),'utf8'),originalManifest,'PWA identity must not change');
 const now = Date.now();
@@ -140,9 +142,11 @@ async function main(){
   assert.equal(await page.evaluate(()=>state.liveData.confirmed_updated_iso),stamp);
   snapshot={...snapshot,confirmed_view:{...confirmed,confirmed_updated_iso:newer,oga_confirmed_iso:newer,
     persisted_overrides:[{target_date:'2026-12-30',type:'arr',new_time:'15:30'}]}};
-  assert.equal(await page.evaluate(()=>syncScheduleData()),true);await assertConfirmed(page,'15:30');
+  // The online event may still be finishing its previous read. Drain it before
+  // requesting the changed fixture, rather than reusing the coalesced promise.
+  assert.equal(await page.evaluate(async()=>{if(scheduleSyncPromise)await scheduleSyncPromise;return syncScheduleData();}),true);await assertConfirmed(page,'15:30');
   assert.equal(await page.evaluate(()=>getMemo('2027-01-01')),'再起動後に編集したメモ');
-  dataFailure=true;assert.equal(await page.evaluate(()=>syncScheduleData()),false);await assertConfirmed(page,'15:30');dataFailure=false;
+  dataFailure=true;assert.equal(await page.evaluate(async()=>{if(scheduleSyncPromise)await scheduleSyncPromise;return syncScheduleData();}),false);await assertConfirmed(page,'15:30');dataFailure=false;
   page=await restart(profile,true);await assertConfirmed(page,'15:30');
   console.log('PASS: first visit, no third-party access, offline reload, full browser restart, memo add/edit/delete, confirmed/pending/cancelled data, online recovery, HTTP 503, repeat restart');
   // Cached assets should respond immediately even if the server accepts but never answers.
@@ -153,7 +157,7 @@ async function main(){
   });
   assert.ok(asset.ok && asset.size>1000 && asset.ms<2000,JSON.stringify(asset));hangingAssets=false;
   await context.close();context=null;
-  // Upgrade an actual v74 worker, keeping its data cache and localStorage.
+  // Upgrade the actual baseline worker, keeping its data cache and localStorage.
   serveOld=true;snapshot=good;
   context=await persistent(upgradeProfile,false,true);
   page=await context.newPage();await page.goto(origin+'/ogamaru-app/index.html',{waitUntil:'domcontentloaded'});
@@ -172,7 +176,7 @@ async function main(){
     await reg.update();return outcome;
   });
   assert.equal(failed,true);
-  assert.ok(await page.evaluate(()=>caches.has('ogamaru-app-v74')),'Failed install keeps old shell');
+  assert.ok(await page.evaluate(name=>caches.has(name),originalCache),'Failed install keeps old shell');
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('ogamaru_day_memos_v1'))['2027-01-01']),'旧版のメモ');
   brokenAsset=false;
   await page.evaluate(async()=>{
@@ -181,7 +185,7 @@ async function main(){
   });
   page=await restart(upgradeProfile,true);await assertConfirmed(page);
   assert.equal(await page.evaluate(()=>getMemo('2027-01-01')),'旧版のメモ');
-  console.log('PASS: v74 upgrade interrupted by a missing asset keeps old worker/data/memos; retry and offline restart succeed');
+  console.log('PASS: baseline upgrade interrupted by a missing asset keeps old worker/data/memos; retry and offline restart succeed');
   await context.close();context=null;
   // Compare the original external resources with their exact vendored counterparts.
   snapshot=good;browser=await chromium.launch(options);

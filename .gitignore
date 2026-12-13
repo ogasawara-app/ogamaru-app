@@ -3,3 +3,9 @@ __pycache__/
 node_modules/
 .venv/
 health_report.json
+
+.wrangler/
+.dev.vars*
+.env*
+offline-test-results/
+analytics-test-results/

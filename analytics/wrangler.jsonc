@@ -1,0 +1,21 @@
+{
+  "name": "ogacale-analytics",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-13",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "vars": {
+    "ALLOWED_ORIGIN": "https://ogasawara-app.github.io",
+    "COLLECTION_ENABLED": "true",
+    "MEASUREMENT_STARTED_AT": "2026-12-13T20:03:31.069719+00:00"
+  },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "ogacale-analytics",
+    "database_id": "f11a4613-4a6b-4f32-836c-d5af42ef3225",
+    "migrations_dir": "migrations"
+  }],
+  "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "18273", "simple": { "limit": 30, "period": 60 } }],
+  "triggers": { "crons": ["17 * * * *"] }
+}

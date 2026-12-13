@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'index.html'
+      - 'analytics*.js'
       - 'sw.js'
       - 'assets/**'
       - 'test_offline_browser.cjs'
