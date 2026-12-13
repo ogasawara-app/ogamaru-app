@@ -11,6 +11,7 @@
 | 公式情報の取得・解析 | `ogamaru_updater.py` | backend |
 | データ健全性の監視 | `schedule_health.py`、`.github/workflows/health.yml` | backend |
 | 自動更新とGitへの保存 | `.github/workflows/update.yml`、`scripts/push_schedule.sh` | backend、Actions結果 |
+| 利用ブラウザの計測・非公開集計 | `analytics*.js`、`analytics/`、`scripts/export_analytics.py` | `docs/ANALYTICS.md` の検証・接続手順 |
 | 生成された運航情報 | `schedule_data.json` | 通常は手編集せず取得・解析元を直す |
 
 公開パス・テストの参照先を保つため、アプリ本体や既存テストは移動しない。

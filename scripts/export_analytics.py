@@ -1,0 +1,130 @@
+"""Copy allowlisted aggregate metrics to a verified private GitHub repository.
+
+Credentials belong in Actions secrets, never in files, query strings, or logs.
+"""
+import base64
+import json
+import os
+import re
+import sys
+from datetime import datetime, timezone
+from urllib.request import Request
+from urllib.error import HTTPError
+from urllib.parse import urlparse
+
+COUNTS = ('opens', 'browsers', 'new_browsers', 'returning_browsers')
+
+
+def timestamp(value):
+    parsed = datetime.fromisoformat(value.replace('Z', '+00:00'))
+    if parsed.tzinfo is None:
+        raise ValueError('timestamp must have a timezone')
+    return parsed
+
+
+def validate(report, now=None):
+    now = now or datetime.now(timezone.utc)
+    fields = {'schema', 'timezone', 'generated_at', 'measurement_started_at',
+              'population', 'metric', 'periods', 'rolling'}
+    if not isinstance(report, dict) or set(report) != fields or report['schema'] != 1:
+        raise ValueError('unexpected report schema')
+    if report['timezone'] != 'Asia/Tokyo' or report['metric'] != 'browser_ids_not_people':
+        raise ValueError('unexpected metric')
+    if report['population'] != 'JP browsers with cookies available; excludes opt-out, GPC, DNT and offline-only use':
+        raise ValueError('unexpected population')
+    if abs((now - timestamp(report['generated_at'])).total_seconds()) > 600:
+        raise ValueError('report is stale')
+    if timestamp(report['measurement_started_at']) > now:
+        raise ValueError('measurement has not started')
+    if not isinstance(report['periods'], list) or not isinstance(report['rolling'], list):
+        raise ValueError('invalid period list')
+    seen = set()
+    for row in report['periods']:
+        if set(row) != {'period', 'start_day', 'end_day', 'last_event_at', *COUNTS}:
+            raise ValueError('unexpected period fields')
+        if not re.fullmatch(r'(day|week):\d{4}-\d{2}-\d{2}|month:\d{4}-\d{2}', row['period']):
+            raise ValueError('unexpected period')
+        if row['period'] in seen:
+            raise ValueError('duplicate period')
+        seen.add(row['period'])
+        timestamp(row['last_event_at'])
+        validate_counts(row)
+    if sorted(row['days'] for row in report['rolling']) != [7, 30]:
+        raise ValueError('unexpected rolling periods')
+    for row in report['rolling']:
+        if set(row) != {'days', 'start_day', 'end_day', *COUNTS}:
+            raise ValueError('unexpected rolling fields')
+        validate_counts(row)
+    return report
+
+
+def validate_counts(row):
+    for key in ('start_day', 'end_day'):
+        if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', row[key]):
+            raise ValueError('invalid day')
+        datetime.strptime(row[key], '%Y-%m-%d')
+    if row['start_day'] > row['end_day']:
+        raise ValueError('reversed period')
+    if any(type(row[key]) is not int or row[key] < 0 for key in COUNTS):
+        raise ValueError('invalid count')
+    if row['browsers'] != row['new_browsers'] + row['returning_browsers'] or row['opens'] < row['browsers']:
+        raise ValueError('inconsistent counts')
+
+
+def request_json(url, token, method='GET', body=None):
+    request = Request(url, method=method, data=None if body is None else json.dumps(body).encode(),
+                      headers={'Authorization': 'Bearer ' + token, 'User-Agent': 'ogacale-aggregate-export',
+                               'Accept': 'application/json', 'Content-Type': 'application/json'})
+    # Do not follow redirects with credentials to another host.
+    from urllib.request import build_opener, HTTPRedirectHandler
+
+    class NoRedirect(HTTPRedirectHandler):
+        def redirect_request(self, *args, **kwargs):
+            return None
+
+    with build_opener(NoRedirect).open(request, timeout=30) as response:
+        raw = response.read(8_000_001)
+        if len(raw) > 8_000_000:
+            raise ValueError('response too large')
+        return json.loads(raw)
+
+
+def export(endpoint, report_token, repository, github_token):
+    parsed = urlparse(endpoint)
+    if parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment or parsed.path not in ('', '/'):
+        raise ValueError('invalid collector origin')
+    if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repository):
+        raise ValueError('invalid report repository')
+    if not report_token or not github_token:
+        raise ValueError('missing secret')
+    repo_url = 'https://api.github.com/repos/' + repository
+    metadata = request_json(repo_url, github_token)
+    if metadata.get('private') is not True:
+        raise ValueError('report destination must be private')
+    report = validate(request_json(endpoint.rstrip('/') + '/report', report_token))
+    target = repo_url + '/contents/ogacale-analytics/latest.json'
+    content = base64.b64encode((json.dumps(report, ensure_ascii=False, indent=2) + '\n').encode()).decode()
+    payload = {'message': 'Update aggregate browser counts', 'content': content}
+    try:
+        previous = request_json(target, github_token)
+        payload['sha'] = previous['sha']
+    except HTTPError as error:
+        if error.code != 404:
+            raise
+    request_json(target, github_token, 'PUT', payload)
+
+
+def main():
+    try:
+        export(*(os.environ.get(key, '') for key in ('ANALYTICS_ENDPOINT', 'ANALYTICS_REPORT_TOKEN',
+                                                    'ANALYTICS_REPORT_REPOSITORY', 'ANALYTICS_GITHUB_TOKEN')))
+    except Exception:
+        # HTTP exceptions may contain sensitive destinations/body; never dump them.
+        print('Analytics export failed; the previously saved report was not replaced unless the final write completed.', file=sys.stderr)
+        return 1
+    print('Aggregate report saved to the private repository.')
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
