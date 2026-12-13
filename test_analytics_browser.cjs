@@ -80,8 +80,8 @@ const { chromium } = require('playwright');
     await page.locator('#openInfoModalBtn').click();
     assert.equal(await page.locator('#analyticsToggle').count(), 0);
     assert.ok(!(await page.locator('#analyticsStatus').innerText()).includes('いつでも停止'));
-    await page.locator('#analyticsDetails summary').click();
-    assert.equal(await page.locator('#analyticsDetails > div').isVisible(), true);
+    assert.equal(await page.locator('#analyticsSettings details, #analyticsSettings summary').count(), 0);
+    assert.equal(await page.locator('#analyticsDescription').isVisible(), true, 'disclosure is visible without expanding');
     // Simulate a stop choice saved by v76/v77 before upgrading to this release.
     await page.evaluate(() => localStorage.setItem('ogacale_analytics_off_v1', '1'));
     const stopped = requests.length;
