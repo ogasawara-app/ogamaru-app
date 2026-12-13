@@ -78,7 +78,7 @@ test('API authenticates reports and rejects unknown fields, origins, countries, 
   assert.equal((await worker.fetch(req('/collect', body), e)).status, 204);
   assert.equal((await worker.fetch(req('/report'), e)).status, 401);
   assert.equal((await worker.fetch(req('/report?token=' + token), e)).status, 400);
-  assert.equal((await worker.fetch(req('/report', undefined, { headers: { Authorization: 'Bearer ' + token } }), e)).status, 200);
+  assert.equal((await worker.fetch(req('/report', undefined, { headers: { Authorization: 'Bearer ' + token } }), e)).status, 401);
   assert.equal((await worker.fetch(req('/collect', { ...body, memo: 'private' }), e)).status, 400);
   assert.equal((await worker.fetch(req('/collect', { ...body, browser_id: 'bad' }), e)).status, 400);
   assert.equal((await worker.fetch(req('/collect', body, { headers: { Origin: 'https://evil.test' } }), e)).status, 403);
@@ -91,5 +91,5 @@ test('API authenticates reports and rejects unknown fields, origins, countries, 
   assert.equal((await worker.fetch(req('/collect', { ...body, event_id: event() }), e)).status, 429);
   e.COLLECTION_ENABLED = 'false';
   assert.equal((await (await worker.fetch(req('/config'), e)).json()).enabled, false);
-  assert.equal((await worker.fetch(req('/report', undefined, { headers: { Authorization: 'Bearer ' + token } }), e)).status, 503);
+  assert.equal((await worker.fetch(req('/report', undefined, { headers: { Authorization: 'Bearer ' + token } }), e)).status, 401);
 });

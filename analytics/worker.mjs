@@ -1,3 +1,4 @@
+import { authorizeReport } from './report-auth.mjs';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const DAY = 86400000;
 const encoder = new TextEncoder();
@@ -79,7 +80,7 @@ function response(body, status = 200, origin = '') {
 function enabled(env) {
   const start = Date.parse(env.MEASUREMENT_STARTED_AT);
   return env.COLLECTION_ENABLED === 'true' && env.HASH_SECRET?.length >= 32 &&
-    env.REPORT_TOKEN?.length >= 32 && Boolean(env.DB && env.RATE_LIMITER) &&
+    Boolean(env.DB && env.RATE_LIMITER) &&
     Number.isFinite(start) && start <= Date.now();
 }
 function permitted(request) {
@@ -105,8 +106,7 @@ export default {
     if (url.search) return response({ error: 'query_not_allowed' }, 400);
     if (url.pathname === '/report' && request.method === 'GET') {
       // Report credentials are never present in the app or query strings.
-      if (!env.REPORT_TOKEN || env.REPORT_TOKEN.length < 32 ||
-          request.headers.get('Authorization') !== 'Bearer ' + env.REPORT_TOKEN) return response({ error: 'unauthorized' }, 401);
+      if (!(await authorizeReport(request))) return response({ error: 'unauthorized' }, 401);
       if (!enabled(env)) return response({ error: 'not_started' }, 503);
       try { return response(await report(env.DB, env.MEASUREMENT_STARTED_AT)); }
       catch (_) { return response({ error: 'unavailable' }, 503); }

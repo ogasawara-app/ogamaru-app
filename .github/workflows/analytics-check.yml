@@ -25,6 +25,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm install --no-save --no-package-lock playwright@1.58.2
-      - run: node --test analytics/test-worker.mjs
+      - run: npm ci --prefix analytics --ignore-scripts
+      - run: node --test analytics/test-*.mjs
       - run: python -m unittest test_analytics_export.py
       - run: node test_analytics_browser.cjs

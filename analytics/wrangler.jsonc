@@ -3,11 +3,12 @@
   "main": "worker.mjs",
   "compatibility_date": "2026-12-13",
   "workers_dev": true,
+  "preview_urls": false,
   "observability": { "enabled": false },
   "vars": {
     "ALLOWED_ORIGIN": "https://ogasawara-app.github.io",
-    "COLLECTION_ENABLED": "false",
-    "MEASUREMENT_STARTED_AT": ""
+    "COLLECTION_ENABLED": "true",
+    "MEASUREMENT_STARTED_AT": "2026-12-13T20:03:31.069719+00:00"
   },
   "d1_databases": [{
     "binding": "DB",

@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  id-token: write
 concurrency:
   group: analytics-export
   cancel-in-progress: false
@@ -24,5 +25,4 @@ jobs:
         env:
           ANALYTICS_ENDPOINT: ${{ vars.ANALYTICS_ENDPOINT }}
           ANALYTICS_REPORT_REPOSITORY: ${{ github.repository }}
-          ANALYTICS_REPORT_TOKEN: ${{ secrets.ANALYTICS_REPORT_TOKEN }}
           ANALYTICS_GITHUB_TOKEN: ${{ github.token }}

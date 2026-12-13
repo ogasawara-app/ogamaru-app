@@ -1,2 +1,2 @@
-// Activate only after the collector and private report export have been verified.
-window.OGACALE_ANALYTICS = Object.freeze({ endpoint: '' });
+// Public collector origin; report access is authenticated separately.
+window.OGACALE_ANALYTICS = Object.freeze({ endpoint: 'https://ogacale-analytics.ogasawara-app.workers.dev' });

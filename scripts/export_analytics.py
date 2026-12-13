@@ -10,7 +10,7 @@ import sys
 from datetime import datetime, timezone
 from urllib.request import Request
 from urllib.error import HTTPError
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qsl, urlencode, urlunparse
 
 COUNTS = ('opens', 'browsers', 'new_browsers', 'returning_browsers')
 
@@ -98,9 +98,11 @@ def export(endpoint, report_token, repository, github_token):
     if not report_token or not github_token:
         raise ValueError('missing secret')
     repo_url = 'https://api.github.com/repos/' + repository
+    print('Checking private destination.')
     metadata = request_json(repo_url, github_token)
     if metadata.get('private') is not True:
         raise ValueError('report destination must be private')
+    print('Reading authenticated aggregate report.')
     report = validate(request_json(endpoint.rstrip('/') + '/report', report_token))
     target = repo_url + '/contents/ogacale-analytics/latest.json'
     content = base64.b64encode((json.dumps(report, ensure_ascii=False, indent=2) + '\n').encode()).decode()
@@ -111,14 +113,30 @@ def export(endpoint, report_token, repository, github_token):
     except HTTPError as error:
         if error.code != 404:
             raise
+    print('Saving aggregate report.')
     request_json(target, github_token, 'PUT', payload)
+
+
+def oidc_token(endpoint):
+    # GitHub provides a short-lived request credential only to this Actions job.
+    url = urlparse(os.environ.get('ACTIONS_ID_TOKEN_REQUEST_URL', ''))
+    if url.scheme != 'https' or not url.hostname or not url.hostname.endswith('.actions.githubusercontent.com') or url.username or url.password:
+        raise ValueError('invalid OIDC issuer request URL')
+    query = [(k, v) for k, v in parse_qsl(url.query) if k != 'audience']
+    query.append(('audience', endpoint.rstrip('/')))
+    result = request_json(urlunparse(url._replace(query=urlencode(query))), os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN'])
+    if not isinstance(result.get('value'), str) or not result['value']:
+        raise ValueError('missing OIDC token')
+    return result['value']
 
 
 def main():
     try:
-        export(*(os.environ.get(key, '') for key in ('ANALYTICS_ENDPOINT', 'ANALYTICS_REPORT_TOKEN',
-                                                    'ANALYTICS_REPORT_REPOSITORY', 'ANALYTICS_GITHUB_TOKEN')))
-    except Exception:
+        print('Requesting short-lived workflow identity.')
+        endpoint = os.environ['ANALYTICS_ENDPOINT']
+        export(endpoint, oidc_token(endpoint), os.environ['ANALYTICS_REPORT_REPOSITORY'], os.environ['ANALYTICS_GITHUB_TOKEN'])
+    except Exception as error:
+        print('Failure category: ' + type(error).__name__ + ((' HTTP ' + str(error.code)) if isinstance(error, HTTPError) else ''), file=sys.stderr)
         # HTTP exceptions may contain sensitive destinations/body; never dump them.
         print('Analytics export failed; the previously saved report was not replaced unless the final write completed.', file=sys.stderr)
         return 1

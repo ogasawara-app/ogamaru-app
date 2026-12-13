@@ -2,9 +2,10 @@
 
 ## 状態と目的
 
-この変更は **未接続・初期無効**。`analytics-config.js` の `endpoint` は空、Worker の
-`COLLECTION_ENABLED` は `false`。本番の受信・保存が確認できるまで有効化しない。
-本番反映前にCloudflareアカウントと非公開GitHub保存先を接続する。
+CloudflareのWorker/D1と非公開GitHub保存先を接続済み。
+Workerの受付開始設定は2026-12-14 05:03:31 JST。公開アプリへの接続作業中。
+初回レポートは同日05:08:37 JSTに取得・非公開保存し、ChatGPTから読めることを確認した。
+初回は接続前で0件。開始前の利用状況を0とみなしてはならない。
 
 目的は、管理者がChatGPTから「今日の利用状況」「先月との比較」を確認できること。
 起動時の同意ダイアログ、バナー、確認ボタン、ログイン要求は追加しない。
@@ -73,8 +74,8 @@ Cloudflareアカウント内の過去データは削除しない。従来の訪�
    返されたdatabase IDを `wrangler.jsonc` に設定。Rate Limit namespace `18273` が
    他用途と重複していないことも確認する。
 3. `wrangler d1 migrations apply ogacale-analytics --remote` でスキーマを作成。
-4. 別々の十分に長い乱数を `wrangler secret put HASH_SECRET` と
-   `wrangler secret put REPORT_TOKEN` で登録。秘密値はチャット・コード・ログへ貼らない。
+4. Cloudflare Buildsの `node analytics/deploy.mjs` がHASH_SECRETを初回だけ生成・登録する。
+   既存の鍵は維持する。秘密値はチャット・コード・ログへ貼らない。
    HASH_SECRETの変更は既存IDとの対応を失うため、集計の区切りとして扱う。
 5. `COLLECTION_ENABLED=false` のまま `wrangler deploy`。実際の `workers.dev` URLを確認。
    `/report` は無認証401、`/config` は正しいOriginでも `enabled:false` であることを確認。
@@ -85,12 +86,14 @@ Cloudflareアカウント内の過去データは削除しない。従来の訪�
    `analytics/private-repository/analytics-export.yml` を保存先の
    `.github/workflows/analytics-export.yml` へ配置する。
    Actions Variable `ANALYTICS_ENDPOINT`（WorkerのHTTPS origin）と
-   Actions Secret `ANALYTICS_REPORT_TOKEN` を設定する。
+   を設定する。レポート認証にはGitHub ActionsのOIDCを使い、共有秘密値は作らない。
+   署名・発行者・宛先・有効期限、所有者ID・リポジトリID・非公開属性・main・export workflowを検証する。
    GitHubへの保存は、その非公開リポジトリ内の短時間有効な `GITHUB_TOKEN` を使う。
    保存先は `github.repository` 固定。長期の個人アクセストークンは作らない。
    公開版JSに秘密トークンは置かない。
-8. 本番と別のテストD1/Workerで、実送信・レポート取得・非公開保存・ChatGPTからの読み取りを確認。
-   テスト値を本番集計へ混ぜない。本番試験値が必要な場合は試験DBを交換してから開始する。
+8. 分離したローカルDBにブラウザから送信し、新規・再訪・重複除外・停止を検証。
+   Cloudflare本番では認証付きレポート取得・非公開保存・ChatGPTからの読み取りを確認。
+   検証用のアクセス数を本番集計へ混ぜない。国内実利用端末での受信は別の確認項目として区別する。
 9. 公開する時刻を `MEASUREMENT_STARTED_AT`（タイムゾーン付きISO）へ設定し、
    `COLLECTION_ENABLED=true` としてWorkerを更新。`analytics-config.js` に実際のendpointを設定。
    Actions Variable `ANALYTICS_ENABLED=true` で定期保存を有効にする。
@@ -117,7 +120,8 @@ Cloudflareアカウント内の過去データは削除しない。従来の訪�
 ## 検証
 
 ```
-node --test analytics/test-worker.mjs
+npm ci --prefix analytics --ignore-scripts
+node --test analytics/test-*.mjs
 python -m unittest test_analytics_export.py
 node test_analytics_browser.cjs
 bash scripts/check.sh full
@@ -149,7 +153,15 @@ WorkerテストはNode.js 24のSQLiteで本番SQL・トリガー・重複排除�
 - 非公開GitHub: `ogasawara-app/ogacale-analytics`、ID `1495050069`。
 - ChatGPT Codex Connectorへの追加は本人承認後に保存済み。コネクターから非公開属性を確認。
 - 2026-12-14: 明示的な本人承認とGitHub再認証を経て、Cloudflare GitHub Appを計測専用リポジトリ1件だけに接続済み。Cloudflare側の一覧で確認。
-- Cloudflare配置画面: `ogacale-analytics`、配置コマンド `npx --yes wrangler@4.173.1 deploy --config analytics/wrangler.jsonc`、Preview builds無効。
-- 初回配置はCloudflare内のAPIトークン自動作成を伴う。標準権限が広いため、作成・配置後の権限縮小の本人確認待ち。まだDeployは実行していない。
-- Worker未配置、秘密値未登録、フロントエンドendpoint空。計測未開始。
-- 初期Hello Worldの配置は自動承認審査で拒否。仮Workerは作成せず、検証済みコードを直接配置する。
+- Worker配置成功: https://ogacale-analytics.ogasawara-app.workers.dev 。計測はまだ無効。
+- Cloudflare build tokenはWorkers Scripts Edit、D1 Read、Account Settings Readへ縮小済み。
+  対象はこのCloudflareアカウント。Zone/User等の権限は除去。
+- Build command: `npm ci --prefix analytics --ignore-scripts`。
+- Deploy command: `node analytics/deploy.mjs`。watch paths: `analytics/**`。
+- Preview buildsとpreview URLsは無効。GitHub側の対象は計測専用リポジトリ1件のみ。
+- 認証はGitHubのimmutable subject（所有者・リポジトリID入り）へ固定。
+- 初回export成功: Actions run `49157659093`。2026-12-14 05:08:37 JSTの0件レポートを
+  非公開 `ogacale-analytics/latest.json` に保存、GitHubコネクターで読取成功。
+- 国内実利用端末での受信は未確認。ブラウザ操作→Worker→SQLiteの送信・集計は分離環境で確認。
+- 非公開リポジトリのWorkerが配信元の正本。公開リポジトリのanalytics/は設計・検証用の写し。
+- 集計レポートの更新で再配置されないよう、Build watch pathsは `analytics/**` のみ。
