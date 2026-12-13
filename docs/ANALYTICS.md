@@ -148,6 +148,8 @@ WorkerテストはNode.js 24のSQLiteで本番SQL・トリガー・重複排除�
   Asia Pacificを指定。`0001.sql` と同じ4テーブル・3索引・1トリガーの作成成功。
 - 非公開GitHub: `ogasawara-app/ogacale-analytics`、ID `1495050069`。
 - ChatGPT Codex Connectorへの追加は本人承認後に保存済み。コネクターから非公開属性を確認。
-- Cloudflare GitHub Appの追加は、この計測専用リポジトリだけを選択して承認待ち。
+- 2026-12-14: 明示的な本人承認とGitHub再認証を経て、Cloudflare GitHub Appを計測専用リポジトリ1件だけに接続済み。Cloudflare側の一覧で確認。
+- Cloudflare配置画面: `ogacale-analytics`、配置コマンド `npx --yes wrangler@4.173.1 deploy --config analytics/wrangler.jsonc`、Preview builds無効。
+- 初回配置はCloudflare内のAPIトークン自動作成を伴う。標準権限が広いため、作成・配置後の権限縮小の本人確認待ち。まだDeployは実行していない。
 - Worker未配置、秘密値未登録、フロントエンドendpoint空。計測未開始。
 - 初期Hello Worldの配置は自動承認審査で拒否。仮Workerは作成せず、検証済みコードを直接配置する。

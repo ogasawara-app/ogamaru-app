@@ -40,3 +40,9 @@ Cloudflareとの通信はテスト内で本番WorkerコードとSQLiteへ接続�
 - 以前のCloudflare Web Analyticsに保存されている集計の確認。新方式で過去の再訪を復元しない。
 
 接続前にmainへマージしない。手順・データの意味・保持期間は `docs/ANALYTICS.md` を参照。
+
+## 2026-12-14 接続確認
+
+Cloudflare GitHub Appの対象は非公開の `ogacale-analytics` 1件だけ。本人の明示承認後に接続し、Cloudflare側で対象を確認済み。配置画面まで準備済みだが、Cloudflare内で別途必要な配置用APIトークンの作成・権限縮小の確認待ち。Worker配置と計測開始はまだ。
+
+PR head `24378f5` の4チェック（Analytics、Offline、Schedule、Health）はすべて成功。
