@@ -1,6 +1,6 @@
 # 利用ブラウザ計測の実装・検証記録
 
-2026-12-13。基準コミット: `c2a6cb5`。本番未反映・計測未開始。
+2026-12-14更新。基準コミット: `c2a6cb5`。PR #85を統合し、公開版v76への反映を確認済み。
 
 ## 変更
 
@@ -18,8 +18,8 @@
 
 | 検証 | 結果 |
 | --- | --- |
-| Worker + SQLite、6テスト | 同一/別ブラウザ、再送、JST日・週・月境界、集計重複除外、保持期限、rollback、入力/認証/地域/GPC/DNT/レート制限を通過 |
-| export Python、5テスト | 非公開先の強制、項目許可リスト、古い集計の拒否、失敗時の旧レポート保護を通過 |
+| Worker + SQLite、認証、秘密鍵維持 | 同一/別ブラウザ、再送、JST日・週・月境界、集計重複除外、保持期限、rollback、入力/認証/地域/GPC/DNT/レート制限を通過 |
+| export Python、7テスト | 非公開先の強制、項目許可リスト、古い集計の拒否、失敗時の旧レポート保護を通過 |
 | 実ブラウザ計測統合 | 起動時の追加画面なし、Cookie継続、別ブラウザ、停止、送信中の停止、GPC、Cookie拒否、対象外地域、通信失敗、メモ非送信を通過 |
 | 既存frontend/backend | frontend一式とPython 81テストを通過 |
 | 既存ブラウザ配置・操作 | 複数画面幅、カレンダー、メモ、画面復帰、模擬更新を通過 |
@@ -31,18 +31,22 @@
 ブラウザはnpm配布の `@sparticuz/chromium` を使い、Playwrightから実行。
 Cloudflareとの通信はテスト内で本番WorkerコードとSQLiteへ接続し、実利用の集計は送信していない。
 
-## 未完了
+## 接続・公開の確認
 
-- Workerのデプロイ、秘密値の安全な登録。CloudflareのログインとD1作成・スキーマ初期化は完了。
-- 非公開GitHub保存先の作成とChatGPT接続は完了。実際の集計ファイルの保存・読み取りは未確認。
-- 本番の受信・毎時保存・停止・保存期限処理の稼働確認。
-- Android/iPhoneの実機PWAでの計測。別ブラウザ/PWAのストレージ共有は機種依存。
-- 以前のCloudflare Web Analyticsに保存されている集計の確認。新方式で過去の再訪を復元しない。
+- Cloudflare Worker/D1を配置。HASH_SECRETはCloudflare Builds内で初回だけ生成し、その後は維持。
+- Cloudflare GitHub Appは本人承認済みの計測専用リポジトリ1件に限定。Build tokenはWorkers Scripts Edit、D1 Read、Account Settings Readへ縮小し、配置成功も確認。
+- report認証はGitHub OIDC。署名、発行者、宛先、有効期限、所有者/リポジトリID、非公開属性、main、専用workflowを検査。新しいimmutable subject形式に対応。共有REPORT_TOKENは使わない。
+- 秘密鍵を維持する更新と、読取先が信頼できない場合の拒否を追加検証。
+- 初回の実Cloudflareレポート取得→非公開GitHub保存→ChatGPTによる読取成功（run `49157659093`）。
+- 実Workerのconfig 200/enabled=true、preflight 204、不正JSON 400、無認証report 401、別Origin 403を確認。テスト用IDは本番へ送っていない。
+- PR head `96e8124` のAnalytics/Offline/Schedule/Healthチェックはすべて成功。
+- main統合 `303a1cd`、Pages run `49158137069` 成功。公開HTML/JS/endpoint/SW v76とPWA manifest維持を確認。
 
-接続前にmainへマージしない。手順・データの意味・保持期間は `docs/ANALYTICS.md` を参照。
+## 残る確認・制約
 
-## 2026-12-14 接続確認
+- Android/iPhoneの実機PWAおよび国内の実利用端末での受信は未確認。ブラウザ→Worker→SQLの計数は分離環境で検証済み。
+- 定時実行の遅延はGitHubに依存。保存日時を見て回答し、古い集計を最新としない。
+- Cronによる長期保持期限の経過は未観測。削除SQLと集計値保持はテストで検証済み。
+- 以前のCloudflare Web Analyticsの集計は削除していない。新方式で計測前の新規/再訪を復元できない。
 
-Cloudflare GitHub Appの対象は非公開の `ogacale-analytics` 1件だけ。本人の明示承認後に接続し、Cloudflare側で対象を確認済み。配置画面まで準備済みだが、Cloudflare内で別途必要な配置用APIトークンの作成・権限縮小の確認待ち。Worker配置と計測開始はまだ。
-
-PR head `24378f5` の4チェック（Analytics、Offline、Schedule、Health）はすべて成功。
+手順・指標・保持期間は `docs/ANALYTICS.md` を参照。

@@ -3,7 +3,7 @@
 ## 状態と目的
 
 CloudflareのWorker/D1と非公開GitHub保存先を接続済み。
-Workerの受付開始設定は2026-12-14 05:03:31 JST。公開アプリへの接続作業中。
+Workerの受付開始設定は2026-12-14 05:03:31 JST。公開アプリへの接続は2026-12-14に完了（v76、PR #85）。
 初回レポートは同日05:08:37 JSTに取得・非公開保存し、ChatGPTから読めることを確認した。
 初回は接続前で0件。開始前の利用状況を0とみなしてはならない。
 
@@ -165,3 +165,11 @@ WorkerテストはNode.js 24のSQLiteで本番SQL・トリガー・重複排除�
 - 国内実利用端末での受信は未確認。ブラウザ操作→Worker→SQLiteの送信・集計は分離環境で確認。
 - 非公開リポジトリのWorkerが配信元の正本。公開リポジトリのanalytics/は設計・検証用の写し。
 - 集計レポートの更新で再配置されないよう、Build watch pathsは `analytics/**` のみ。
+
+## 公開確認（2026-12-14）
+
+- PR #85を `303a1cdeec4fe946dc3374642d99e87905e64193` でmainへ統合。
+- 最終PR head `96e8124` のAnalytics/Offline/Schedule/Healthの4チェック成功。
+- GitHub Pages run `49158137069` 成功。公開HTML v76、計測endpoint、JS、SW v76、manifest一致を確認。
+- 実Workerへconfig 200/enabled=true、preflight 204、不正JSON 400、無認証report 401、別Origin 403を確認。
+- 有効なテスト用ブラウザIDは本番へ送信していない。国内の実利用端末・実機PWAの受信確認は未実施。
