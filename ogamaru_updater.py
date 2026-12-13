@@ -305,7 +305,7 @@ def parse_hahajima_operator(html, now):
     records = {}
     for row in soup.select("tr"):
         cells = [unicodedata.normalize("NFKC", x.get_text(" ",strip=True) + " " + " ".join(img.get("alt","") for img in x.select("img"))).strip() for x in row.find_all("td",recursive=False)]
-        if len(cells) < 5 or not re.search(r"ははじま丸",cells[2]): continue
+        if len(cells) < 5 or not re.search(r"ははじま(?:丸|まる)", cells[2]): continue
         # The same route is labelled by either origin or destination.
         outbound = "父島発" in cells[1] or "母島行" in cells[1]
         inbound = "母島発" in cells[1] or "父島行" in cells[1]

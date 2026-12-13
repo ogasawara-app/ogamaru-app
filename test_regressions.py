@@ -356,6 +356,31 @@ class HahajimaRecoveryTests(unittest.TestCase):
         data['confirmed_view']=confirmed_presentation(data,previous,now)
         return public_snapshot(data,now)
 
+    def test_issue_82_mixed_vessel_names_and_confirmation(self):
+        day = '2026-12-13'
+        old = self.snapshot(day, 8, [('07:30','父島発','就航',''),
+                                     ('14:00','母島発','就航','')])
+        partial = self.snapshot(day, 10, [('14:00','母島発','就航','')], old)
+        self.assertEqual(partial['confirmed_view']['confirmed_updated_iso'], old['updated_iso'])
+        self.assertEqual(partial['confirmed_view']['hahajima_live_rows'],
+                         old['confirmed_view']['hahajima_live_rows'])
+        now = datetime(2026,12,13,11,33,tzinfo=JST)
+        html = ('<p>2026年12月13日 11:13 現在</p><table>'
+                '<tr><td>07:30</td><td>父島発</td><td>ははじままる</td><td>沖港</td><td>就航</td></tr>'
+                '<tr><td>14:00</td><td>母島発</td><td>ははじま丸</td><td>二見港</td><td>就航</td></tr>'
+                '<tr><td>09:00</td><td>父島発</td><td>別の船</td><td>沖港</td><td>就航</td></tr></table>')
+        rows = parse_hahajima_operator(html, now)
+        self.assertEqual({r['direction']:r['departure'] for r in rows},
+                         {'out':'07:30','back':'14:00'})
+        self.assertEqual({r['published_at'] for r in rows}, {'2026-12-13T11:13:00+09:00'})
+        data = {**partial, 'updated_iso':now.isoformat(), 'hahajima_live_rows':rows,
+                'hahajima_status':summarize_hahajima(rows, {}, False, {}, now)}
+        self.assertEqual(data['hahajima_status']['status'], '通常運航')
+        view = confirmed_presentation(data, partial, now)
+        self.assertEqual(view['pending_ships'], [])
+        self.assertEqual(view['confirmed_updated_iso'], now.isoformat())
+        self.assertEqual(view['haha_confirmed_iso'], now.isoformat())
+
     def test_partial_report_keeps_missing_cancellation_until_explicit_recovery(self):
         day='2026-12-13'
         old=self.snapshot(day,8,[('07:30','父島発','就航',''),('---','父島行','欠航','海上不良')])
