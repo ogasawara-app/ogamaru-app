@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="76" />
+  <meta name="ogacale-release" content="77" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -596,12 +596,16 @@
         </div>
 
         <div class="space-y-2 pt-3 border-t border-slate-100" id="analyticsSettings">
-          <h3 class="font-bold text-slate-900">利用状況の計測・外部送信</h3>
-          <p class="text-xs leading-relaxed text-slate-500">利用状況の把握と改善のため、日本からのアクセスについて、Cookieにランダムな番号を最大180日保存し、起動・再表示の回数と利用ブラウザ数、新規・再訪を集計します。同じ人でも端末やブラウザの変更、Cookieの削除で別に数えられます。</p>
-          <p class="text-xs leading-relaxed text-slate-500">送信先は、おがカレ運営者が管理するCloudflare, Inc.のサーバーです。ブラウザの番号・送信の重複を防ぐ番号を送り、サーバーで受信日時を記録します。通信時にIPアドレスやブラウザ情報もCloudflareへ伝わりますが、おがカレの集計データには保存しません。氏名・メモ内容・選択した日付は送らず、広告や他サイトとの照合に使いません。</p>
-          <details class="text-xs text-slate-500">
-            <summary class="cursor-pointer">保存期間と集計の範囲</summary>
-            <p class="pt-1 leading-relaxed">サーバーでは番号を秘密鍵付きのハッシュに変換し、再訪判定用の記録を最終利用から180日、期間内の重複除外用の記録を期間終了から90日保存します。重複送信の記録は1日で削除します（定期処理の実行までの遅れが生じます）。番号を含まない日・週・月の集計値は継続保存します。ブラウザの追跡拒否設定、計測停止、Cookie拒否、通信切断などにより、すべての利用を数えるものではありません。</p>
+          <h3 class="font-bold text-slate-900">利用状況の計測</h3>
+          <p class="text-xs leading-relaxed text-slate-500">アプリの改善のため、CookieとCloudflareを利用してアクセスを集計しています。氏名やメモ内容は送信しません。</p>
+          <details id="analyticsDetails" class="text-xs text-slate-500">
+            <summary class="cursor-pointer font-semibold text-slate-600 underline">利用状況の計測・外部送信について</summary>
+            <div class="pt-2 space-y-2 leading-relaxed">
+              <p>利用状況の把握と改善のため、日本からのアクセスについて、Cookieにランダムな番号を最大180日保存し、起動・再表示の回数と利用ブラウザ数、新規・再訪を集計します。同じ人でも端末やブラウザの変更、Cookieの削除で別に数えられます。</p>
+              <p>送信先は、おがカレ運営者が管理するCloudflare, Inc.のサーバーです。ブラウザの番号・送信の重複を防ぐ番号を送り、サーバーで受信日時を記録します。通信時にIPアドレスやブラウザ情報もCloudflareへ伝わりますが、おがカレの集計データには保存しません。氏名・メモ内容・選択した日付は送らず、広告や他サイトとの照合に使いません。</p>
+              <h4 class="font-semibold text-slate-600">保存期間と集計の範囲</h4>
+              <p>サーバーでは番号を秘密鍵付きのハッシュに変換し、再訪判定用の記録を最終利用から180日、期間内の重複除外用の記録を期間終了から90日保存します。重複送信の記録は1日で削除します（定期処理の実行までの遅れが生じます）。番号を含まない日・週・月の集計値は継続保存します。ブラウザの追跡拒否設定、計測停止、Cookie拒否、通信切断などにより、すべての利用を数えるものではありません。</p>
+            </div>
           </details>
           <p id="analyticsStatus" class="text-xs leading-relaxed text-slate-500" aria-live="polite">利用状況の計測はまだ開始していません。</p>
           <button id="analyticsToggle" type="button" class="text-xs font-semibold text-slate-600 underline">利用状況の計測を停止する</button>
