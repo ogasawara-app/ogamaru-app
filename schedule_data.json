@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "updated_at": "2026-12-13 19:15 JST",
-  "updated_iso": "2026-12-13T19:15:25.921897+09:00",
+  "updated_at": "2026-12-14 06:50 JST",
+  "updated_iso": "2026-12-14T06:50:39.993406+09:00",
   "notice_schema": 2,
   "next_warning": false,
   "alerts": [],
@@ -17,12 +17,10 @@
   "parsed_override": null,
   "confirmed_view": {
     "confirmation_schema": 1,
-    "pending_ships": [
-      "haha"
-    ],
-    "confirmed_updated_iso": "2026-12-12T19:06:40.625291+09:00",
-    "oga_confirmed_iso": "2026-12-13T19:15:25.921897+09:00",
-    "haha_confirmed_iso": "2026-12-12T19:06:40.625291+09:00",
+    "pending_ships": [],
+    "confirmed_updated_iso": "2026-12-14T06:50:39.993406+09:00",
+    "oga_confirmed_iso": "2026-12-14T06:50:39.993406+09:00",
+    "haha_confirmed_iso": "2026-12-14T06:50:39.993406+09:00",
     "notice_schema": 2,
     "next_warning": false,
     "alerts": [],
@@ -43,10 +41,38 @@
       "hahajima_operator": "ok",
       "hahajima_status": "ok"
     },
-    "hahajima_live_rows": [],
+    "hahajima_live_rows": [
+      {
+        "target_date": "2026-12-14",
+        "direction": "out",
+        "departure": "07:30",
+        "cancelled": false,
+        "is_alert": false,
+        "scheduled_rest": false,
+        "published_at": "2026-12-14T06:30:00+09:00",
+        "source_url": "https://www.tokaikisen.co.jp/schedule/",
+        "status": "就航",
+        "remarks": ""
+      },
+      {
+        "target_date": "2026-12-14",
+        "direction": "back",
+        "departure": "12:00",
+        "cancelled": false,
+        "is_alert": false,
+        "scheduled_rest": false,
+        "published_at": "2026-12-14T06:30:00+09:00",
+        "source_url": "https://www.tokaikisen.co.jp/schedule/",
+        "status": "就航",
+        "remarks": ""
+      }
+    ],
     "hahajima_status": {
+      "target_date": "2026-12-14",
+      "source_url": "https://www.tokaikisen.co.jp/schedule/",
+      "published_at": "2026-12-14T06:30:00+09:00",
       "is_alert": "false",
-      "status": "確認不能"
+      "status": "通常運航"
     }
   },
   "source_status": {
@@ -58,24 +84,36 @@
   },
   "hahajima_live_rows": [
     {
-      "target_date": "2026-12-13",
-      "direction": "back",
-      "departure": "14:00",
+      "target_date": "2026-12-14",
+      "direction": "out",
+      "departure": "07:30",
       "cancelled": false,
       "is_alert": false,
       "scheduled_rest": false,
-      "published_at": "2026-12-13T17:55:00+09:00",
+      "published_at": "2026-12-14T06:30:00+09:00",
+      "source_url": "https://www.tokaikisen.co.jp/schedule/",
+      "status": "就航",
+      "remarks": ""
+    },
+    {
+      "target_date": "2026-12-14",
+      "direction": "back",
+      "departure": "12:00",
+      "cancelled": false,
+      "is_alert": false,
+      "scheduled_rest": false,
+      "published_at": "2026-12-14T06:30:00+09:00",
       "source_url": "https://www.tokaikisen.co.jp/schedule/",
       "status": "就航",
       "remarks": ""
     }
   ],
   "hahajima_status": {
-    "target_date": "2026-12-13",
+    "target_date": "2026-12-14",
     "source_url": "https://www.tokaikisen.co.jp/schedule/",
-    "published_at": "2026-12-13T17:55:00+09:00",
+    "published_at": "2026-12-14T06:30:00+09:00",
     "is_alert": "false",
-    "status": "確認不能"
+    "status": "通常運航"
   },
-  "fingerprint": "cc3ca3eca4374753200ad486e597783099e574f0b50bef9b086a0680b7df3499"
+  "fingerprint": "13fe02863feb61459a4a03e879dc677ee71af26bac7a81df6b17d9d377b66ae9"
 }
