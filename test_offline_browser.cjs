@@ -140,13 +140,15 @@ async function main(){
   // A newer unresolved observation must retain the confirmed time and timestamp.
   snapshot={...good,updated_iso:newer,confirmed_view:{...confirmed,pending_ships:['oga']}};
   await context.setOffline(false);
-  await page.waitForFunction(()=>state.syncOK);
+  // Wait for this fixture, not a previous successful sync or an in-flight request.
+  await page.waitForFunction(()=>state.syncOK && state.liveData.pending_ships?.includes('oga') && scheduleSyncPromise===null);
   await assertConfirmed(page);
   assert.equal(await page.evaluate(()=>state.liveData.confirmed_updated_iso),stamp);
   snapshot={...snapshot,confirmed_view:{...confirmed,confirmed_updated_iso:newer,oga_confirmed_iso:newer,
     persisted_overrides:[{target_date:'2026-12-30',type:'arr',new_time:'15:30'}]}};
   assert.equal(await page.evaluate(()=>syncScheduleData()),true);await assertConfirmed(page,'15:30');
   assert.equal(await page.evaluate(()=>getMemo('2027-01-01')),'再起動後に編集したメモ');
+  await page.waitForFunction(()=>scheduleSyncPromise===null);
   dataFailure=true;assert.equal(await page.evaluate(()=>syncScheduleData()),false);await assertConfirmed(page,'15:30');dataFailure=false;
   page=await restart(profile,true);await assertConfirmed(page,'15:30');
   console.log('PASS: first visit, no third-party access, offline reload, full browser restart, memo add/edit/delete, confirmed/pending/cancelled data, online recovery, HTTP 503, repeat restart');
