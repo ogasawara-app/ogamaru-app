@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "updated_at": "2026-12-13 11:33 JST",
-  "updated_iso": "2026-12-13T11:33:52.844453+09:00",
+  "updated_at": "2026-12-13 15:54 JST",
+  "updated_iso": "2026-12-13T15:54:43.165718+09:00",
   "notice_schema": 2,
   "next_warning": false,
   "alerts": [],
@@ -21,7 +21,7 @@
       "haha"
     ],
     "confirmed_updated_iso": "2026-12-12T19:06:40.625291+09:00",
-    "oga_confirmed_iso": "2026-12-13T11:33:52.844453+09:00",
+    "oga_confirmed_iso": "2026-12-13T15:54:43.165718+09:00",
     "haha_confirmed_iso": "2026-12-12T19:06:40.625291+09:00",
     "notice_schema": 2,
     "next_warning": false,
@@ -64,7 +64,7 @@
       "cancelled": false,
       "is_alert": false,
       "scheduled_rest": false,
-      "published_at": "2026-12-13T11:13:00+09:00",
+      "published_at": "2026-12-13T14:18:00+09:00",
       "source_url": "https://www.tokaikisen.co.jp/schedule/",
       "status": "就航",
       "remarks": ""
@@ -73,9 +73,9 @@
   "hahajima_status": {
     "target_date": "2026-12-13",
     "source_url": "https://www.tokaikisen.co.jp/schedule/",
-    "published_at": "2026-12-13T11:13:00+09:00",
+    "published_at": "2026-12-13T14:18:00+09:00",
     "is_alert": "false",
     "status": "確認不能"
   },
-  "fingerprint": "faec3c463b8f596cf791680ff672363843833b3ed8759b883b2aee3ed4cea33f"
+  "fingerprint": "7254cfbaf73dea3fb401ff244d7af0f2d4f8c594136ab50e7a8f3948831fa02f"
 }
