@@ -4,13 +4,13 @@ on:
     - cron: '23 * * * *'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: analytics-export
   cancel-in-progress: false
 jobs:
   export:
-    if: github.repository == 'ogasawara-app/ogamaru-app' && vars.ANALYTICS_ENABLED == 'true'
+    if: github.repository == 'ogasawara-app/ogacale-analytics' && vars.ANALYTICS_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -23,6 +23,6 @@ jobs:
       - run: python scripts/export_analytics.py
         env:
           ANALYTICS_ENDPOINT: ${{ vars.ANALYTICS_ENDPOINT }}
-          ANALYTICS_REPORT_REPOSITORY: ${{ vars.ANALYTICS_REPORT_REPOSITORY }}
+          ANALYTICS_REPORT_REPOSITORY: ${{ github.repository }}
           ANALYTICS_REPORT_TOKEN: ${{ secrets.ANALYTICS_REPORT_TOKEN }}
-          ANALYTICS_GITHUB_TOKEN: ${{ secrets.ANALYTICS_GITHUB_TOKEN }}
+          ANALYTICS_GITHUB_TOKEN: ${{ github.token }}

@@ -36,7 +36,7 @@
 ## データの流れと保持
 
 `analytics.js` → Cloudflare Worker → 非公開D1 → 認証付き `/report`
-→ GitHub Actions（毎時23分 UTC）→ **非公開リポジトリ** `ogacale-analytics/latest.json`。
+→ 非公開リポジトリ内のGitHub Actions（毎時23分 UTC）→ **非公開リポジトリ** `ogacale-analytics/latest.json`。
 ChatGPTは接続済みGitHubから最後のファイルを読む。D1や個別IDへのアクセスは不要。
 
 | 保存先 | 内容 | 保持 |
@@ -81,11 +81,14 @@ Cloudflareアカウント内の過去データは削除しない。従来の訪�
 6. **非公開**のレポート用GitHubリポジトリを準備し、ChatGPTのGitHub接続に閲覧を許可。
    保存場所は `ogacale-analytics/latest.json`。この保存先リポジトリ名を運用記録へ記入する。
    公開リポジトリを指定するとexporterが拒否する。
-7. 元アプリのActions Variablesに `ANALYTICS_ENDPOINT`（WorkerのHTTPS origin）、
-   `ANALYTICS_REPORT_REPOSITORY`（owner/repo）を設定。
-   Actions Secretsに `ANALYTICS_REPORT_TOKEN` と `ANALYTICS_GITHUB_TOKEN` を設定。
-   後者は保存先だけへのContents read/writeを持つ有効期限付きのfine-grained tokenとする。
-   APIによる読み取りを有効にするだけでは、公開版JSに秘密トークンは置かない。
+7. 非公開の `ogasawara-app/ogacale-analytics` にWorkerとexporterを配置。
+   `analytics/private-repository/analytics-export.yml` を保存先の
+   `.github/workflows/analytics-export.yml` へ配置する。
+   Actions Variable `ANALYTICS_ENDPOINT`（WorkerのHTTPS origin）と
+   Actions Secret `ANALYTICS_REPORT_TOKEN` を設定する。
+   GitHubへの保存は、その非公開リポジトリ内の短時間有効な `GITHUB_TOKEN` を使う。
+   保存先は `github.repository` 固定。長期の個人アクセストークンは作らない。
+   公開版JSに秘密トークンは置かない。
 8. 本番と別のテストD1/Workerで、実送信・レポート取得・非公開保存・ChatGPTからの読み取りを確認。
    テスト値を本番集計へ混ぜない。本番試験値が必要な場合は試験DBを交換してから開始する。
 9. 公開する時刻を `MEASUREMENT_STARTED_AT`（タイムゾーン付きISO）へ設定し、
@@ -137,3 +140,14 @@ WorkerテストはNode.js 24のSQLiteで本番SQL・トリガー・重複排除�
 
 これは限定したデータ処理の設計であり、あらゆる地域・利用形態について同意不要と保証するものではない。
 対象地域や広告連携、収集項目を拡大する場合は再確認する。
+
+## 接続作業の記録（2026-12-13）
+
+- Cloudflareログインを確認。無料枠、D1 0/10から1件作成。
+- D1 `ogacale-analytics`: `f11a4613-4a6b-4f32-836c-d5af42ef3225`。
+  Asia Pacificを指定。`0001.sql` と同じ4テーブル・3索引・1トリガーの作成成功。
+- 非公開GitHub: `ogasawara-app/ogacale-analytics`、ID `1495050069`。
+- ChatGPT Codex Connectorへの追加は本人承認後に保存済み。コネクターから非公開属性を確認。
+- Cloudflare GitHub Appの追加は、この計測専用リポジトリだけを選択して承認待ち。
+- Worker未配置、秘密値未登録、フロントエンドendpoint空。計測未開始。
+- 初期Hello Worldの配置は自動承認審査で拒否。仮Workerは作成せず、検証済みコードを直接配置する。

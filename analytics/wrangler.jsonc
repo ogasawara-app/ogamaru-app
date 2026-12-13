@@ -12,7 +12,7 @@
   "d1_databases": [{
     "binding": "DB",
     "database_name": "ogacale-analytics",
-    "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+    "database_id": "f11a4613-4a6b-4f32-836c-d5af42ef3225",
     "migrations_dir": "migrations"
   }],
   "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "18273", "simple": { "limit": 30, "period": 60 } }],

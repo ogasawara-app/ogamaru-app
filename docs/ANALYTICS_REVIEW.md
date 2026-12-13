@@ -33,8 +33,8 @@ Cloudflareとの通信はテスト内で本番WorkerコードとSQLiteへ接続�
 
 ## 未完了
 
-- Cloudflareのアカウント接続、Worker/D1作成・デプロイ、秘密値の安全な登録。
-- 非公開GitHub保存先の作成/選択、保存権限、ChatGPTからの読み取り確認。
+- Workerのデプロイ、秘密値の安全な登録。CloudflareのログインとD1作成・スキーマ初期化は完了。
+- 非公開GitHub保存先の作成とChatGPT接続は完了。実際の集計ファイルの保存・読み取りは未確認。
 - 本番の受信・毎時保存・停止・保存期限処理の稼働確認。
 - Android/iPhoneの実機PWAでの計測。別ブラウザ/PWAのストレージ共有は機種依存。
 - 以前のCloudflare Web Analyticsに保存されている集計の確認。新方式で過去の再訪を復元しない。
