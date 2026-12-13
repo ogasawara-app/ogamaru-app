@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timezone
 from unittest.mock import patch
-from scripts.export_analytics import export, validate
+from scripts.export_analytics import export, validate, oidc_token
 
 
 def fixture():
@@ -15,6 +15,24 @@ def fixture():
 
 
 class ExportTests(unittest.TestCase):
+    @patch('scripts.export_analytics.request_json')
+    def test_oidc_audience_and_request_credential(self, request):
+        request.return_value = {'value': 'ephemeral-test-token'}
+        with patch.dict('os.environ', {'ACTIONS_ID_TOKEN_REQUEST_URL': 'https://vstoken.actions.githubusercontent.com/token?api-version=2.0',
+                                      'ACTIONS_ID_TOKEN_REQUEST_TOKEN': 'job-request-token'}):
+            self.assertEqual(oidc_token('https://analytics.test'), 'ephemeral-test-token')
+        self.assertIn('audience=https%3A%2F%2Fanalytics.test', request.call_args.args[0])
+        self.assertEqual(request.call_args.args[1], 'job-request-token')
+
+    @patch('scripts.export_analytics.request_json')
+    def test_oidc_rejects_untrusted_request_destination(self, request):
+        for url in ['https://evil.test/token', 'http://vstoken.actions.githubusercontent.com/token',
+                    'https://vstoken.actions.githubusercontent.com.evil.test/token']:
+            with patch.dict('os.environ', {'ACTIONS_ID_TOKEN_REQUEST_URL': url}):
+                with self.assertRaises(ValueError):
+                    oidc_token('https://analytics.test')
+        request.assert_not_called()
+
     def test_allowlist(self):
         validate(fixture())
         for field in ('visitor_hash', 'browser_id', 'memo', 'ip'):
