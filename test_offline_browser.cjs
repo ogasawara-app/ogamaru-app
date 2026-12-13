@@ -10,7 +10,11 @@ const {chromium} = require('playwright');
 const root = __dirname;
 const base = process.env.OGACALE_BASE_REF || 'origin/main';
 const originalHtml = execFileSync('git',['show',`${base}:index.html`],{encoding:'utf8'});
-const originalSw = execFileSync('git',['show',`${base}:sw.js`],{encoding:'utf8'});
+// Keep the upgrade fixture independent of the moving visual-comparison base.
+const legacyRef = '4224945d583e437bc335b2d9e77a25a6312e7861';
+const legacyHtml = execFileSync('git',['show',`${legacyRef}:index.html`],{encoding:'utf8'});
+const legacySw = execFileSync('git',['show',`${legacyRef}:sw.js`],{encoding:'utf8'});
+assert.match(legacySw, /ogamaru-app-v74/, 'Upgrade fixture must remain v74');
 const originalManifest = execFileSync('git',['show',`${base}:manifest.json`],{encoding:'utf8'});
 assert.equal(fs.readFileSync(path.join(root,'manifest.json'),'utf8'),originalManifest,'PWA identity must not change');
 const now = Date.now();
@@ -41,8 +45,9 @@ const server=http.createServer((req,res)=>{
   if(file==='assets/vendor/lucide-0.460.0.min.js' && brokenAsset){res.writeHead(503).end('interrupted download');return;}
   const isBaseline=url.pathname.startsWith('/baseline/');
   let body;
-  if(file==='index.html'&&(serveOld||isBaseline))body=originalHtml;
-  else if(file==='sw.js'&&serveOld)body=originalSw;
+  if(file==='index.html'&&serveOld)body=legacyHtml;
+  else if(file==='index.html'&&isBaseline)body=originalHtml;
+  else if(file==='sw.js'&&serveOld)body=legacySw;
   else {
     try { body=fs.readFileSync(path.join(root,file)); }
     catch (_) {res.writeHead(404).end();return;}
