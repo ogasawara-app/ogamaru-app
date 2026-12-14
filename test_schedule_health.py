@@ -128,6 +128,30 @@ class HealthTests(unittest.TestCase):
         public["updated_iso"] = repository["updated_iso"]
         self.assertNotIn("公開:deploy_lag", inspect_pair(public, repository, NOW)["errors"])
 
+    def test_issue_96_recovery_waits_for_pages_without_new_stale_alarm(self):
+        now = NOW.replace(hour=15, minute=46)
+        old = normal()
+        old['updated_iso'] = NOW.replace(hour=11, minute=46).isoformat()
+        self.assertEqual(set(inspect_pair(old, old, now)['errors']),
+                         {'公開:stale', 'リポジトリ:stale'})
+        fresh = copy.deepcopy(old)
+        fresh['updated_iso'] = NOW.replace(hour=15, minute=55).isoformat()
+        committed = NOW.replace(hour=15, minute=55, second=17)
+        report = inspect_pair(old, fresh, committed + timedelta(seconds=5), committed)
+        self.assertEqual(report['errors'], {})
+        self.assertIn('公開:deploy_pending', report['warnings'])
+        report = inspect_pair(fresh, fresh, committed + timedelta(minutes=1))
+        self.assertEqual(report['errors'], {})
+        self.assertEqual(report['warnings'], {})
+        # A real publication failure still alarms after the existing 20 minutes.
+        report = inspect_pair(old, fresh, committed + timedelta(minutes=21), committed)
+        self.assertIn('公開:stale', report['errors'])
+        self.assertIn('公開:deploy_lag', report['errors'])
+        # A recent commit is not proof of a recent acquisition.
+        report = inspect_pair(old, old, now, now - timedelta(seconds=5))
+        self.assertIn('リポジトリ:stale', report['errors'])
+        self.assertIn('公開:stale', report['errors'])
+
     def test_unknown_history_does_not_hide_stale_data(self):
         repository = normal()
         public = copy.deepcopy(repository)

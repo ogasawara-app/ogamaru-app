@@ -5,25 +5,17 @@ import argparse
 import json
 import re
 import subprocess
-from datetime import datetime, timedelta, timezone, date
+from datetime import datetime, timedelta, date
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-JST = timezone(timedelta(hours=9))
+from schedule_timing import JST, UPDATE_HOURS, timestamp
+
 PUBLIC_URL = "https://ogasawara-app.github.io/ogamaru-app/schedule_data.json"
-UPDATE_HOURS = (6, 10, 14, 18)
 STALE_MINUTES = 60
 DEPLOY_LAG_MINUTES = 20
 TIME_RE = re.compile(r"^(?:[01]?\d|2[0-3]):[0-5]\d$")
 BLOG_OK = re.compile(r"ogamaru_blog_feed(?:_http)?: ok \([1-9]\d* items\)")
-
-
-def timestamp(value):
-    try:
-        result = datetime.fromisoformat(value)
-        return result if result.tzinfo is not None else None
-    except (TypeError, ValueError):
-        return None
 
 
 def valid_date(value):
@@ -199,6 +191,10 @@ def inspect_pair(public, repository, now, pending_since=None):
             if pending_since and (now-pending_since).total_seconds()/60 > DEPLOY_LAG_MINUTES:
                 errors["公開:deploy_lag"] = "未公開の運航データが保存されてから20分以上、公開への反映を確認できません。"
             elif pending_since:
+                # A just-repaired acquisition needs time to reach Pages. Keep
+                # the incident open, but do not create a new stale alarm here.
+                if "リポジトリ:stale" not in errors and "公開:stale" in errors:
+                    errors.pop("公開:stale")
                 warnings["公開:deploy_pending"] = "運航データは公開反映待ちです（保存から20分以内）。"
             else:
                 warnings["公開:deploy_unverified"] = "公開版と保存データに差がありますが、公開待ちの開始時刻を確認できません。"
