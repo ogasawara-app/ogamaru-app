@@ -4,10 +4,16 @@ on:
   schedule:
     - cron: '17,47 * * * *'
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Update Ogasawara Schedule", "pages build and deployment"]
+    types: [completed]
+    branches: [main]
   pull_request:
     branches: [main]
     paths:
       - 'schedule_health.py'
+      - 'schedule_timing.py'
+      - 'test_schedule_timing.py'
       - 'hahajima_rules.py'
       - 'index.html'
       - 'test_schedule_health.py'
@@ -17,6 +23,8 @@ on:
     branches: [main]
     paths:
       - 'schedule_health.py'
+      - 'schedule_timing.py'
+      - 'test_schedule_timing.py'
       - 'hahajima_rules.py'
       - 'index.html'
       - 'test_schedule_health.py'
@@ -33,17 +41,25 @@ concurrency:
 
 jobs:
   monitor:
+    # Never execute privileged follow-up checks for a PR or a fork workflow.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.head_branch == 'main' &&
+       (github.event.workflow_run.event == 'schedule' ||
+        github.event.workflow_run.event == 'dynamic'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ref: ${{ github.event_name == 'pull_request' && github.ref || 'main' }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - name: Verify health-check logic
-        run: python -m unittest -v test_schedule_health.py
+        run: python -m unittest -v test_schedule_health.py test_schedule_timing.py
       - name: Verify notification behavior without sending messages
         run: node test_monitor.cjs
       - name: Inspect published data (read-only)
