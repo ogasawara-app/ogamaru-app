@@ -165,35 +165,39 @@ async function main(){
   assert.ok(asset.ok && asset.size>1000 && asset.ms<2000,JSON.stringify(asset));hangingAssets=false;
   await context.close();context=null;
   // Upgrade the actual baseline worker, keeping its data cache and localStorage.
-  serveOld=true;snapshot=good;
-  context=await persistent(upgradeProfile,false,true);
-  page=await context.newPage();await page.goto(origin+'/ogamaru-app/index.html',{waitUntil:'domcontentloaded'});
-  await page.evaluate(()=>navigator.serviceWorker.ready);await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);
-  // Seed a prior confirmed snapshot and legacy string-format memo before upgrading.
-  await page.evaluate(({good,origin})=>Promise.all([
-    caches.open('ogacale-data-v1').then(c=>c.put(origin+'/ogamaru-app/schedule_data.json',new Response(JSON.stringify(good),{headers:{'Content-Type':'application/json'}}))),
-    Promise.resolve(localStorage.setItem('ogamaru_day_memos_v1',JSON.stringify({'2027-01-01':'旧版のメモ'})))
-  ]),{good,origin});
-  serveOld=false;brokenAsset=true;
-  const failed=await page.evaluate(async()=>{
-    const reg=await navigator.serviceWorker.getRegistration();
-    const outcome=new Promise(resolve=>reg.addEventListener('updatefound',()=>{
-      const worker=reg.installing;worker.addEventListener('statechange',()=>{if(worker.state==='redundant')resolve(true);});
-    },{once:true}));
-    await reg.update();return outcome;
-  });
-  assert.equal(failed,true);
-  assert.ok(await page.evaluate(name=>caches.has(name),originalCache),'Failed install keeps old shell');
-  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('ogamaru_day_memos_v1'))['2027-01-01']),'旧版のメモ');
-  brokenAsset=false;
-  await page.evaluate(async()=>{
-    const changed=new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}));
-    await(await navigator.serviceWorker.getRegistration()).update();await changed;
-  });
-  page=await restart(upgradeProfile,true);await assertConfirmed(page);
-  assert.equal(await page.evaluate(()=>getMemo('2027-01-01')),'旧版のメモ');
-  console.log('PASS: baseline upgrade interrupted by a missing asset keeps old worker/data/memos; retry and offline restart succeed');
-  await context.close();context=null;
+  if(originalSw !== fs.readFileSync(path.join(root,'sw.js'),'utf8')){
+    serveOld=true;snapshot=good;
+    context=await persistent(upgradeProfile,false,true);
+    page=await context.newPage();await page.goto(origin+'/ogamaru-app/index.html',{waitUntil:'domcontentloaded'});
+    await page.evaluate(()=>navigator.serviceWorker.ready);await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);
+    // Seed a prior confirmed snapshot and legacy string-format memo before upgrading.
+    await page.evaluate(({good,origin})=>Promise.all([
+      caches.open('ogacale-data-v1').then(c=>c.put(origin+'/ogamaru-app/schedule_data.json',new Response(JSON.stringify(good),{headers:{'Content-Type':'application/json'}}))),
+      Promise.resolve(localStorage.setItem('ogamaru_day_memos_v1',JSON.stringify({'2027-01-01':'旧版のメモ'})))
+    ]),{good,origin});
+    serveOld=false;brokenAsset=true;
+    const failed=await page.evaluate(async()=>{
+      const reg=await navigator.serviceWorker.getRegistration();
+      const outcome=new Promise(resolve=>reg.addEventListener('updatefound',()=>{
+        const worker=reg.installing;worker.addEventListener('statechange',()=>{if(worker.state==='redundant')resolve(true);});
+      },{once:true}));
+      await reg.update();return outcome;
+    });
+    assert.equal(failed,true);
+    assert.ok(await page.evaluate(name=>caches.has(name),originalCache),'Failed install keeps old shell');
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('ogamaru_day_memos_v1'))['2027-01-01']),'旧版のメモ');
+    brokenAsset=false;
+    await page.evaluate(async()=>{
+      const changed=new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}));
+      await(await navigator.serviceWorker.getRegistration()).update();await changed;
+    });
+    page=await restart(upgradeProfile,true);await assertConfirmed(page);
+    assert.equal(await page.evaluate(()=>getMemo('2027-01-01')),'旧版のメモ');
+    console.log('PASS: baseline upgrade interrupted by a missing asset keeps old worker/data/memos; retry and offline restart succeed');
+    await context.close();context=null;
+  } else {
+    console.log('SKIP: worker upgrade test; sw.js is unchanged (offline and restart checks still ran)');
+  }
   // Compare the original external resources with their exact vendored counterparts.
   snapshot=good;browser=await chromium.launch(options);
   const visual=await browser.newContext({...settings,serviceWorkers:'block'});
