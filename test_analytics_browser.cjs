@@ -82,6 +82,16 @@ const { chromium } = require('playwright');
     assert.ok(!(await page.locator('#analyticsStatus').innerText()).includes('いつでも停止'));
     assert.equal(await page.locator('#analyticsSettings details, #analyticsSettings summary').count(), 0);
     assert.equal(await page.locator('#analyticsDescription').isVisible(), true, 'disclosure is visible without expanding');
+    const detailUrl = await page.getByRole('link', { name: '利用状況の計測の詳細' }).evaluate(a => a.href);
+    const detailPage = await c.newPage();
+    const beforeDetails = requests.length;
+    assert.equal((await detailPage.goto(detailUrl)).status(), 200);
+    assert.equal(await detailPage.getByRole('heading', { name: '送信情報', exact: true }).isVisible(), true);
+    assert.ok((await detailPage.locator('main').innerText()).includes('Cloudflare, Inc.'));
+    assert.equal(await detailPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.equal(requests.length, beforeDetails, 'the disclosure page does not collect analytics');
+    assert.equal(await detailPage.getByRole('link', { name: 'おがカレに戻る' }).first().evaluate(a => a.href), url.replace('index.html', ''));
+    await detailPage.close();
     // Simulate a stop choice saved by v76/v77 before upgrading to this release.
     await page.evaluate(() => localStorage.setItem('ogacale_analytics_off_v1', '1'));
     const stopped = requests.length;

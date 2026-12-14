@@ -127,6 +127,13 @@ async function main(){
   assert.equal(await page.evaluate(()=>state.syncOK),false);await assertConfirmed(page);
   await memo(page,'圏外で編集したメモ',true);
   page=await restart(profile,true);await assertConfirmed(page);
+  // The disclosure must be readable offline even if it was never opened online.
+  const detailPage=await context.newPage();
+  const detailResponse=await detailPage.goto(origin+'/ogamaru-app/analytics-details.html');
+  assert.equal(detailResponse.status(),200);
+  assert.equal(await detailPage.getByRole('heading',{name:'送信情報',exact:true}).isVisible(),true);
+  assert.ok((await detailPage.locator('main').innerText()).includes('Cloudflare, Inc.'));
+  await detailPage.close();
   assert.equal(await page.evaluate(()=>getMemo('2027-01-01')),'圏外で編集したメモ');
   await memo(page,'再起動後に編集したメモ',true);
   await page.locator('#dayMemo').click();await page.locator('#memoFullText').fill('削除するメモ');await page.locator('#memoFullDone').click();

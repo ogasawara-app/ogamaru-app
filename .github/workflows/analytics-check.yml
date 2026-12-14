@@ -5,6 +5,7 @@ on:
       - 'analytics/**'
       - 'analytics*.js'
       - 'index.html'
+      - 'analytics-details.html'
       - 'sw.js'
       - 'scripts/export_analytics.py'
       - 'test_analytics*'

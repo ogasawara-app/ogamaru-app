@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'index.html'
+      - 'analytics-details.html'
       - 'analytics*.js'
       - 'sw.js'
       - 'assets/**'
