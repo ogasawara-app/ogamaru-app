@@ -14,7 +14,6 @@
     h2 { margin: 0 0 8px; color: #0f172a; font-size: 17px; }
     section { margin-top: 24px; padding-top: 20px; border-top: 1px solid #e2e8f0; }
     p { margin: 8px 0; }
-    ul { margin: 8px 0; padding-left: 1.5em; }
     a { color: #0369a1; text-underline-offset: 3px; }
     a:focus-visible { outline: 2px solid #0369a1; outline-offset: 4px; }
     .back { display: inline-block; padding: 8px 0; }
@@ -28,25 +27,14 @@
 
     <section>
       <h2>送信情報</h2>
-      <p>計測用識別子（ブラウザを区別するランダムな番号および重複送信を防ぐ番号）、接続元アドレス、ブラウザと機器の種類を送信します。受信日時はサーバーで記録します。</p>
-      <p>接続元アドレスとブラウザ・機器に関する情報は通信に伴い送信されますが、おがカレの集計用データベースには保存しません。</p>
-      <p>氏名、メモ内容および選択した日付は送信しません。</p>
+      <p>計測用識別子（ブラウザ識別・重複送信防止）、接続元アドレス、ブラウザと機器の種類。</p>
     </section>
 
     <section>
       <h2>送信先・利用目的</h2>
-      <p>送信先：Cloudflare, Inc.</p>
-      <p>おがカレでは、同社のサービスを利用し、起動・再表示回数、利用ブラウザ数、新規・再訪を集計・保存します。広告目的や他サイトの情報との照合には利用しません。</p>
-      <p>Cloudflareでは、サービスの提供・維持および安全対策等のために通信情報を取り扱います。詳細は<a href="https://www.cloudflare.com/privacypolicy/" rel="noreferrer">Cloudflareのプライバシーポリシー</a>をご確認ください。</p>
+      <p>Cloudflare, Inc.（アクセスの集計・保存、サービスの提供・安全対策）。</p>
+      <p><a href="https://www.cloudflare.com/privacypolicy/" rel="noreferrer">Cloudflareのプライバシーポリシー</a></p>
     </section>
-
-    <section>
-      <h2>保存期間・計測の範囲</h2>
-      <p>Cookieの保存期間は発行から最大180日です。サーバーでは計測用識別子を秘密鍵付きのハッシュに変換し、再訪判定用の記録を最終利用から180日、期間ごとの重複除外用の記録を期間終了から90日、重複送信防止用の記録を1日保存します。削除は定期処理で行うため、実行状況により遅れる場合があります。</p>
-      <p>識別子を含まない日・週・月の集計値は継続保存します。サービス提供事業者のバックアップ等には、別の保存期間が適用される場合があります。</p>
-      <p>日本からのアクセスを対象とします。同じ人でも端末やブラウザの変更、Cookieの削除により別に数えられます。ブラウザの追跡拒否設定、以前に保存した計測停止の設定、Cookie拒否、通信切断等により、すべての利用を数えるものではありません。</p>
-    </section>
-    <section><a class="back" href="./">おがカレに戻る</a></section>
   </main>
 </body>
 </html>
