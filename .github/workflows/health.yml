@@ -4,8 +4,10 @@ on:
   schedule:
     - cron: '17,47 * * * *'
   workflow_dispatch:
+  # Built-in Pages deployments emit page_build, not a regular workflow_run.
+  page_build:
   workflow_run:
-    workflows: ["Update Ogasawara Schedule", "pages build and deployment"]
+    workflows: ["Update Ogasawara Schedule"]
     types: [completed]
     branches: [main]
   pull_request:
@@ -46,8 +48,7 @@ jobs:
       github.event_name != 'workflow_run' ||
       (github.event.workflow_run.head_repository.full_name == github.repository &&
        github.event.workflow_run.head_branch == 'main' &&
-       (github.event.workflow_run.event == 'schedule' ||
-        github.event.workflow_run.event == 'dynamic'))
+       github.event.workflow_run.event == 'schedule')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
