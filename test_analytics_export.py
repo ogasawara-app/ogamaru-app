@@ -15,6 +15,46 @@ def fixture():
 
 
 class ExportTests(unittest.TestCase):
+    def test_current_report_has_only_three_metrics(self):
+        data = fixture()
+        data['schema'] = 3
+        for row in data['rolling']:
+            del row['returning_browsers']
+            row.update(opens=20, browsers=5, new_browsers=2)
+        self.assertEqual(validate(data), data)
+        for key in ('installs', 'standalone_browsers', 'returning_browsers', 'browser_id'):
+            bad = fixture()
+            bad['schema'] = 3
+            for row in bad['rolling']:
+                del row['returning_browsers']
+            bad['rolling'][0][key] = 1
+            with self.assertRaises(ValueError):
+                validate(bad)
+        data['rolling'][0]['new_browsers'] = 6
+        with self.assertRaises(ValueError):
+            validate(data)
+
+    def test_old_reports_are_converted_without_exporting_retired_metrics(self):
+        for schema in (1, 2):
+            data = fixture()
+            data['schema'] = schema
+            for row in data['rolling']:
+                row.update(opens=20, browsers=5, new_browsers=2, returning_browsers=3)
+            if schema == 2:
+                data['pwa_measurement_started_at'] = '2026-12-12T15:00:00Z'
+                for row in data['rolling']:
+                    row.update(installs=1, standalone_browsers=2)
+            clean = validate(data)
+            self.assertEqual(clean['schema'], 3)
+            self.assertEqual(clean['generated_at'], data['generated_at'])
+            self.assertEqual(clean['measurement_started_at'], data['measurement_started_at'])
+            self.assertNotIn('pwa_measurement_started_at', clean)
+            for row in clean['rolling']:
+                self.assertEqual(set(row), {'days', 'start_day', 'end_day', 'opens', 'browsers', 'new_browsers'})
+                self.assertEqual([row['opens'], row['browsers'], row['new_browsers']], [20, 5, 2])
+            validate(clean)
+            self.assertEqual(data['schema'], schema, 'input is not modified')
+
     def test_pwa_schema_and_unmeasured_history(self):
         data = fixture()
         data['schema'] = 2
@@ -110,6 +150,10 @@ class ExportTests(unittest.TestCase):
         self.assertTrue(args[0].endswith('/contents/ogacale-analytics/latest.json'))
         self.assertEqual(args[2], 'PUT')
         self.assertEqual(args[3]['sha'], 'existing')
+        import base64, json
+        saved = json.loads(base64.b64decode(args[3]['content']))
+        self.assertEqual(saved['schema'], 3)
+        self.assertNotIn('returning_browsers', saved['rolling'][0])
 
     @patch('scripts.export_analytics.request_json')
     def test_failed_read_does_not_replace_previous_report(self, request):

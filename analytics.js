@@ -6,8 +6,7 @@
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
   const cookiePath = new URL('.', document.baseURI).pathname;
   const status = document.getElementById('analyticsStatus');
-  const busy = new Set(), lastAttempt = new Map();
-  let generation = 0;
+  let busy = false, lastAttempt = 0, generation = 0;
   let endpoint = '';
   try {
     const url = new URL(window.OGACALE_ANALYTICS?.endpoint);
@@ -53,41 +52,27 @@
       return { ok: response.ok, data };
     } finally { clearTimeout(timeout); }
   }
-  function standalone() {
-    // iOS exposes navigator.standalone; Chromium uses the manifest display mode.
-    return navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
-  }
-  async function record(kind = 'open') {
+  async function record() {
     if (disabled()) { clearId(); render(); return; }
-    if (!endpoint || busy.has(kind) || navigator.onLine === false) return;
-    // Installation may hide the browser before appinstalled is delivered.
-    if (kind !== 'install' && document.visibilityState !== 'visible') return;
+    if (!endpoint || busy || document.visibilityState !== 'visible' || navigator.onLine === false) return;
     // Background/foreground changes inside 30 minutes are not additional opens.
-    if (lastAttempt.has(kind) && (kind === 'install' || Date.now() - lastAttempt.get(kind) < 30 * 60 * 1000)) return;
-    busy.add(kind);
-    lastAttempt.set(kind, Date.now());
+    if (lastAttempt && Date.now() - lastAttempt < 30 * 60 * 1000) return;
+    busy = true;
+    lastAttempt = Date.now();
     const currentGeneration = generation;
     try {
       // No identifying cookie is created/read until the collector allows this region.
       const config = await timedFetch('/config');
       if (!config.ok || config.data?.enabled !== true) { clearId(); return; }
-      if (kind !== 'open' && config.data?.pwa_enabled !== true) return;
-      if (currentGeneration !== generation || disabled() || navigator.onLine === false ||
-          (kind !== 'install' && document.visibilityState !== 'visible')) return;
-      if (kind === 'standalone' && !standalone()) return;
+      if (currentGeneration !== generation || disabled() || document.visibilityState !== 'visible') return;
       const id = browserId();
       if (!id) return;
       await timedFetch('/collect', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ browser_id: id, event_id: crypto.randomUUID(),
-          ...(kind === 'open' ? {} : { event_type: kind }) }) });
+        body: JSON.stringify({ browser_id: id, event_id: crypto.randomUUID() }) });
     } catch (_) {
       // Analytics must never block calendars, memos, startup, or offline use.
       // Do not queue offline history or retry potentially accepted events.
-    } finally { busy.delete(kind); }
-  }
-  function recordUse() {
-    void record();
-    if (standalone()) void record('standalone');
+    } finally { busy = false; }
   }
   window.addEventListener('storage', e => {
     if (e.key === OFF || e.key === null) {
@@ -96,14 +81,9 @@
       render();
     }
   });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') recordUse(); });
-  window.addEventListener('pageshow', e => { if (e.persisted) recordUse(); });
-  window.addEventListener('online', recordUse);
-  window.matchMedia('(display-mode: standalone)').addEventListener('change', () => {
-    if (standalone()) void record('standalone');
-  });
-  window.addEventListener('appinstalled', () => { void record('install'); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void record(); });
+  window.addEventListener('pageshow', e => { if (e.persisted) void record(); });
+  window.addEventListener('online', () => { void record(); });
   render();
-  recordUse();
-  if (window.ogamaruInstallObserved === true) void record('install');
+  void record();
 })();

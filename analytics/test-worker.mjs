@@ -28,9 +28,9 @@ test('same/different browsers, replay, daily/weekly/monthly and rolling deduplic
   await collect(db, secret, a, event(), new Date('2026-12-13T01:00:00Z'));
   const data = await report(db, '2026-12-01T00:00:00Z', new Date('2026-12-13T02:00:00Z'));
   const today = data.periods.find(x => x.period === 'day:2026-12-13');
-  assert.deepEqual([today.opens, today.browsers, today.new_browsers, today.returning_browsers], [3, 2, 1, 1]);
+  assert.deepEqual([today.opens, today.browsers, today.new_browsers], [3, 2, 1]);
   const month = data.periods.find(x => x.period === 'month:2026-12');
-  assert.deepEqual([month.opens, month.browsers, month.new_browsers, month.returning_browsers], [4, 2, 2, 0]);
+  assert.deepEqual([month.opens, month.browsers, month.new_browsers], [4, 2, 2]);
   assert.equal(data.rolling[0].browsers, 2);
   assert.equal(data.rolling[0].opens, 4);
   assert.ok(!JSON.stringify(data).includes(a));
@@ -52,7 +52,7 @@ test('a browser returning across month and week boundaries remains one returning
   const data = await report(db, '2027-01-01T00:00:00Z', new Date('2027-02-01T01:00:00Z'));
   for (const name of ['month:2027-02', 'week:2027-02-01', 'day:2027-02-01']) {
     const row = data.periods.find(x => x.period === name);
-    assert.deepEqual([row.opens, row.browsers, row.new_browsers, row.returning_browsers], [2, 1, 0, 1]);
+    assert.deepEqual([row.opens, row.browsers, row.new_browsers], [2, 1, 0]);
   }
   assert.equal(data.rolling[0].browsers, 1);
   assert.equal(data.rolling[0].new_browsers, 1);
