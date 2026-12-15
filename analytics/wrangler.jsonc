@@ -8,7 +8,8 @@
   "vars": {
     "ALLOWED_ORIGIN": "https://ogasawara-app.github.io",
     "COLLECTION_ENABLED": "true",
-    "MEASUREMENT_STARTED_AT": "2026-12-13T20:03:31.069719+00:00"
+    "MEASUREMENT_STARTED_AT": "2026-12-13T20:03:31.069719+00:00",
+    "PWA_MEASUREMENT_STARTED_AT": "2026-12-16T06:48:36+09:00"
   },
   "d1_databases": [{
     "binding": "DB",

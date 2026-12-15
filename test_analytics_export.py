@@ -15,6 +15,46 @@ def fixture():
 
 
 class ExportTests(unittest.TestCase):
+    def test_pwa_schema_and_unmeasured_history(self):
+        data = fixture()
+        data['schema'] = 2
+        data['pwa_measurement_started_at'] = '2026-12-12T15:00:00Z'
+        for row in data['rolling']:
+            row.update(installs=2, standalone_browsers=1)
+        data['periods'] = [{'period': 'day:2026-12-12', 'start_day': '2026-12-12', 'end_day': '2026-12-12',
+                            'last_event_at': '2026-12-12T01:00:00Z', 'opens': 1, 'browsers': 1,
+                            'new_browsers': 1, 'returning_browsers': 0, 'installs': None, 'standalone_browsers': None}]
+        validate(data)
+        data['periods'][0]['installs'] = 0
+        with self.assertRaises(ValueError):
+            validate(data)
+
+    def test_pwa_rejects_identifiers_bad_counts_and_missing_fields(self):
+        import copy
+        data = fixture()
+        data.update(schema=2, pwa_measurement_started_at='2026-12-12T15:00:00Z')
+        for row in data['rolling']:
+            row.update(installs=0, standalone_browsers=0)
+        for value in [None, -1, True, '1', 1.5]:
+            bad = copy.deepcopy(data)
+            bad['rolling'][0]['installs'] = value
+            with self.assertRaises(ValueError):
+                validate(bad)
+        bad = copy.deepcopy(data)
+        bad['rolling'][0]['visitor_hash'] = 'do-not-export'
+        with self.assertRaises(ValueError):
+            validate(bad)
+        bad = copy.deepcopy(data)
+        del bad['rolling'][0]['standalone_browsers']
+        with self.assertRaises(ValueError):
+            validate(bad)
+        data['pwa_measurement_started_at'] = None
+        with self.assertRaises(ValueError):
+            validate(data)
+        for row in data['rolling']:
+            row.update(installs=None, standalone_browsers=None)
+        validate(data)
+
     @patch('scripts.export_analytics.request_json')
     def test_oidc_audience_and_request_credential(self, request):
         request.return_value = {'value': 'ephemeral-test-token'}

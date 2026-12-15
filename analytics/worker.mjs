@@ -17,9 +17,13 @@ export async function keyedHash(secret, value) {
   const result = await crypto.subtle.sign('HMAC', key, encoder.encode(value));
   return Array.from(new Uint8Array(result), x => x.toString(16).padStart(2, '0')).join('');
 }
-export async function collect(db, secret, browserId, eventId, now = new Date()) {
-  const visitor = await keyedHash(secret, 'browser:' + browserId);
-  const event = await keyedHash(secret, 'event:' + browserId + ':' + eventId);
+export async function collect(db, secret, browserId, eventId, now = new Date(), kind = 'open') {
+  if (!['open', 'install', 'standalone'].includes(kind)) throw new Error('invalid event type');
+  // Separate metric namespaces reuse the existing atomic counters and retention.
+  // Installation/standalone events must not affect opens or first-visit dates.
+  const prefix = kind === 'open' ? '' : 'pwa_' + kind + ':';
+  const visitor = await keyedHash(secret, prefix + 'browser:' + browserId);
+  const event = await keyedHash(secret, prefix + 'event:' + browserId + ':' + eventId);
   const stamp = now.toISOString(), day = jstDay(now);
   const q = (sql, ...args) => db.prepare(sql).bind(...args);
   // A transactional batch prevents concurrent/retried requests from double-counting.
@@ -29,7 +33,8 @@ export async function collect(db, secret, browserId, eventId, now = new Date()) 
        SELECT ?, ?, ? FROM events WHERE event_hash = ? AND processed = 0
        ON CONFLICT(visitor_hash) DO UPDATE SET last_seen = MAX(last_seen, excluded.last_seen)`, visitor, day, stamp, event)
   ];
-  for (const [period, start, end] of periods(now)) {
+  for (const [name, start, end] of periods(now)) {
+    const period = prefix + name;
     batch.push(q(`INSERT INTO period_totals(period, start_day, end_day, opens, last_event_at)
       SELECT ?, ?, ?, 1, ? FROM events WHERE event_hash = ? AND processed = 0
       ON CONFLICT(period) DO UPDATE SET opens = opens + 1, last_event_at = MAX(last_event_at, excluded.last_event_at)`,
@@ -49,7 +54,7 @@ export async function prune(db, now = new Date()) {
     db.prepare('DELETE FROM visitors WHERE last_seen < ?').bind(new Date(now.getTime() - 180 * DAY).toISOString())
   ]);
 }
-export async function report(db, startedAt, now = new Date()) {
+export async function report(db, startedAt, now = new Date(), pwaStartedAt = null) {
   const today = jstDay(now);
   const queries = [db.prepare('SELECT * FROM period_totals ORDER BY period')];
   for (const days of [7, 30]) {
@@ -57,17 +62,37 @@ export async function report(db, startedAt, now = new Date()) {
       COUNT(DISTINCT CASE WHEN is_new = 1 THEN visitor_hash END) AS new_browsers
       FROM period_members WHERE period >= ? AND period <= ?`).bind('day:' + addDays(today, 1 - days), 'day:' + today));
   }
+  for (const days of [7, 30]) {
+    queries.push(db.prepare(`SELECT COUNT(DISTINCT visitor_hash) AS standalone_browsers
+      FROM period_members WHERE period >= ? AND period <= ?`).bind(
+      'pwa_standalone:day:' + addDays(today, 1 - days), 'pwa_standalone:day:' + today));
+  }
   const results = await db.batch(queries);
-  return { schema: 1, timezone: 'Asia/Tokyo', generated_at: now.toISOString(), measurement_started_at: startedAt,
+  const totals = new Map(results[0].results.map(row => [row.period, row]));
+  const names = [...new Set(results[0].results.map(row => row.period.replace(/^pwa_(install|standalone):/, '')))];
+  const measured = end => Boolean(pwaStartedAt && end >= jstDay(new Date(pwaStartedAt)));
+  const rows = names.sort().map(period => {
+    const base = totals.get(period), install = totals.get('pwa_install:' + period), standalone = totals.get('pwa_standalone:' + period);
+    const source = base || install || standalone;
+    return { ...(base || { period, start_day: source.start_day, end_day: source.end_day,
+      opens: 0, browsers: 0, new_browsers: 0, returning_browsers: 0, last_event_at: source.last_event_at }),
+      installs: measured(source.end_day) ? (install?.opens || 0) : null,
+      standalone_browsers: measured(source.end_day) ? (standalone?.browsers || 0) : null };
+  });
+  return { schema: 2, timezone: 'Asia/Tokyo', generated_at: now.toISOString(), measurement_started_at: startedAt,
+    pwa_measurement_started_at: pwaStartedAt,
     population: 'JP browsers with cookies available; excludes opt-out, GPC, DNT and offline-only use',
-    metric: 'browser_ids_not_people', periods: results[0].results,
+    metric: 'browser_ids_not_people', periods: rows,
     rolling: [7, 30].map((days, i) => {
       const row = results[i + 1].results[0];
       const start = addDays(today, 1 - days);
       return { days, start_day: start, end_day: today, ...row,
         returning_browsers: row.browsers - row.new_browsers,
-        opens: results[0].results.filter(x => x.period.startsWith('day:') && x.start_day >= start && x.end_day <= today)
-          .reduce((sum, x) => sum + x.opens, 0) };
+        opens: rows.filter(x => x.period.startsWith('day:') && x.start_day >= start && x.end_day <= today)
+          .reduce((sum, x) => sum + x.opens, 0),
+        installs: measured(today) ? rows.filter(x => x.period.startsWith('day:') && x.start_day >= start && x.end_day <= today)
+          .reduce((sum, x) => sum + (x.installs || 0), 0) : null,
+        standalone_browsers: measured(today) ? results[i + 3].results[0].standalone_browsers : null };
     }) };
 }
 function response(body, status = 200, origin = '') {
@@ -85,6 +110,11 @@ function enabled(env) {
 }
 function permitted(request) {
   return request.cf?.country === 'JP' && request.headers.get('Sec-GPC') !== '1' && request.headers.get('DNT') !== '1';
+}
+function pwaStart(env) {
+  const start = Date.parse(env.PWA_MEASUREMENT_STARTED_AT);
+  return Number.isFinite(start) && start >= Date.parse(env.MEASUREMENT_STARTED_AT) && start <= Date.now()
+    ? new Date(start).toISOString() : null;
 }
 async function readSmallJson(request) {
   if (!request.body) throw new Error('invalid');
@@ -108,27 +138,33 @@ export default {
       // Report credentials are never present in the app or query strings.
       if (!(await authorizeReport(request))) return response({ error: 'unauthorized' }, 401);
       if (!enabled(env)) return response({ error: 'not_started' }, 503);
-      try { return response(await report(env.DB, env.MEASUREMENT_STARTED_AT)); }
+      try { return response(await report(env.DB, env.MEASUREMENT_STARTED_AT, new Date(), pwaStart(env))); }
       catch (_) { return response({ error: 'unavailable' }, 503); }
     }
     const origin = request.headers.get('Origin');
     if (!env.ALLOWED_ORIGIN || origin !== env.ALLOWED_ORIGIN) return response({ error: 'forbidden' }, 403);
     if (!['/config', '/collect'].includes(url.pathname)) return response({ error: 'not_found' }, 404, origin);
     if (request.method === 'OPTIONS') return response(null, 204, origin);
-    if (url.pathname === '/config' && request.method === 'GET') return response({ enabled: enabled(env) && permitted(request) }, 200, origin);
+    if (url.pathname === '/config' && request.method === 'GET') return response({
+      enabled: enabled(env) && permitted(request),
+      pwa_enabled: enabled(env) && permitted(request) && Boolean(pwaStart(env)),
+      pwa_measurement_started_at: pwaStart(env)
+    }, 200, origin);
     if (url.pathname !== '/collect' || request.method !== 'POST') return response({ error: 'method' }, 405, origin);
     if (!enabled(env) || !permitted(request)) return response(null, 204, origin);
     if (request.headers.get('Content-Type')?.split(';')[0] !== 'application/json') return response({ error: 'content_type' }, 415, origin);
     let data;
     try {
       data = await readSmallJson(request);
-      if (!data || Object.keys(data).sort().join(',') !== 'browser_id,event_id' ||
+      if (!data || !['browser_id,event_id', 'browser_id,event_id,event_type'].includes(Object.keys(data).sort().join(',')) ||
+          ('event_type' in data && !['open', 'install', 'standalone'].includes(data.event_type)) ||
           !UUID.test(data.browser_id) || !UUID.test(data.event_id)) throw new Error('invalid');
     } catch (_) { return response({ error: 'invalid' }, 400, origin); }
     try {
+      if (data.event_type && data.event_type !== 'open' && !pwaStart(env)) return response({ error: 'pwa_not_started' }, 503, origin);
       const key = await keyedHash(env.HASH_SECRET, 'limit:' + data.browser_id);
       if (!env.RATE_LIMITER || !(await env.RATE_LIMITER.limit({ key })).success) return response({ error: 'rate_limited' }, 429, origin);
-      await collect(env.DB, env.HASH_SECRET, data.browser_id, data.event_id);
+      await collect(env.DB, env.HASH_SECRET, data.browser_id, data.event_id, new Date(), data.event_type || 'open');
       return response(null, 204, origin);
     } catch (_) { return response({ error: 'unavailable' }, 503, origin); }
   },

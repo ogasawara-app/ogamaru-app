@@ -20,7 +20,8 @@ const { chromium } = require('playwright');
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const origin = `http://127.0.0.1:${server.address().port}`;
   const env = { DB: testDatabase(), HASH_SECRET: 'a'.repeat(64), REPORT_TOKEN: 'b'.repeat(64),
-    COLLECTION_ENABLED: 'true', MEASUREMENT_STARTED_AT: '2026-12-01T00:00:00Z', ALLOWED_ORIGIN: origin,
+    COLLECTION_ENABLED: 'true', MEASUREMENT_STARTED_AT: '2026-12-01T00:00:00Z',
+    PWA_MEASUREMENT_STARTED_AT: '2026-12-15T15:00:00Z', ALLOWED_ORIGIN: origin,
     RATE_LIMITER: { async limit() { return { success: true }; } } };
   const channel = process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
   const browser = await chromium.launch({ ...(process.env.OGACALE_BROWSER_EXECUTABLE ? { executablePath: process.env.OGACALE_BROWSER_EXECUTABLE } : channel ? { channel } : {}), headless: true, args: ['--no-sandbox'] });
@@ -33,11 +34,19 @@ const { chromium } = require('playwright');
       await new Promise(resolve => setTimeout(resolve, 25));
     }
   }
-  async function context({ enabled = true, country = 'JP', fail = false, signal = false, dnt = false, blockedCookies = false, configGate = null } = {}) {
+  async function context({ enabled = true, country = 'JP', fail = false, signal = false, dnt = false, blockedCookies = false, configGate = null, display = 'browser', legacyWorker = false } = {}) {
     const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
     if (signal) await c.addInitScript(() => Object.defineProperty(navigator, 'globalPrivacyControl', { get: () => true }));
     if (dnt) await c.addInitScript(() => Object.defineProperty(navigator, 'doNotTrack', { get: () => '1' }));
     if (blockedCookies) await c.addInitScript(() => Object.defineProperty(document, 'cookie', { get: () => '', set: () => {} }));
+    if (display === 'ios') await c.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true }));
+    if (['standalone', 'switchable'].includes(display)) await c.addInitScript(initial => {
+      let installed = initial;
+      const original = window.matchMedia.bind(window), mode = new EventTarget();
+      Object.defineProperty(mode, 'matches', { get: () => installed });
+      window.matchMedia = query => query === '(display-mode: standalone)' ? mode : original(query);
+      window.setTestStandalone = value => { installed = value; mode.dispatchEvent(new Event('change')); };
+    }, display === 'standalone');
     await c.route('**/analytics-config.js', r => r.fulfill({ contentType: 'text/javascript', body: `window.OGACALE_ANALYTICS={endpoint:${JSON.stringify(enabled ? 'https://analytics.test' : '')}};` }));
     await c.route('https://**/*', async r => {
       if (!r.request().url().startsWith('https://analytics.test/')) return r.abort();
@@ -48,6 +57,10 @@ const { chromium } = require('playwright');
         ...(r.request().postData() ? { body: r.request().postData() } : {}) });
       Object.defineProperty(request, 'cf', { value: { country } });
       const response = await worker.fetch(request, env);
+      if (legacyWorker && r.request().url().endsWith('/config')) {
+        const config = await response.json();
+        return r.fulfill({ status: 200, headers: Object.fromEntries(response.headers), body: JSON.stringify({ enabled: config.enabled }) });
+      }
       return r.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
     });
     c.on('page', p => p.on('pageerror', e => errors.push(e.message)));
@@ -132,8 +145,63 @@ const { chromium } = require('playwright');
     assert.equal(count(), beforeDelayed, 'stop while config is in flight prevents late identification');
     assert.equal((await delayed.cookies()).some(x => x.name === 'ogacale_browser_v1'), false);
     await delayed.close();
+
+    const pwaSnapshot = () => report(env.DB, env.MEASUREMENT_STARTED_AT, new Date(), env.PWA_MEASUREMENT_STARTED_AT);
+    const baseline = (await pwaSnapshot()).rolling[0];
+    // Viewing an install prompt or accepting its UI is not an installation event.
+    const installContext = await context({ display: 'switchable' }), installPage = await installContext.newPage();
+    await installPage.goto(url, { waitUntil: 'networkidle' });
+    assert.equal((await pwaSnapshot()).rolling[0].installs, baseline.installs);
+    await installPage.evaluate(() => { window.dispatchEvent(new Event('appinstalled')); window.dispatchEvent(new Event('appinstalled')); });
+    await until(() => env.DB.sqlite.prepare("SELECT SUM(opens) AS n FROM period_totals WHERE period LIKE 'pwa_install:day:%'").get().n === 1);
+    await installPage.waitForLoadState('networkidle');
+    let current = (await pwaSnapshot()).rolling[0];
+    assert.equal(current.opens, baseline.opens + 1, 'install notifications do not inflate page opens');
+    assert.equal(current.installs, 1, 'duplicate notifications in one document count once');
+    assert.equal(current.standalone_browsers, 0, 'installation alone is not standalone use');
+    await installPage.evaluate(() => window.setTestStandalone(true));
+    await installPage.waitForLoadState('networkidle');
+    current = (await pwaSnapshot()).rolling[0];
+    assert.equal(current.standalone_browsers, 1, 'display-mode transition is detected inside the open cooldown');
+    assert.equal(current.opens, baseline.opens + 1);
+    await installContext.close();
+
+    for (const display of ['standalone', 'ios']) {
+      const ctx = await context({ display }), p = await ctx.newPage();
+      const before = (await pwaSnapshot()).rolling[0];
+      await p.goto(url, { waitUntil: 'networkidle' });
+      await p.reload({ waitUntil: 'networkidle' });
+      const after = (await pwaSnapshot()).rolling[0];
+      assert.equal(after.opens, before.opens + 2);
+      assert.equal(after.standalone_browsers, before.standalone_browsers + 1, display + ': repeat launches deduplicate');
+      assert.equal(after.installs, before.installs, 'existing installs are not new installations');
+      await ctx.close();
+    }
+    for (const options of [{ signal: true }, { dnt: true }, { blockedCookies: true }, { country: 'DE' }, { fail: true }]) {
+      const before = count(), ctx = await context({ ...options, display: 'ios' }), p = await ctx.newPage();
+      await p.goto(url, { waitUntil: 'networkidle' });
+      await p.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+      await p.waitForLoadState('networkidle');
+      assert.equal(count(), before, 'PWA collection respects ' + JSON.stringify(options));
+      await ctx.close();
+    }
+    const oldServer = await context({ display: 'ios', legacyWorker: true }), oldPage = await oldServer.newPage();
+    const beforeOld = (await pwaSnapshot()).rolling[0];
+    await oldPage.goto(url, { waitUntil: 'networkidle' });
+    await oldPage.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+    await oldPage.waitForLoadState('networkidle');
+    const afterOld = (await pwaSnapshot()).rolling[0];
+    assert.equal(afterOld.opens, beforeOld.opens + 1);
+    assert.equal(afterOld.installs, beforeOld.installs);
+    assert.equal(afterOld.standalone_browsers, beforeOld.standalone_browsers);
+    await oldServer.close();
+    for (const r of requests.filter(x => x.body)) {
+      const payload = JSON.parse(r.body);
+      assert.deepEqual(Object.keys(payload).sort(), payload.event_type ? ['browser_id', 'event_id', 'event_type'] : ['browser_id', 'event_id']);
+      assert.ok(!r.headers.referer && !r.headers.cookie);
+    }
     assert.deepEqual(errors, []);
-    console.log('Analytics browser integration passed: no consent UI or toggle; same/new browsers; legacy opt-out and cross-tab race; GPC/DNT; cookies blocked; geography; outage; memo isolation.');
+    console.log('Analytics browser integration passed: existing views/privacy; install notification; Android/iOS standalone launches; repeat deduplication; display-mode transition; legacy server; payload isolation.');
   } finally {
     await browser.close();
     await new Promise(resolve => server.close(resolve));
