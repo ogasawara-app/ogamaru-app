@@ -7,12 +7,13 @@ import json
 import os
 import re
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from urllib.request import Request
 from urllib.error import HTTPError
 from urllib.parse import urlparse, parse_qsl, urlencode, urlunparse
 
 COUNTS = ('opens', 'browsers', 'new_browsers', 'returning_browsers')
+PWA_COUNTS = ('installs', 'standalone_browsers')
 
 
 def timestamp(value):
@@ -26,7 +27,12 @@ def validate(report, now=None):
     now = now or datetime.now(timezone.utc)
     fields = {'schema', 'timezone', 'generated_at', 'measurement_started_at',
               'population', 'metric', 'periods', 'rolling'}
-    if not isinstance(report, dict) or set(report) != fields or report['schema'] != 1:
+    if not isinstance(report, dict) or type(report.get('schema')) is not int or report['schema'] not in (1, 2):
+        raise ValueError('unexpected report schema')
+    pwa_fields = set(PWA_COUNTS) if report['schema'] == 2 else set()
+    if report['schema'] == 2:
+        fields.add('pwa_measurement_started_at')
+    if set(report) != fields:
         raise ValueError('unexpected report schema')
     if report['timezone'] != 'Asia/Tokyo' or report['metric'] != 'browser_ids_not_people':
         raise ValueError('unexpected metric')
@@ -36,11 +42,17 @@ def validate(report, now=None):
         raise ValueError('report is stale')
     if timestamp(report['measurement_started_at']) > now:
         raise ValueError('measurement has not started')
+    pwa_day = None
+    if report.get('pwa_measurement_started_at') is not None:
+        pwa_start = timestamp(report['pwa_measurement_started_at'])
+        if not timestamp(report['measurement_started_at']) <= pwa_start <= timestamp(report['generated_at']):
+            raise ValueError('invalid PWA measurement start')
+        pwa_day = pwa_start.astimezone(timezone(timedelta(hours=9))).date().isoformat()
     if not isinstance(report['periods'], list) or not isinstance(report['rolling'], list):
         raise ValueError('invalid period list')
     seen = set()
     for row in report['periods']:
-        if set(row) != {'period', 'start_day', 'end_day', 'last_event_at', *COUNTS}:
+        if set(row) != {'period', 'start_day', 'end_day', 'last_event_at', *COUNTS, *pwa_fields}:
             raise ValueError('unexpected period fields')
         if not re.fullmatch(r'(day|week):\d{4}-\d{2}-\d{2}|month:\d{4}-\d{2}', row['period']):
             raise ValueError('unexpected period')
@@ -49,13 +61,25 @@ def validate(report, now=None):
         seen.add(row['period'])
         timestamp(row['last_event_at'])
         validate_counts(row)
+        validate_pwa_counts(row, pwa_fields, pwa_day)
     if sorted(row['days'] for row in report['rolling']) != [7, 30]:
         raise ValueError('unexpected rolling periods')
     for row in report['rolling']:
-        if set(row) != {'days', 'start_day', 'end_day', *COUNTS}:
+        if set(row) != {'days', 'start_day', 'end_day', *COUNTS, *pwa_fields}:
             raise ValueError('unexpected rolling fields')
         validate_counts(row)
+        validate_pwa_counts(row, pwa_fields, pwa_day)
     return report
+
+
+def validate_pwa_counts(row, fields, start_day):
+    measured = start_day is not None and row['end_day'] >= start_day
+    for key in fields:
+        if measured:
+            if type(row[key]) is not int or row[key] < 0:
+                raise ValueError('invalid PWA count')
+        elif row[key] is not None:
+            raise ValueError('PWA period before measurement must be null')
 
 
 def validate_counts(row):

@@ -57,7 +57,7 @@ ChatGPTは接続済みGitHubから最後のファイルを読む。D1や個別ID
 期限切れ処理はWorker Cron（毎時17分 UTC）。実行障害時は削除が遅れる。
 D1のTime Travel等、提供事業者のバックアップには別の保持期間がある。
 HMACは仮名化であり、法令上の匿名加工情報であるとは扱わない。
-ブラウザから送るJSONは `browser_id` と `event_id` のみ。日時はサーバーで付ける。
+ブラウザから送るJSONは `browser_id` と `event_id`、任意の `event_type` のみ。日時はサーバーで付ける。
 メモ、選択した日付、氏名、メール、URLパラメータ、参照元を本文に含めない。
 `referrerPolicy: no-referrer`、`credentials: omit`。IPやUser-Agentは通信に伴い
 Cloudflareに届くが、このアプリのDBや集計ファイルには保存しない。
@@ -183,3 +183,23 @@ WorkerテストはNode.js 24のSQLiteで本番SQL・トリガー・重複排除�
 - GitHub Pages run `49158137069` 成功。公開HTML v76、計測endpoint、JS、SW v76、manifest一致を確認。
 - 実Workerへconfig 200/enabled=true、preflight 204、不正JSON 400、無認証report 401、別Origin 403を確認。
 - 有効なテスト用ブラウザIDは本番へ送信していない。国内の実利用端末・実機PWAの受信確認は未実施。
+
+## ホーム画面への追加と利用（2026-12-16、v86）
+
+閲覧数と同じ非公開レポートに、次の2項目を日・暦週・暦月・直近7日/30日で併記する。
+
+| 項目 | JSON | 数え方 |
+| --- | --- | --- |
+| 新規追加数（検知分） | `installs` | 対応ブラウザの `appinstalled` 通知を受信した回数。再送は除外する |
+| ホーム画面から使った利用環境数 | `standalone_browsers` | standalone表示またはiOSの `navigator.standalone` で観測したCookie ID数。期間内で重複を除く |
+
+- 追加ボタンのクリック、追加確認の表示、受諾だけを新規追加として送信しない。AndroidのWebAPKでは `appinstalled` がOS側の配置完了より先に通知される場合があるため、「検知分」と表記する。
+- iPhoneは追加通知に対応しないため、新規追加数に含められない。ホーム画面から起動した後の利用環境数には含める。以前から追加済みのアプリを開いても、新規追加数は増やさない。
+- 同じ文書の追加通知は1回。再追加・Cookie削除・別ブラウザ・OSによる保存領域の分離で数字が増える場合がある。人数、現在インストール済みの台数、全ダウンロード数ではない。
+- `schema: 2` と `pwa_measurement_started_at` を追加。新指標の開始前だけの期間は `null`（未計測）。開始をまたぐ週・月・直近期間は開始後の部分集計。旧版のキャッシュが残る端末や未起動の追加済みアプリは計測できない。
+- 回答では閲覧数とこの2項目を一緒に示す。旧 `schema: 1` や新指標の開始時刻が `null` のレポートでは、追加・利用環境数を0としない。更新日時・対象期間は従来どおり日本時間で示す。
+- 受信JSONには任意の `event_type`（`open` / `install` / `standalone`）だけを追加。従来の2フィールドの閲覧送信も受け付ける。国判定、GPC/DNT、既存の停止設定、Cookie拒否、レート制限、本文サイズ制限を継承する。オフライン履歴を保存・再送しない。
+- D1では既存の期間集計・重複排除・保持期限を利用する。新指標は `pwa_install:` / `pwa_standalone:` の名前空間へ分け、閲覧数や初訪問日の判定を変えない。レポートには統合した集計値だけを出す。DB移行や秘密鍵の変更は不要。
+- `/config` の `pwa_enabled` が真のときだけ新イベントを送る。Worker更新後に公開アプリを更新する。exporterはschema 1/2両方を許可し、移行中も集計保存を継続する。
+- 新イベント受信後は旧Workerへ戻すと名前空間を区別できないため、フロントエンドだけ戻すか、新指標の設定を無効にした現行Workerを使う。過去データは消さない。
+- 検証は `node --test analytics/test-*.mjs`、`python -m unittest test_analytics_export.py`、公開リポジトリの `node test_analytics_browser.cjs`。PWA表示モード・追加通知はブラウザ上で模擬し、Android/iPhone実機での追加完了の証明とは区別する。本番に検証用のIDやイベントは送らない。
