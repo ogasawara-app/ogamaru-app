@@ -12,7 +12,8 @@ from urllib.request import Request
 from urllib.error import HTTPError
 from urllib.parse import urlparse, parse_qsl, urlencode, urlunparse
 
-COUNTS = ('opens', 'browsers', 'new_browsers', 'returning_browsers')
+COUNTS = ('opens', 'browsers', 'new_browsers')
+LEGACY_COUNTS = (*COUNTS, 'returning_browsers')
 PWA_COUNTS = ('installs', 'standalone_browsers')
 
 
@@ -27,8 +28,9 @@ def validate(report, now=None):
     now = now or datetime.now(timezone.utc)
     fields = {'schema', 'timezone', 'generated_at', 'measurement_started_at',
               'population', 'metric', 'periods', 'rolling'}
-    if not isinstance(report, dict) or type(report.get('schema')) is not int or report['schema'] not in (1, 2):
+    if not isinstance(report, dict) or type(report.get('schema')) is not int or report['schema'] not in (1, 2, 3):
         raise ValueError('unexpected report schema')
+    counts = COUNTS if report['schema'] == 3 else LEGACY_COUNTS
     pwa_fields = set(PWA_COUNTS) if report['schema'] == 2 else set()
     if report['schema'] == 2:
         fields.add('pwa_measurement_started_at')
@@ -52,7 +54,7 @@ def validate(report, now=None):
         raise ValueError('invalid period list')
     seen = set()
     for row in report['periods']:
-        if set(row) != {'period', 'start_day', 'end_day', 'last_event_at', *COUNTS, *pwa_fields}:
+        if set(row) != {'period', 'start_day', 'end_day', 'last_event_at', *counts, *pwa_fields}:
             raise ValueError('unexpected period fields')
         if not re.fullmatch(r'(day|week):\d{4}-\d{2}-\d{2}|month:\d{4}-\d{2}', row['period']):
             raise ValueError('unexpected period')
@@ -60,16 +62,24 @@ def validate(report, now=None):
             raise ValueError('duplicate period')
         seen.add(row['period'])
         timestamp(row['last_event_at'])
-        validate_counts(row)
+        validate_counts(row, counts)
         validate_pwa_counts(row, pwa_fields, pwa_day)
     if sorted(row['days'] for row in report['rolling']) != [7, 30]:
         raise ValueError('unexpected rolling periods')
     for row in report['rolling']:
-        if set(row) != {'days', 'start_day', 'end_day', *COUNTS, *pwa_fields}:
+        if set(row) != {'days', 'start_day', 'end_day', *counts, *pwa_fields}:
             raise ValueError('unexpected rolling fields')
-        validate_counts(row)
+        validate_counts(row, counts)
         validate_pwa_counts(row, pwa_fields, pwa_day)
-    return report
+    # Accept older deployments during rollout, but persist only the three metrics.
+    result = {key: value for key, value in report.items() if key != 'pwa_measurement_started_at'}
+    result['schema'] = 3
+    for group in ('periods', 'rolling'):
+        result[group] = [{key: value for key, value in row.items()
+                          if key not in (*PWA_COUNTS, 'returning_browsers')}
+                         for row in report[group]
+                         if not (report['schema'] == 2 and group == 'periods' and row['opens'] == 0)]
+    return result
 
 
 def validate_pwa_counts(row, fields, start_day):
@@ -82,16 +92,18 @@ def validate_pwa_counts(row, fields, start_day):
             raise ValueError('PWA period before measurement must be null')
 
 
-def validate_counts(row):
+def validate_counts(row, counts=COUNTS):
     for key in ('start_day', 'end_day'):
         if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', row[key]):
             raise ValueError('invalid day')
         datetime.strptime(row[key], '%Y-%m-%d')
     if row['start_day'] > row['end_day']:
         raise ValueError('reversed period')
-    if any(type(row[key]) is not int or row[key] < 0 for key in COUNTS):
+    if any(type(row[key]) is not int or row[key] < 0 for key in counts):
         raise ValueError('invalid count')
-    if row['browsers'] != row['new_browsers'] + row['returning_browsers'] or row['opens'] < row['browsers']:
+    if row['opens'] < row['browsers'] or row['browsers'] < row['new_browsers']:
+        raise ValueError('inconsistent counts')
+    if 'returning_browsers' in counts and row['browsers'] != row['new_browsers'] + row['returning_browsers']:
         raise ValueError('inconsistent counts')
 
 

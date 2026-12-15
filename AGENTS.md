@@ -31,3 +31,8 @@
 - 編集前に `docs/MAINTENANCE.md` のうち、今回の変更に関係する仕様・確認手順を参照する。
 - 既存テストのまとめ実行は `bash scripts/check.sh [frontend|backend|browser|full|all]`。
 - 公開完了はマージと区別し、Pages成功と公開版への反映を確認する。アプリ番号の照合は `python scripts/check_published.py` を利用できる。
+
+## 利用状況の確認
+
+- 非公開 `ogasawara-app/ogacale-analytics` の最新レポートを読み、対象期間と集計日時を日本時間で示す。
+- 報告項目は「閲覧数（opens）」「利用ブラウザ数（browsers）」「新規利用ブラウザ数（new_browsers）」の3項目。新規は利用ブラウザ数の内数。ホーム画面への追加・起動の別計測は廃止し、再導入しない。

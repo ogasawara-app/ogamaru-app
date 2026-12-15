@@ -21,7 +21,7 @@ const { chromium } = require('playwright');
   const origin = `http://127.0.0.1:${server.address().port}`;
   const env = { DB: testDatabase(), HASH_SECRET: 'a'.repeat(64), REPORT_TOKEN: 'b'.repeat(64),
     COLLECTION_ENABLED: 'true', MEASUREMENT_STARTED_AT: '2026-12-01T00:00:00Z',
-    PWA_MEASUREMENT_STARTED_AT: '2026-12-15T15:00:00Z', ALLOWED_ORIGIN: origin,
+    ALLOWED_ORIGIN: origin,
     RATE_LIMITER: { async limit() { return { success: true }; } } };
   const channel = process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
   const browser = await chromium.launch({ ...(process.env.OGACALE_BROWSER_EXECUTABLE ? { executablePath: process.env.OGACALE_BROWSER_EXECUTABLE } : channel ? { channel } : {}), headless: true, args: ['--no-sandbox'] });
@@ -59,7 +59,7 @@ const { chromium } = require('playwright');
       const response = await worker.fetch(request, env);
       if (legacyWorker && r.request().url().endsWith('/config')) {
         const config = await response.json();
-        return r.fulfill({ status: 200, headers: Object.fromEntries(response.headers), body: JSON.stringify({ enabled: config.enabled }) });
+        return r.fulfill({ status: 200, headers: Object.fromEntries(response.headers), body: JSON.stringify({ enabled: config.enabled, pwa_enabled: true }) });
       }
       return r.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
     });
@@ -146,62 +146,34 @@ const { chromium } = require('playwright');
     assert.equal((await delayed.cookies()).some(x => x.name === 'ogacale_browser_v1'), false);
     await delayed.close();
 
-    const pwaSnapshot = () => report(env.DB, env.MEASUREMENT_STARTED_AT, new Date(), env.PWA_MEASUREMENT_STARTED_AT);
-    const baseline = (await pwaSnapshot()).rolling[0];
-    // Viewing an install prompt or accepting its UI is not an installation event.
-    const installContext = await context({ display: 'switchable' }), installPage = await installContext.newPage();
-    await installPage.goto(url, { waitUntil: 'networkidle' });
-    assert.equal((await pwaSnapshot()).rolling[0].installs, baseline.installs);
-    await installPage.evaluate(() => { window.dispatchEvent(new Event('appinstalled')); window.dispatchEvent(new Event('appinstalled')); });
-    await until(() => env.DB.sqlite.prepare("SELECT SUM(opens) AS n FROM period_totals WHERE period LIKE 'pwa_install:day:%'").get().n === 1);
-    await installPage.waitForLoadState('networkidle');
-    let current = (await pwaSnapshot()).rolling[0];
-    assert.equal(current.opens, baseline.opens + 1, 'install notifications do not inflate page opens');
-    assert.equal(current.installs, 1, 'duplicate notifications in one document count once');
-    assert.equal(current.standalone_browsers, 0, 'installation alone is not standalone use');
-    await installPage.evaluate(() => window.setTestStandalone(true));
-    await until(() => env.DB.sqlite.prepare("SELECT SUM(browsers) AS n FROM period_totals WHERE period LIKE 'pwa_standalone:day:%'").get().n === 1);
-    current = (await pwaSnapshot()).rolling[0];
-    assert.equal(current.standalone_browsers, 1, 'display-mode transition is detected inside the open cooldown');
-    assert.equal(current.opens, baseline.opens + 1);
-    await installContext.close();
-
-    for (const display of ['standalone', 'ios']) {
-      const ctx = await context({ display }), p = await ctx.newPage();
-      const before = (await pwaSnapshot()).rolling[0];
+    // All launch modes use the same three browser metrics; no PWA telemetry is sent.
+    for (const display of ['switchable', 'standalone', 'ios']) {
+      const ctx = await context({ display, legacyWorker: true }), p = await ctx.newPage();
+      const before = (await report(env.DB, env.MEASUREMENT_STARTED_AT)).rolling[0];
       await p.goto(url, { waitUntil: 'networkidle' });
+      const afterOpen = requests.length;
+      await p.evaluate(() => {
+        window.dispatchEvent(new Event('appinstalled'));
+        if (window.setTestStandalone) window.setTestStandalone(true);
+      });
+      await p.waitForTimeout(200);
+      assert.equal(requests.length, afterOpen, 'install/mode changes cause no analytics requests, even with an old server');
       await p.reload({ waitUntil: 'networkidle' });
-      const after = (await pwaSnapshot()).rolling[0];
+      const snapshot = await report(env.DB, env.MEASUREMENT_STARTED_AT), after = snapshot.rolling[0];
       assert.equal(after.opens, before.opens + 2);
-      assert.equal(after.standalone_browsers, before.standalone_browsers + 1, display + ': repeat launches deduplicate');
-      assert.equal(after.installs, before.installs, 'existing installs are not new installations');
+      assert.equal(after.browsers, before.browsers + 1);
+      assert.equal(after.new_browsers, before.new_browsers + 1);
+      assert.equal(snapshot.schema, 3);
+      assert.deepEqual(Object.keys(after).sort(), ['browsers', 'days', 'end_day', 'new_browsers', 'opens', 'start_day']);
       await ctx.close();
     }
-    for (const options of [{ signal: true }, { dnt: true }, { blockedCookies: true }, { country: 'DE' }, { fail: true }]) {
-      const before = count(), ctx = await context({ ...options, display: 'ios' }), p = await ctx.newPage();
-      await p.goto(url, { waitUntil: 'networkidle' });
-      await p.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
-      await p.waitForLoadState('networkidle');
-      assert.equal(count(), before, 'PWA collection respects ' + JSON.stringify(options));
-      await ctx.close();
-    }
-    const oldServer = await context({ display: 'ios', legacyWorker: true }), oldPage = await oldServer.newPage();
-    const beforeOld = (await pwaSnapshot()).rolling[0];
-    await oldPage.goto(url, { waitUntil: 'networkidle' });
-    await oldPage.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
-    await oldPage.waitForLoadState('networkidle');
-    const afterOld = (await pwaSnapshot()).rolling[0];
-    assert.equal(afterOld.opens, beforeOld.opens + 1);
-    assert.equal(afterOld.installs, beforeOld.installs);
-    assert.equal(afterOld.standalone_browsers, beforeOld.standalone_browsers);
-    await oldServer.close();
+    assert.equal(env.DB.sqlite.prepare("SELECT COUNT(*) AS n FROM period_totals WHERE period LIKE 'pwa_%'").get().n, 0);
     for (const r of requests.filter(x => x.body)) {
-      const payload = JSON.parse(r.body);
-      assert.deepEqual(Object.keys(payload).sort(), payload.event_type ? ['browser_id', 'event_id', 'event_type'] : ['browser_id', 'event_id']);
+      assert.deepEqual(Object.keys(JSON.parse(r.body)).sort(), ['browser_id', 'event_id']);
       assert.ok(!r.headers.referer && !r.headers.cookie);
     }
     assert.deepEqual(errors, []);
-    console.log('Analytics browser integration passed: existing views/privacy; install notification; Android/iOS standalone launches; repeat deduplication; display-mode transition; legacy server; payload isolation.');
+    console.log('Analytics browser integration passed: three browser metrics; no install/mode telemetry; Android/iOS ordinary opens; existing privacy and memo isolation.');
   } finally {
     await browser.close();
     await new Promise(resolve => server.close(resolve));
