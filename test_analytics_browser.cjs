@@ -160,7 +160,7 @@ const { chromium } = require('playwright');
     assert.equal(current.installs, 1, 'duplicate notifications in one document count once');
     assert.equal(current.standalone_browsers, 0, 'installation alone is not standalone use');
     await installPage.evaluate(() => window.setTestStandalone(true));
-    await installPage.waitForLoadState('networkidle');
+    await until(() => env.DB.sqlite.prepare("SELECT SUM(browsers) AS n FROM period_totals WHERE period LIKE 'pwa_standalone:day:%'").get().n === 1);
     current = (await pwaSnapshot()).rolling[0];
     assert.equal(current.standalone_browsers, 1, 'display-mode transition is detected inside the open cooldown');
     assert.equal(current.opens, baseline.opens + 1);
