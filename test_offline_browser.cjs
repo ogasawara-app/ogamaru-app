@@ -222,14 +222,23 @@ async function main(){
     for(const p of [before,after])await p.setViewportSize({width,height:844});
     for(const tab of ['home','calendar','hahajima']){
       for(const p of [before,after])await p.evaluate(async tab=>{switchTab(tab);await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));},tab);
-      // v89 replaces the center card. Inspect the real screenshots, then compare
-      // the remaining UI pixel-for-pixel. The new card has its own voyage tests.
+      // v89 changes the central card and rearranges the controls below the timeline.
+      // Retain full captures and compare the unchanged header and side cards.
       if(tab==='home' && originalCache==='ogamaru-app-v88' && await after.locator('meta[name="ogacale-release"]').getAttribute('content')==='89'){
         await capture(before,`before-${width}-home`);
         await capture(after,`after-${width}-home`);
         const style='#nextEventBox > * { visibility:hidden !important } #nextEventBox { height:232px; }';
-        const rest=await Promise.all([before,after].map(p=>p.screenshot({style,animations:'disabled'})));
-        if(!rest[0].equals(rest[1]))visualIssues.push(`Appearance changed outside center card: ${width}px`);
+        const rest=await Promise.all([before,after].map(async p=>{
+          const mask=await p.addStyleTag({content:style});
+          try {
+            const height=await p.locator('#homeTimelineCard').evaluate(el=>Math.ceil(el.getBoundingClientRect().bottom));
+            return await p.screenshot({clip:{x:0,y:0,width,height},animations:'disabled'});
+          } finally {await mask.evaluate(el=>el.remove());}
+        }));
+        if(!rest[0].equals(rest[1]))visualIssues.push(`Header or timeline changed: ${width}px`);
+        for(const selector of ['.nav-btn','#syncWarningNote','#homeStartupSettings .start-tab-btn']){
+          assert.deepEqual(await after.locator(selector).allTextContents(),await before.locator(selector).allTextContents());
+        }
         continue;
       }
       const a=await capture(before,`before-${width}-${tab}`),b=await capture(after,`after-${width}-${tab}`);

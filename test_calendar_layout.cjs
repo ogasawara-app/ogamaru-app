@@ -33,9 +33,17 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
     assert.ok(await mp.locator('#infoModal').isVisible());
     assert.ok(!(await mp.locator('#infoModal').innerText()).includes('過去データ'));
     await mp.locator('#closeInfoModalBtn').click();
+    await mp.evaluate(()=>document.fonts.ready);
+    assert.ok(await mp.evaluate(()=>{
+      const rect=id=>document.getElementById(id).getBoundingClientRect();
+      const nav=rect('screenNav'),time=rect('syncWarningNote'),settings=rect('homeStartupSettings');
+      return rect('homeTimelineCard').bottom<=nav.top && nav.bottom<=time.top &&
+        time.bottom<=settings.top && settings.bottom<=innerHeight && settings.bottom>=innerHeight-24;
+    }),'Home: date, navigation, timestamp, then startup settings at bottom');
+    await mp.locator('#homeStartupSettings [data-start-tab="hahajima"]').click();
+    assert.deepEqual(await mp.evaluate(()=>[state.tab,getStartTab()]),['home','hahajima']);
     await mp.evaluate(()=>{
       sessionStorage.setItem(APP_RESUME_KEY,JSON.stringify({at:Date.now(),release:currentAppRelease(),view:{tab:'changes'}}));
-      saveStartTab('hahajima');
     });
     await mp.reload({waitUntil:'domcontentloaded'});
     assert.equal(await mp.evaluate(()=>state.tab),'hahajima');
@@ -43,6 +51,9 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       await mp.locator('[data-tab="'+tab+'"]').click();
       assert.equal(await mp.evaluate(()=>state.tab),tab);
       assert.ok(await mp.locator('#view-'+tab).isVisible());
+      assert.equal(await mp.locator('#homeStartupSettings').isVisible(),tab==='home');
+      assert.equal(await mp.locator('#homeActions > #screenNav').count(),tab==='home'?1:0);
+      assert.equal(await mp.locator('.nav-btn').count(),3);
     }
     assert.deepEqual(minimalErrors,[]);
     await mc.close();

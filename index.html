@@ -107,7 +107,22 @@
     #prevTypeBadge, #afterTypeBadge { padding-left: 6px; padding-right: 6px; }
     #prevTime, #afterTimeNormal { font-size: 15px; }
     #syncWarningNote { font-size: 12px; }
-    #homeStartupSettings { font-size: 13px; gap: 8px; }
+    #screenNav, #homeStartupSettings { width: calc(100% - 1.5rem); margin-bottom: max(.75rem, env(safe-area-inset-bottom)); }
+    #homeActions > #screenNav { width: 100%; max-width: none; margin: 0 auto 12px; box-shadow: 0 2px 6px #073b5c0d; }
+    #homeStartupSettings[hidden] { display: none; }
+    #homeStartupSettings { font-size: 13px; gap: 6px 12px; padding: 8px 10px; background: white; border: 1px solid #e2e8f0; border-radius: 16px; }
+    @media (max-height: 700px) {
+      #view-home:not(.hidden) { gap: 12px; }
+      #homeTimelineCard { padding-block: 16px; }
+      #homeTodayGroup { gap: 8px; margin-bottom: 16px; }
+      #homeActions > #screenNav { margin-bottom: 8px; }
+      #homeActions > #screenNav > div { padding-block: 7px; }
+    }
+    @media (max-height: 600px) {
+      #view-home:not(.hidden) { gap: 8px; }
+      #homeTimelineCard { padding-block: 10px; }
+      #homeTodayGroup { margin-bottom: 10px; }
+    }
     #homeStartupSettings .start-tab-btn { font-size: 13px; min-height: 36px; padding: 6px 10px; }
     #homeInstallBtn { font-size: 13px; min-height: 44px; padding: 10px 16px; }
     #view-home #operationStatusBox { padding-top: 14px; padding-bottom: 14px; }
@@ -384,6 +399,12 @@
 
       </div>
 
+      <div id="homeActions">
+        <div class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px]">
+          <span id="syncWarningNote" class="text-slate-500" role="status" aria-live="polite">最終更新：—</span>
+        </div>
+      </div>
+
       <!-- Unified Operation Status & Change Summary Card -->
       <div id="operationStatusBox" class="hidden rounded-2xl bg-emerald-50/90 border border-emerald-300/90 px-4 py-3 shadow-xs space-y-2">
         <!-- Ogasawara Maru Row -->
@@ -414,19 +435,6 @@
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px]">
-        <span id="syncWarningNote" class="text-slate-500" role="status" aria-live="polite">最終更新：—</span>
-      </div>
-      <div id="homeStartupSettings" class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs font-semibold text-slate-600 pt-1" role="group" aria-label="起動時の初期表示画面">
-        <span>起動時の初期表示画面：</span>
-        <div class="inline-flex flex-wrap justify-center gap-1">
-          <button type="button" data-start-tab="home" data-start-style="compact" class="start-tab-btn px-2 py-1.5 rounded-md border text-xs font-semibold">ホーム</button>
-          <button type="button" data-start-tab="calendar" data-start-style="compact" class="start-tab-btn px-2 py-1.5 rounded-md border text-xs font-semibold">カレンダー</button>
-          <button type="button" data-start-tab="hahajima" data-start-style="compact" class="start-tab-btn px-2 py-1.5 rounded-md border text-xs font-semibold">はは丸</button>
-        </div>
-      </div>
-
-      
     </section>
 
     <!-- ==================== CALENDAR VIEW ==================== -->
@@ -659,8 +667,17 @@
     最新の公式データを確認しました
   </div>
 
-  <!-- Bottom Navigation Bar -->
-  <nav class="shrink-0 max-w-xl mx-auto mt-1 bg-white/95 backdrop-blur border border-slate-200/90 rounded-2xl shadow-xl z-40" style="width:calc(100% - 1.5rem);margin-bottom:0.75rem">
+  <!-- The home screen uses this bottom slot for the startup preference. -->
+  <div id="homeStartupSettings" hidden class="shrink-0 max-w-xl mx-auto flex flex-wrap items-center justify-center text-xs font-semibold text-slate-600" role="group" aria-label="起動時の初期表示画面">
+    <span>起動時の初期表示画面</span>
+    <div class="inline-flex flex-wrap justify-center gap-1">
+      <button type="button" data-start-tab="home" data-start-style="compact" class="start-tab-btn px-2 py-1.5 rounded-md border text-xs font-semibold">ホーム</button>
+      <button type="button" data-start-tab="calendar" data-start-style="compact" class="start-tab-btn px-2 py-1.5 rounded-md border text-xs font-semibold">カレンダー</button>
+      <button type="button" data-start-tab="hahajima" data-start-style="compact" class="start-tab-btn px-2 py-1.5 rounded-md border text-xs font-semibold">はは丸</button>
+    </div>
+  </div>
+
+  <nav class="shrink-0 max-w-xl mx-auto mt-1 bg-white/95 backdrop-blur border border-slate-200/90 rounded-2xl shadow-xl z-40" id="screenNav" aria-label="画面切り替え">
     <div class="grid grid-cols-3 py-3">
       <button type="button" data-tab="home" class="nav-btn tab-active flex flex-col items-center justify-center gap-1.5 text-sm sm:text-base font-extrabold py-0.5">
         <i data-lucide="home" class="w-6 h-6"></i>
@@ -1973,6 +1990,13 @@
       if (!TAB_ORDER.includes(tabName)) tabName = 'home';
       if(tabName!=='home')stopHomeShip();
       state.tab = tabName;
+      // Reuse the same buttons, handlers and selected state in both positions.
+      const nav=document.getElementById('screenNav');
+      const settings=document.getElementById('homeStartupSettings');
+      const homeActions=document.getElementById('homeActions');
+      settings.hidden=tabName!=='home';
+      if(tabName==='home' && nav.parentElement!==homeActions)homeActions.prepend(nav);
+      if(tabName!=='home' && nav.parentElement===homeActions)settings.after(nav);
       updateCalendarLayout();
       TAB_ORDER.forEach(t => {
         document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tabName);
