@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="89" />
+  <meta name="ogacale-release" content="90" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -66,12 +66,13 @@
     /* Give the home timeline a little more room without affecting calendars. */
     #view-home:not(.hidden) { display: flex; flex-direction: column; gap: clamp(16px, 2.5dvh, 24px); }
     #view-home > * { margin-top: 0 !important; margin-bottom: 0 !important; }
-    #homeTimelineCard { padding-top: clamp(20px, 4dvh, 36px); padding-bottom: clamp(24px, 4.5dvh, 42px); }
-    #homeTodayGroup { gap: 12px; margin-bottom: clamp(24px, 4dvh, 36px); }
+    #homeTimelineCard { padding-top: clamp(34px, 5.6dvh, 52px); padding-bottom: clamp(42px, 7dvh, 66px); }
+    #homeTodayGroup { gap: 12px; margin-bottom: clamp(36px, 5.8dvh, 54px); }
     #homeTodayReset { font-size: clamp(18px, 5vw, 22px); line-height: 1.4; }
     #shipStatusBadge { font-size: clamp(14px, 4.1vw, 17px); padding-top: 9px; padding-bottom: 9px; }
-    #prevEventBox, #afterEventBox { min-height: clamp(112px, 20dvh, 168px); padding-top: 12px; padding-bottom: 12px; }
-    #nextEventBox { min-width: 0; container-type: inline-size; min-height: clamp(156px, 27dvh, 232px); padding: 20px 10px; }
+    #homeTimelineCard > .grid { grid-template-columns: 1fr 2.38fr 1fr; gap: clamp(6px, 2vw, 12px); }
+    #prevEventBox, #afterEventBox { min-height: clamp(110px, 16dvh, 137px); padding: 12px 1px; }
+    #nextEventBox { min-width: 0; container-type: inline-size; min-height: clamp(222px, 29.5dvh, 258px); padding: 20px 10px; }
     .focus-port .stack { fill:#ffab12; }
     .focus-port.outbound .stack { fill:#ffe08b; }
     .focus-port.outbound .sea { stroke:#ffdfa3; }
@@ -88,7 +89,7 @@
     #nextEventBox.tomorrow .homeEventHeading #nextEventLabel,
     #nextEventBox.tomorrow #nextTypeBadge { font-size: clamp(23px,7.25vw,30px); line-height:1.18; font-weight:800; }
     #nextEventBox.tomorrow .homeEventHeading { margin-bottom:10px; }
-    #nextEventBox.tomorrow #nextDate { font-size: clamp(19px,5.85vw,25px); }
+    #nextEventBox.tomorrow #nextDate { font-size: clamp(20px,6.3vw,27px); }
     #nextEventBox.tomorrow #nextWeekday { margin-top:3px; font-size: clamp(14px,4.1vw,18px); }
     #nextEventBox.tomorrow #nextTypeBadge { margin:7px 0 0; padding:3px 12px; }
     #nextEventBox.tomorrow #portTime { margin-top:9px; font-size: clamp(16px,4.9vw,21px); }
@@ -97,23 +98,27 @@
     #nextEventBox [hidden] { display:none!important; }
     @media (max-width:349px) { #nextEventBox .homeEventHeading { gap:4px; } }
     /* Size for six-character dates using the card's content width, including fallback fonts. */
-    #nextDate { font-size: min(8.5vw, 54px); }
+    #nextDate { font-size: min(8.5vw, 56px); }
     @supports (font-size: 1cqi) {
-      #nextDate { font-size: min(23cqi, 54px); }
+      #nextDate { font-size: min(23cqi, 56px); }
     }
     #nextWeekday { margin-top: 4px; font-size: clamp(19px, 5.5vw, 25px); }
     #nextCountdown { font-size: clamp(13px, 4.2vw, 18px); margin-top: 4px; line-height: 1.4; }
-    #prevDate, #afterDate { font-size: clamp(14px, 4.3vw, 20px); white-space: nowrap; }
-    #prevTypeBadge, #afterTypeBadge { padding-left: 6px; padding-right: 6px; }
-    #prevTime, #afterTimeNormal { font-size: 15px; }
+    #prevDate, #afterDate { font-size: clamp(10.5px, 3.225vw, 15px); white-space: nowrap; }
+    #prevWeekday, #afterWeekday, #prevTime, #afterTimeNormal { font-size: 12px; }
+    #prevTypeBadge, #afterTypeBadge { padding-inline: 6px; font-size: 12px; line-height: 1.45; }
+    #prevTime, #afterTimeNormal, #afterTimeContainer { line-height: 20px; }
     #syncWarningNote { font-size: 12px; }
     #screenNav, #homeStartupSettings { width: calc(100% - 1.5rem); margin-bottom: max(.75rem, env(safe-area-inset-bottom)); }
     #homeActions > #screenNav { width: 100%; max-width: none; margin: 0 auto 12px; box-shadow: 0 2px 6px #073b5c0d; }
     #homeStartupSettings[hidden] { display: none; }
-    #homeStartupSettings { font-size: 13px; gap: 6px 12px; padding: 8px 10px; background: white; border: 1px solid #e2e8f0; border-radius: 16px; }
+    #homeStartupSettings { font-size: 11px; font-weight: 400; color: #67768b; gap: 0 8px; }
+    #homeStartupSettings .start-tab-btn { font-size: 11px; font-weight: 500; color: #64748b; padding: 7px 8px; min-height: 38px; }
+    #homeStartupSettings .start-tab-btn[aria-pressed="true"] { font-weight: 700; color: #52657d; text-decoration: underline; text-underline-offset: 4px; }
     @media (max-height: 700px) {
       #view-home:not(.hidden) { gap: 12px; }
       #homeTimelineCard { padding-block: 16px; }
+      #nextEventBox { min-height: clamp(156px, 27dvh, 232px); }
       #homeTodayGroup { gap: 8px; margin-bottom: 16px; }
       #homeActions > #screenNav { margin-bottom: 8px; }
       #homeActions > #screenNav > div { padding-block: 7px; }
@@ -123,12 +128,14 @@
       #homeTimelineCard { padding-block: 10px; }
       #homeTodayGroup { margin-bottom: 10px; }
     }
-    #homeStartupSettings .start-tab-btn { font-size: 13px; min-height: 36px; padding: 6px 10px; }
     #homeInstallBtn { font-size: 13px; min-height: 44px; padding: 10px 16px; }
     #view-home #operationStatusBox { padding-top: 14px; padding-bottom: 14px; }
     @media (max-width: 360px) {
       #homeTimelineCard { padding-left: 8px; padding-right: 8px; }
-      #homeStartupSettings .start-tab-btn { padding-left: 7px; padding-right: 7px; }
+    }
+    @media (max-width: 350px) {
+      #homeStartupSettings { gap: 0 3px; }
+      #homeStartupSettings .start-tab-btn { padding-inline: 5px; }
     }
     /* Calendar mode fits the available viewport; retain overflow only when
        minimum readable content cannot fit (keyboard, zoom, very small screens). */
@@ -342,10 +349,10 @@
         </div>
 
         <!-- 3-Column Timeline: Prev (Small) | Next (Large) | After Next (Small) -->
-        <div class="grid grid-cols-12 items-center gap-1 sm:gap-3 text-center">
+        <div class="grid items-center text-center">
 
           <!-- Left: Previous Event -->
-          <button type="button" id="prevEventBox" class="col-span-3 focus-visible:ring-2 focus-visible:ring-sky-600 min-w-0 flex flex-col items-center justify-center px-1 py-2 rounded-2xl bg-slate-50/80 border border-slate-100">
+          <button type="button" id="prevEventBox" class="focus-visible:ring-2 focus-visible:ring-sky-600 min-w-0 flex flex-col items-center justify-center px-1 py-2 rounded-2xl bg-slate-50/80 border border-slate-100">
             
             <span id="prevDate" class="text-base sm:text-lg font-bold text-slate-700 leading-tight">11月23日</span>
             <span id="prevWeekday" class="text-sm text-slate-500">(月)</span>
@@ -354,7 +361,7 @@
           </button>
 
           <!-- Center: Next Event (MAIN FOCUS) -->
-          <div id="nextEventBox" class="col-span-6 flex flex-col items-center justify-center px-2 py-4 rounded-2xl bg-gradient-to-b from-sky-50/70 to-white border-2 border-sky-200 shadow-sm relative">
+          <div id="nextEventBox" class="flex flex-col items-center justify-center px-2 py-4 rounded-2xl bg-gradient-to-b from-sky-50/70 to-white border-2 border-sky-200 shadow-sm relative">
             <div class="homeEventHeading" id="homeEventHeading">
               <span id="nextEventLabel">次回</span>
               <span id="portTime" hidden></span>
@@ -383,7 +390,7 @@
           </div>
 
           <!-- Right: Event After Next -->
-          <button type="button" id="afterEventBox" class="col-span-3 focus-visible:ring-2 focus-visible:ring-sky-600 min-w-0 flex flex-col items-center justify-center px-1 py-2 rounded-2xl bg-slate-50/80 border border-slate-100">
+          <button type="button" id="afterEventBox" class="focus-visible:ring-2 focus-visible:ring-sky-600 min-w-0 flex flex-col items-center justify-center px-1 py-2 rounded-2xl bg-slate-50/80 border border-slate-100">
             
             <span id="afterDate" class="text-base sm:text-lg font-bold text-slate-700 leading-tight">12月1日</span>
             <span id="afterWeekday" class="text-sm text-slate-500">(火)</span>
@@ -668,12 +675,12 @@
   </div>
 
   <!-- The home screen uses this bottom slot for the startup preference. -->
-  <div id="homeStartupSettings" hidden class="shrink-0 max-w-xl mx-auto flex flex-wrap items-center justify-center text-xs font-semibold text-slate-600" role="group" aria-label="起動時の初期表示画面">
+  <div id="homeStartupSettings" hidden class="shrink-0 max-w-xl mx-auto flex flex-wrap items-center justify-center" role="group" aria-label="起動時の初期表示画面">
     <span>起動時の初期表示画面</span>
-    <div class="inline-flex flex-wrap justify-center gap-1">
-      <button type="button" data-start-tab="home" data-start-style="compact" class="start-tab-btn px-2 py-1.5 rounded-md border text-xs font-semibold">ホーム</button>
-      <button type="button" data-start-tab="calendar" data-start-style="compact" class="start-tab-btn px-2 py-1.5 rounded-md border text-xs font-semibold">カレンダー</button>
-      <button type="button" data-start-tab="hahajima" data-start-style="compact" class="start-tab-btn px-2 py-1.5 rounded-md border text-xs font-semibold">はは丸</button>
+    <div class="inline-flex flex-wrap justify-center">
+      <button type="button" data-start-tab="home" data-start-style="compact" class="start-tab-btn">ホーム</button>
+      <button type="button" data-start-tab="calendar" data-start-style="compact" class="start-tab-btn">カレンダー</button>
+      <button type="button" data-start-tab="hahajima" data-start-style="compact" class="start-tab-btn">はは丸</button>
     </div>
   </div>
 
@@ -2214,9 +2221,7 @@
       document.querySelectorAll('.start-tab-btn').forEach(btn => {
         const selected = btn.dataset.startTab === currentStart;
         btn.setAttribute('aria-pressed',String(selected));
-        if (btn.dataset.startStyle === 'compact') {
-          btn.className = 'start-tab-btn px-2 py-1.5 rounded-md border text-xs transition ' + (selected ? 'font-bold border-slate-400 bg-slate-100 text-slate-800' : 'font-semibold border-slate-200 text-slate-600 hover:bg-slate-100');
-        } else {
+        if (btn.dataset.startStyle !== 'compact') {
           btn.className = selected
             ? 'start-tab-btn px-2 py-2 rounded-xl text-xs font-extrabold border-2 border-sky-600 bg-sky-600 text-white transition text-center shadow-xs'
             : 'start-tab-btn px-2 py-2 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition text-center';

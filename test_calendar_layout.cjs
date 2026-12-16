@@ -40,7 +40,11 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       return rect('homeTimelineCard').bottom<=nav.top && nav.bottom<=time.top &&
         time.bottom<=settings.top && settings.bottom<=innerHeight && settings.bottom>=innerHeight-24;
     }),'Home: date, navigation, timestamp, then startup settings at bottom');
+    const selectedStartup=()=>mp.locator('#homeStartupSettings .start-tab-btn').evaluateAll(buttons=>
+      buttons.filter(b=>getComputedStyle(b).textDecorationLine==='underline').map(b=>b.dataset.startTab));
+    assert.deepEqual(await selectedStartup(),['calendar']);
     await mp.locator('#homeStartupSettings [data-start-tab="hahajima"]').click();
+    assert.deepEqual(await selectedStartup(),['hahajima']);
     assert.deepEqual(await mp.evaluate(()=>[state.tab,getStartTab()]),['home','hahajima']);
     await mp.evaluate(()=>{
       sessionStorage.setItem(APP_RESUME_KEY,JSON.stringify({at:Date.now(),release:currentAppRelease(),view:{tab:'changes'}}));
@@ -54,6 +58,7 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       assert.equal(await mp.locator('#homeStartupSettings').isVisible(),tab==='home');
       assert.equal(await mp.locator('#homeActions > #screenNav').count(),tab==='home'?1:0);
       assert.equal(await mp.locator('.nav-btn').count(),3);
+      if(tab==='home')assert.deepEqual(await selectedStartup(),['hahajima']);
     }
     assert.deepEqual(minimalErrors,[]);
     await mc.close();
@@ -407,9 +412,10 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
         const right=document.getElementById('afterEventBox');
         return {cardHeight:card.getBoundingClientRect().height,centerHeight:center.getBoundingClientRect().height,sideHeight:left.getBoundingClientRect().height,cardWidth:card.clientWidth,cardScrollWidth:card.scrollWidth,sideWidth:right.clientWidth,sideScrollWidth:right.scrollWidth,dateSize:parseFloat(getComputedStyle(document.getElementById('nextDate')).fontSize)};
       });
-      assert.ok(timelineDimensions.cardHeight>=300,JSON.stringify(timelineDimensions));
-      assert.ok(timelineDimensions.centerHeight>=180&&timelineDimensions.sideHeight>=130,JSON.stringify(timelineDimensions));
-      assert.ok(timelineDimensions.dateSize>=20&&timelineDimensions.dateSize<=54,JSON.stringify(timelineDimensions));
+      assert.ok(timelineDimensions.cardHeight>=420,JSON.stringify(timelineDimensions));
+      const sideHeight=Math.min(137,Math.max(110,height*.16));
+      assert.ok(timelineDimensions.centerHeight>=222 && Math.abs(timelineDimensions.sideHeight-sideHeight)<1,JSON.stringify(timelineDimensions));
+      assert.ok(timelineDimensions.dateSize>=20&&timelineDimensions.dateSize<=56,JSON.stringify(timelineDimensions));
       assert.ok(timelineDimensions.cardScrollWidth<=timelineDimensions.cardWidth+2,JSON.stringify(timelineDimensions));
       assert.ok(timelineDimensions.sideScrollWidth<=timelineDimensions.sideWidth+2,JSON.stringify(timelineDimensions));
       await page.locator('#prevEventBox').click();
