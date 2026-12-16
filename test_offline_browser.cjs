@@ -213,6 +213,16 @@ async function main(){
     for(const p of [before,after])await p.setViewportSize({width,height:844});
     for(const tab of ['home','calendar','hahajima']){
       for(const p of [before,after])await p.evaluate(async tab=>{switchTab(tab);await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));},tab);
+      // For the v87 → v88 comparison only, render the requested badge on the
+      // baseline. Keep the new page untouched and compare every pixel as usual.
+      if(tab==='home' && originalCache==='ogamaru-app-v87' && await after.locator('meta[name="ogacale-release"]').getAttribute('content')==='88'){
+        await before.locator('#nextTypeBadge').evaluate(async badge=>{
+          if(badge.textContent==='父島入港')badge.textContent='入港';
+          badge.classList.remove('text-sm','sm:text-base');
+          badge.classList.add('text-xl','sm:text-2xl','leading-tight');
+          await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+        });
+      }
       const a=await capture(before,`before-${width}-${tab}`),b=await capture(after,`after-${width}-${tab}`);
       if(!a.equals(b))visualIssues.push(`Appearance changed: ${width}px ${tab}`);
     }
