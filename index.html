@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="93" />
+  <meta name="ogacale-release" content="94" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -256,9 +256,6 @@
     #mainScroll[data-calendar-layout="haha"] #hahaDetailCard > * + * {
       margin-top: 0;
     }
-    #mainScroll[data-calendar-layout="haha"] #hahaDetailCard.hidden {
-      display: none;
-    }
     #mainScroll[data-calendar-layout="haha"] .haha-calendar-grid {
       gap: 2px;
     }
@@ -272,7 +269,6 @@
     #mainScroll[data-calendar-layout="haha"] #hahaMemoPanel,
     #mainScroll[data-calendar-layout="haha"] #hahaDetailCard { margin-top: 3px; padding-top: 3px; }
     #mainScroll[data-calendar-layout="haha"] #hahaLiveBanner { padding-top: 4px; padding-bottom: 4px; }
-    #mainScroll[data-calendar-layout="haha"] #hahaCalendar > p { margin-bottom: 2px; }
     #mainScroll[data-calendar-layout="haha"] #hahaCalendar [data-haha-day] > div:not(:first-child) { line-height: 10px; }
     [data-memo-date] {
       flex-shrink: 0;
@@ -301,6 +297,50 @@
     #mainScroll[data-calendar-layout="oga"] #view-calendar,
     #mainScroll[data-calendar-layout="haha"] #view-hahajima {
       touch-action: pan-y pinch-zoom;
+    }
+
+    .haha-origin { color: #007d61; }
+    .haha-month-nav {
+      display: grid;
+      grid-template-columns: 23px 1fr 23px;
+      align-items: center;
+      flex: none;
+      width: 111px;
+      height: 31px;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      background: #f8fafc;
+      color: #334155;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      letter-spacing: -.2px;
+    }
+    .haha-month-nav button {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+    }
+    .haha-month-nav svg { width: 16px; height: 16px; stroke-width: 2.2; }
+    .haha-month-nav button:disabled { opacity: .28; }
+    /* Extend the tap targets while keeping the month control compact. */
+    .haha-month-nav button::after { content: ''; position: absolute; inset: -5px 0; }
+    #hahaPrevMonth::after { left: -7px; }
+    #hahaNextMonth::after { right: -7px; }
+    @media (max-width: 388px) {
+      #view-hahajima h2 {
+        font-size: clamp(12px, calc(9vw - 18px), 15px);
+        gap: 4px;
+        line-height: 19px;
+        white-space: nowrap;
+        letter-spacing: -.02em;
+      }
+    }
+    @media (max-width: 344px) {
+      #view-hahajima h2 svg { display: none; }
+      #hahaCalendar [data-haha-day] div[aria-label] { font-size: 9px; gap: 1px; }
     }
   </style>
 </head>
@@ -509,14 +549,11 @@
             </h2>
             
           </div>
-          <select id="hahaMonthSelect" class="text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-700">
-            <option value="2026-11">2026年11月</option>
-            <option value="2026-12">2026年12月</option>
-            <option value="2027-01">2027年1月</option>
-            <option value="2027-02">2027年2月</option>
-            <option value="2027-03">2027年3月</option>
-            <option value="2027-04">2027年4月</option>
-          </select>
+          <div class="haha-month-nav" role="group" aria-label="表示月">
+            <button type="button" id="hahaPrevMonth" aria-label="前月"><i data-lucide="chevron-left"></i></button>
+            <button type="button" id="hahaMonthTitle" title="今日に戻る" aria-live="polite"></button>
+            <button type="button" id="hahaNextMonth" aria-label="翌月"><i data-lucide="chevron-right"></i></button>
+          </div>
         </div>
 
         
@@ -529,15 +566,11 @@
           </div>
         </div>
 
-        <div class="flex items-center gap-2 mb-2 text-xs">
-          <button type="button" id="hahaTodayBtn" class="px-3 py-1.5 rounded-lg bg-teal-600 text-white font-bold">今日</button>
-          <div class="flex ml-auto rounded-lg border border-slate-200 p-0.5">
-            <button type="button" data-haha-view="calendar" class="px-3 py-1 rounded-md">カレンダー</button>
-            <button type="button" data-haha-view="list" class="px-3 py-1 rounded-md">一覧</button>
-          </div>
+        <div class="flex items-center justify-center gap-4 text-[11px] font-bold mb-2">
+          <span class="text-sky-800">父＝父島発</span><span class="haha-origin">母＝母島発</span>
         </div>
-        <div id="hahaCalendar" class="hidden"></div>
-        <div id="hahaMemoPanel" class="hidden mt-3 pt-3 border-t border-slate-100">
+        <div id="hahaCalendar"></div>
+        <div id="hahaMemoPanel" class="mt-3 pt-3 border-t border-slate-100">
           <div id="hahaMemoRecord" class="memo-record-list mb-1.5" hidden></div>
           <div class="flex items-center justify-between gap-2 mb-1.5">
             <span class="text-xs sm:text-sm font-medium text-slate-500">予定メモ</span>
@@ -545,11 +578,7 @@
           </div>
           <button type="button" id="hahaDayMemo" data-memo-open="haha" aria-haspopup="dialog" aria-label="選択日に新しい予定メモを追加" class="memo-tap-field w-full rounded-xl bg-slate-50 border border-slate-200 text-left text-sm text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400">タップして入力</button>
         </div>
-        <div id="hahaDetailCard" class="hidden mt-3 border-t border-slate-200 pt-3 text-xs space-y-1"></div>
-        <!-- Schedule List -->
-        <div id="hahajimaList" class="divide-y divide-slate-100">
-          <!-- Populated by JS -->
-        </div>
+        <div id="hahaDetailCard" class="mt-3 border-t border-slate-200 pt-3 text-xs space-y-1"></div>
       </div>
       
     </section>
@@ -779,6 +808,13 @@
     const INITIAL_TODAY = getTodayStr();
     const [initY, initM] = INITIAL_TODAY.split('-').map(Number);
 
+    const FIRST_HAHA_MONTH = '2026-11';
+    const LAST_HAHA_MONTH = '2027-04';
+    function hasHahaMonth(month) {
+      return /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && month >= FIRST_HAHA_MONTH && month <= LAST_HAHA_MONTH;
+    }
+    const initialHahaMonth = hasHahaMonth(INITIAL_TODAY.slice(0,7)) ? INITIAL_TODAY.slice(0,7) : FIRST_HAHA_MONTH;
+
     const state = {
       tab: 'home',
       simDate: INITIAL_TODAY,
@@ -787,9 +823,7 @@
       calYear: (initY === 2026 && initM >= 11) || (initY === 2027 && initM <= 4) ? initY : 2026,
       calMonth: (initY === 2026 && initM >= 11) || (initY === 2027 && initM <= 4) ? initM : 11,
       selectedDate: INITIAL_TODAY,
-      hahaMonth: ((initY === 2026 && initM >= 11) || (initY === 2027 && initM <= 4)) ? `${initY}-${String(initM).padStart(2, '0')}` : '2026-11',
-      hahaFilter: 'all',
-      hahaView: 'calendar',
+      hahaMonth: initialHahaMonth,
       hahaSelected: null,
       liveData: null,
       syncOK: false
@@ -976,7 +1010,7 @@
     function hahaDepartures(haha) {
       return [
         {origin:'父島', short:'父', value:haha.out, color:'text-sky-800', changed:haha.changedDirections?.includes('out')===true},
-        {origin:'母島', short:'母', value:haha.back, color:'text-teal-800', changed:haha.changedDirections?.includes('back')===true}
+        {origin:'母島', short:'母', value:haha.back, color:'haha-origin', changed:haha.changedDirections?.includes('back')===true}
       ].filter(leg=>leg.value).map(leg=>{
         const match=String(leg.value).match(/^(\d{1,2}):(\d{2})(?!\d)/);
         const valid=match && Number(match[1])<24 && Number(match[2])<60;
@@ -1802,7 +1836,7 @@
             <span class="text-slate-700">${ogText}</span>
           </div>
           <div class="flex items-start gap-2.5">
-            <span class="font-bold text-teal-800 w-24 shrink-0">ははじま丸</span>
+            <span class="font-bold haha-origin w-24 shrink-0">ははじま丸</span>
             <div>${haHtml}</div>
           </div>
         </div>
@@ -1860,11 +1894,6 @@
       const last=times.at(-1);
       return Boolean(last && rows.some(r=>!r.cancelled&&r.departure===last[1].padStart(2,'0')+':'+last[2]));
     }
-    function hahaMatchesFilter(info) {
-      return state.hahaFilter === 'all' ||
-        (state.hahaFilter === 'ogamaru' && ['arr','dep'].includes(info.ogamaru.role)) ||
-        (state.hahaFilter === 'cancel' && info.haha.status === 'rest');
-    }
     function hahaDateKey(y,m,d) { return y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'); }
     function hahaMonthCells(y,m) {
       const first = new Date(y,m-1,1).getDay();
@@ -1875,30 +1904,30 @@
         return {date:hahaDateKey(d.getFullYear(),d.getMonth()+1,d.getDate()),day:d.getDate(),outside:d.getMonth()!==m-1};
       });
     }
-    function calendarLayoutMode(tab,view) {
-      return tab==='calendar'?'oga':tab==='hahajima'&&view==='calendar'?'haha':'';
+    function calendarLayoutMode(tab) {
+      return tab==='calendar'?'oga':tab==='hahajima'?'haha':'';
     }
     function updateCalendarLayout() {
       const main=document.getElementById('mainScroll');
       if(!main)return;
-      const mode=calendarLayoutMode(state.tab,state.hahaView);
+      const mode=calendarLayoutMode(state.tab);
       if(mode)main.dataset.calendarLayout=mode;
       else delete main.dataset.calendarLayout;
     }
-    function renderHahaCalendar(y,m,daysInMonth) {
+    function renderHahaCalendar(y,m) {
       const el = document.getElementById('hahaCalendar');
       const month = hahaDateKey(y,m,1).slice(0,7);
       const cells = hahaMonthCells(y,m);
       const memos=readMemos();
       if (!cells.some(cell=>cell.date===state.hahaSelected)) state.hahaSelected = state.simDate.startsWith(month) ? state.simDate : month+'-01';
-      let html = '<p class="text-[10px] text-slate-500 text-center mb-2"><span class="font-semibold text-sky-800">父＝父島発</span>　<span class="font-semibold text-teal-800">母＝母島発</span></p><div class="haha-calendar-grid grid grid-cols-7 gap-1 text-center">';
+      let html = '<div class="haha-calendar-grid grid grid-cols-7 gap-1 text-center">';
       html += WEEKDAYS.map((w,i)=>'<div class="text-[11px] font-bold '+(i===0?'text-rose-500':i===6?'text-sky-600':'text-slate-500')+'">'+w+'</div>').join('');
       for(const cell of cells) {
         const {date,day,outside}=cell, info=getDayInfo(date), h=info.haha;
-        const today=date===state.simDate, selected=date===state.hahaSelected, match=hahaMatchesFilter(info);
+        const today=date===state.simDate, selected=date===state.hahaSelected;
         const memo=getMemo(date,memos);
         const dateColor=today?'text-teal-800':parseDate(date).getDay()===0?'text-rose-500':parseDate(date).getDay()===6?'text-sky-600':'text-slate-700';
-        html += '<button type="button" data-haha-day="'+date+'" aria-label="'+date+(today?' 今日':'')+'" aria-pressed="'+selected+'" class="relative min-w-0 overflow-hidden rounded-lg border h-[76px] flex flex-col items-center justify-start pt-1 px-0.5 text-center '+(h.liveChanged?'border-rose-500 bg-rose-50 ':today?'border-teal-600 bg-teal-100 ':'border-slate-100 ')+(selected?'ring-2 ring-teal-600 ':'')+(today?'border-2 ':'')+(outside?'opacity-40 ':match?'':'opacity-30 ')+'"><div class="font-bold text-xs leading-none '+dateColor+'">'+day+'</div>'+(today?'<span class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-emerald-500" title="今日"></span>':'');
+        html += '<button type="button" data-haha-day="'+date+'" aria-label="'+date+(today?' 今日':'')+'" aria-pressed="'+selected+'" class="relative min-w-0 overflow-hidden rounded-lg border h-[76px] flex flex-col items-center justify-start pt-1 px-0.5 text-center '+(h.liveChanged?'border-rose-500 bg-rose-50 ':today?'border-teal-600 bg-teal-100 ':'border-slate-100 ')+(selected?'ring-2 ring-teal-600 ':'')+(today?'border-2 ':'')+(outside?'opacity-40 ':'')+'"><div class="font-bold text-xs leading-none '+dateColor+'">'+day+'</div>'+(today?'<span class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-emerald-500" title="今日"></span>':'');
         if(h.status==='rest'||h.status==='unknown') html+='<div class="text-[10px] text-slate-500 mt-1">'+(h.status==='rest'?'運休':'未収録')+'</div>';
         else html+=hahaDepartures(h).map(hahaLegCompactHtml).join('') || '<div class="text-[10px] text-slate-500">便なし</div>';
         html+='<span data-memo-date="'+date+'" title="'+escapeHtml(memo)+'" class="mt-auto mb-0.5 w-full text-center truncate text-[9px] leading-tight text-purple-700">'+escapeHtml(memoPreview(memo))+'</span></button>';
@@ -1913,11 +1942,10 @@
       el.querySelectorAll('[data-haha-day]').forEach(btn=>btn.addEventListener('click',()=>{
         state.hahaSelected=btn.dataset.hahaDay;
         const targetMonth=state.hahaSelected.slice(0,7);
-        const select=document.getElementById('hahaMonthSelect');
-        if(targetMonth!==month && [...select.options].some(o=>o.value===targetMonth)){
+        if(targetMonth!==month && hasHahaMonth(targetMonth)){
           state.hahaMonth=targetMonth;
           renderHahajima();
-        }else renderHahaCalendar(y,m,daysInMonth);
+        }else renderHahaCalendar(y,m);
       }));
       renderMemoEditor('haha',memos);
     }
@@ -1925,75 +1953,15 @@
       updateCalendarLayout();
       refreshCurrentDate();
       renderOperationStatus();
-      const monthSelect = document.getElementById('hahaMonthSelect');
-      if (monthSelect.value !== state.hahaMonth) monthSelect.value = state.hahaMonth;
-      const [y, m] = state.hahaMonth.split('-').map(Number);
-      const daysInMonth = new Date(y, m, 0).getDate();
-      const list = document.getElementById('hahajimaList');
-      list.innerHTML = '';
-
-      document.querySelectorAll('[data-haha-view]').forEach(btn=>{
-        const active=btn.dataset.hahaView===state.hahaView;
-        btn.className='px-3 py-1 rounded-md '+(active?'bg-teal-600 text-white font-bold':'text-slate-600');
-        btn.setAttribute('aria-pressed',String(active));
-      });
-      const calendar=document.getElementById('hahaCalendar');
-      calendar.classList.toggle('hidden',state.hahaView!=='calendar');
-      document.getElementById('hahaMemoPanel').classList.toggle('hidden',state.hahaView!=='calendar');
-      document.getElementById('hahaDetailCard').classList.toggle('hidden',state.hahaView!=='calendar');
-      list.classList.toggle('hidden',state.hahaView==='calendar');
-      if(state.hahaView==='calendar'){renderHahaCalendar(y,m,daysInMonth);return;}
-      let count = 0;
-      for (let day = 1; day <= daysInMonth; day++) {
-        const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-        const { ogamaru, haha } = getDayInfo(dateStr);
-
-        if (state.hahaFilter === 'ogamaru' && ogamaru.role !== 'arr' && ogamaru.role !== 'dep') continue;
-        if (state.hahaFilter === 'cancel' && haha.status !== 'rest') continue;
-
-        count++;
-        const row = document.createElement('div');
-        const isToday = dateStr === state.simDate;
-        row.dataset.date = dateStr;
-        row.className = `py-2 px-2 flex items-center justify-between gap-2 text-xs ${haha.liveChanged ? 'bg-rose-50 rounded-xl border border-rose-400' : isToday ? 'bg-teal-100 rounded-xl border-2 border-teal-600' : ''}`;
-
-        let badge = '';
-        if (ogamaru.role === 'arr') {
-          badge = ogamaru.isChanged
-            ? `<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold">おが丸入港 ${ogamaru.time}</span>`
-            : '<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 text-[10px] font-bold">おが丸入港</span>';
-        } else if (ogamaru.role === 'dep') {
-          badge = ogamaru.isChanged
-            ? `<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold">おが丸出港 ${ogamaru.time}</span>`
-            : '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">おが丸出港</span>';
-        }
-
-        if (ogamaru.cancelled) badge = '<span class="text-xs font-bold text-rose-700">おが丸欠航情報</span>';
-        let timeHtml = '';
-        if (haha.status === 'unknown') { timeHtml = '<span class="text-slate-500">ダイヤ未収録</span>'; } else if (haha.status === 'rest') {
-          timeHtml = '<span class="text-slate-400 font-medium">運休</span>';
-        } else {
-          timeHtml = `
-            <div class="text-right space-y-0.5">
-              ${hahaDepartures(haha).map(leg=>`<div>${hahaLegDetailHtml(leg)}</div>`).join('') || '便なし'}
-            </div>
-          `;
-        }
-
-        row.innerHTML = `
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="font-bold text-slate-800 w-16 shrink-0">${m}/${day}${fmtWeekday(dateStr)}${isToday ? '<span class="block text-[10px] font-extrabold text-teal-800">今日</span>' : ''}</span>
-            ${badge}
-            ${haha.liveChanged ? '<span class="text-[10px] font-bold text-rose-700">変更</span>' : ''}
-          </div>
-          ${timeHtml}
-        `;
-        list.appendChild(row);
-      }
-
-      if (count === 0) {
-        list.innerHTML = '<div class="py-8 text-center text-xs text-slate-400">該当する日はありません</div>';
-      }
+      const [year,month] = state.hahaMonth.split('-').map(Number);
+      const title = document.getElementById('hahaMonthTitle');
+      const label = `${year}年${month}月`;
+      if (title.textContent !== label) title.textContent = label;
+      title.setAttribute('aria-label', label + '、今日に戻る');
+      title.disabled = !hasHahaMonth(state.simDate.slice(0,7));
+      document.getElementById('hahaPrevMonth').disabled = state.hahaMonth <= FIRST_HAHA_MONTH;
+      document.getElementById('hahaNextMonth').disabled = state.hahaMonth >= LAST_HAHA_MONTH;
+      renderHahaCalendar(year,month);
     }
 
     const TAB_ORDER = ['home', 'calendar', 'hahajima'];
@@ -2021,15 +1989,6 @@
       const mainEl = document.getElementById('mainScroll');
       mainEl.scrollTop = 0;
       renderActiveTab();
-      if (tabName === 'hahajima') {
-        if (state.hahaView === 'list' && state.hahaMonth === state.simDate.slice(0,7)) {
-          requestAnimationFrame(() => {
-            if (state.tab !== 'hahajima' || state.hahaMonth !== state.simDate.slice(0,7)) return;
-            const todayRow = document.querySelector(`#hahajimaList [data-date="${state.simDate}"]`);
-            if (todayRow) mainEl.scrollTop = Math.max(0, mainEl.scrollTop + todayRow.getBoundingClientRect().top - mainEl.getBoundingClientRect().top - 36);
-          });
-        }
-      }
     }
 
     // Android may restore a stale dvh value before the system bars settle.
@@ -2066,10 +2025,10 @@
         state.selectedDate=state.simDate;
         state.calYear=Number(state.simDate.slice(0,4));
         state.calMonth=Number(state.simDate.slice(5,7));
-        state.hahaSelected=state.simDate;
-        state.hahaMonth=state.simDate.slice(0,7);
-        state.hahaView='calendar';
-        state.hahaFilter='all';
+        if(hasHahaMonth(state.simDate.slice(0,7))){
+          state.hahaSelected=state.simDate;
+          state.hahaMonth=state.simDate.slice(0,7);
+        }
       }
       document.getElementById('infoModal').classList.add('hidden');
       switchTab(getStartTab());
@@ -2121,7 +2080,7 @@
       return true;
     }
     function selectHahaMonth(month) {
-      if(![...document.getElementById('hahaMonthSelect').options].some(o=>o.value===month))return false;
+      if(!hasHahaMonth(month))return false;
       state.hahaMonth=month;
       state.hahaSelected=state.simDate.startsWith(month)?state.simDate:month+'-01';
       renderHahajima();
@@ -2139,7 +2098,7 @@
     document.addEventListener('touchstart',e=>{
       monthGesture=null;
       if(e.touches.length!==1)return;
-      const mode=calendarLayoutMode(state.tab,state.hahaView);
+      const mode=calendarLayoutMode(state.tab);
       if(!mode||!e.target.closest(mode==='oga'?'#view-calendar':'#view-hahajima'))return;
       if(e.target.closest('textarea,input,select,a,#infoModal,#memoFullDialog'))return;
       const button=e.target.closest('button');
@@ -2160,7 +2119,7 @@
     document.addEventListener('touchend',e=>{
       const start=monthGesture;
       monthGesture=null;
-      if(!start||e.touches.length||e.changedTouches.length!==1||calendarLayoutMode(state.tab,state.hahaView)!==start.mode)return;
+      if(!start||e.touches.length||e.changedTouches.length!==1||calendarLayoutMode(state.tab)!==start.mode)return;
       const t=e.changedTouches[0];
       if(t.identifier!==start.id)return;
       const delta=swipeMonthDirection(t.clientX-start.x,t.clientY-start.y);
@@ -2386,7 +2345,7 @@
     }
     function updateResumeState() {
       return {tab:state.tab,simDate:state.simDate,homeEventKey:state.homeEventKey,calYear:state.calYear,calMonth:state.calMonth,selectedDate:state.selectedDate,
-        hahaMonth:state.hahaMonth,hahaView:state.hahaView,hahaSelected:state.hahaSelected,hahaFilter:state.hahaFilter};
+        hahaMonth:state.hahaMonth,hahaSelected:state.hahaSelected};
     }
     function restoreUpdateView() {
       let resume;
@@ -2406,10 +2365,8 @@
         state.calYear=Number(view.calYear);state.calMonth=Number(view.calMonth);
       }
       if(validOperationDate(view.selectedDate))state.selectedDate=view.selectedDate;
-      if(/^\d{4}-\d{2}$/.test(view.hahaMonth||'')&&view.hahaMonth>='2026-11'&&view.hahaMonth<='2027-04')state.hahaMonth=view.hahaMonth;
-      if(['calendar','list'].includes(view.hahaView))state.hahaView=view.hahaView;
+      if(hasHahaMonth(view.hahaMonth))state.hahaMonth=view.hahaMonth;
       if(validOperationDate(view.hahaSelected))state.hahaSelected=view.hahaSelected;
-      if(['all','ogamaru','cancel'].includes(view.hahaFilter))state.hahaFilter=view.hahaFilter;
       // A deployment may cross midnight while restoring an open calendar.
       const savedDay=validOperationDate(view.simDate)?view.simDate:new Date(resume.at+9*3600000).toISOString().slice(0,10);
       if(savedDay!==state.simDate){
@@ -2525,7 +2482,7 @@
     window.addEventListener('storage', e => {
       if (e.key !== MEMO_KEY && e.key !== null) return;
       if (state.tab === 'calendar') renderCalendar();
-      if (state.tab === 'hahajima' && state.hahaView === 'calendar') renderHahajima();
+      if (state.tab === 'hahajima') renderHahajima();
     });
     document.querySelectorAll('.nav-btn').forEach(btn => {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
@@ -2627,14 +2584,11 @@
     document.getElementById('calPrevMonth').addEventListener('click',()=>changeOgaMonth(-1));
     document.getElementById('calNextMonth').addEventListener('click',()=>changeOgaMonth(1));
 
-    document.querySelectorAll('[data-haha-view]').forEach(btn=>btn.addEventListener('click',()=>{state.hahaView=btn.dataset.hahaView;renderHahajima();}));
-    document.getElementById('hahaTodayBtn').addEventListener('click',()=>{
-      const month=state.simDate.slice(0,7);
-      if (![...document.getElementById('hahaMonthSelect').options].some(o=>o.value===month)) return;
-      state.hahaMonth=month;state.hahaSelected=state.simDate;state.hahaFilter='all';switchTab('hahajima');
-    });
-    document.getElementById('hahaMonthSelect').addEventListener('change', (e) => {
-      selectHahaMonth(e.target.value);
+    document.getElementById('hahaPrevMonth').addEventListener('click',()=>changeCalendarMonth('haha',-1));
+    document.getElementById('hahaNextMonth').addEventListener('click',()=>changeCalendarMonth('haha',1));
+    document.getElementById('hahaMonthTitle').addEventListener('click',()=>{
+      refreshCurrentDate();
+      selectHahaMonth(state.simDate.slice(0,7));
     });
 
     document.querySelectorAll('.start-tab-btn').forEach(btn => {

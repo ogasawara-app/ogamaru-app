@@ -249,7 +249,7 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
         await page.evaluate(({tab,year,month})=>{
           const ym=year+'-'+String(month).padStart(2,'0');
           state.calYear=year;state.calMonth=month;state.selectedDate=ym+'-01';
-          state.hahaView='calendar';state.hahaMonth=ym;state.hahaSelected=ym+'-01';
+          state.hahaMonth=ym;state.hahaSelected=ym+'-01';
           switchTab(tab);
         },{tab,year,month});
         const result=await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>{
@@ -297,7 +297,7 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       for(const [tab,kind,field] of [['calendar','oga','dayMemo'],['hahajima','haha','hahaDayMemo']]){
         await page.evaluate(({tab,memoDate})=>{
           state.selectedDate=memoDate;state.hahaSelected=memoDate;
-          state.calYear=2027;state.calMonth=1;state.hahaMonth='2027-01';state.hahaView='calendar';
+          state.calYear=2027;state.calMonth=1;state.hahaMonth='2027-01';
           switchTab(tab);
         },{tab,memoDate});
         await page.evaluate(d=>{for(const item of getMemoEntries(d))saveMemoEntry(d,item.id,'');refreshMemoViews(d);},memoDate);
@@ -329,8 +329,8 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
         console.log('After memo edit',width,height,tab,JSON.stringify(memoLayout));
         assert.ok(memoLayout.scroll<=memoLayout.height+2,JSON.stringify(memoLayout));
       }
-      await page.evaluate(()=>{state.hahaView='list';renderHahajima();});
-      assert.equal(await page.locator('#mainScroll').getAttribute('data-calendar-layout'),null);
+      assert.equal(await page.locator('#mainScroll').getAttribute('data-calendar-layout'),'haha');
+      assert.equal(await page.locator('#hahajimaList, [data-haha-view], #hahaTodayBtn, #hahaMonthSelect').count(),0);
       await page.locator('#openInfoModalBtn').click();
       // Installation now lives in settings, with both manual and native paths intact.
       assert.equal(await page.locator('#view-home #homeInstallBtn').count(),0);
@@ -394,14 +394,27 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       assert.equal(await page.evaluate(()=>state.calMonth),11);
       await swipe('#calendarGrid',10,80);
       assert.equal(await page.evaluate(()=>state.calMonth),11);
-      await page.evaluate(()=>{state.hahaView='calendar';state.hahaMonth='2026-12';switchTab('hahajima');});
+      await page.evaluate(()=>{state.hahaMonth='2026-12';switchTab('hahajima');});
       await swipe('#hahaCalendar',-110);
       assert.equal(await page.evaluate(()=>state.tab+':'+state.hahaMonth),'hahajima:2027-01');
       await swipe('#hahaCalendar',110);
       assert.equal(await page.evaluate(()=>state.hahaMonth),'2026-12');
-      await page.evaluate(()=>{state.hahaView='list';renderHahajima();});
-      await swipe('#view-hahajima > div > div:first-child',-110);
-      assert.equal(await page.evaluate(()=>state.tab+':'+state.hahaMonth),'hahajima:2026-12');
+      await page.locator('#hahaNextMonth').click();
+      assert.equal(await page.locator('#hahaMonthTitle').innerText(),'2027年1月');
+      await page.locator('#hahaPrevMonth').click();
+      assert.equal(await page.locator('#hahaMonthTitle').innerText(),'2026年12月');
+      await page.locator('#hahaPrevMonth').click();
+      assert.ok(await page.locator('#hahaPrevMonth').isDisabled());
+      await page.evaluate(()=>{getTodayStr=()=> '2026-12-16'; selectHahaMonth('2027-04');});
+      assert.ok(await page.locator('#hahaNextMonth').isDisabled());
+      await page.locator('#hahaMonthTitle').click();
+      assert.equal(await page.evaluate(()=>state.hahaSelected),'2026-12-16');
+      assert.equal(await page.locator('#hahaMonthTitle').innerText(),'2026年12月');
+      const originColors=sel=>page.locator(sel).evaluateAll(els=>els.map(el=>getComputedStyle(el).color));
+      const teal='rgb(0, 125, 97)';
+      assert.deepEqual(await originColors('#view-hahajima .haha-origin:not(#hahaCalendar *), [data-haha-day="2026-12-16"] .haha-origin'),[teal,teal,teal]);
+      await page.evaluate(()=>{state.selectedDate='2026-12-16';state.calYear=2026;state.calMonth=12;switchTab('calendar');});
+      assert.deepEqual(await originColors('#calDetailCard .haha-origin'),[teal,teal]);
       await page.evaluate(()=>switchTab('home'));
       await swipe('#nextEventBox',-110);
       // Freeze the date and data during interactive timeline checks.
@@ -473,19 +486,19 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       // Simulate an already-open app waking up just after JST midnight.
       await page.evaluate(()=>{
         state.simDate='2026-11-30';getTodayStr=()=> '2026-11-30';
-        state.hahaView='calendar';state.hahaMonth='2026-11';state.hahaSelected='2026-11-30';
+        state.hahaMonth='2026-11';state.hahaSelected='2026-11-30';
         state.calYear=2026;state.calMonth=11;state.selectedDate='2026-11-30';
         switchTab('hahajima');
         getTodayStr=()=> '2026-12-01';
         document.dispatchEvent(new Event('visibilitychange'));
       });
-      assert.equal(await page.locator('#hahaMonthSelect').inputValue(),'2026-12');
+      assert.equal(await page.locator('#hahaMonthTitle').innerText(),'2026年12月');
       assert.equal(await page.locator('[data-haha-day="2026-12-01"]').getAttribute('aria-pressed'),'true');
       await page.evaluate(()=>switchTab('calendar'));
       assert.equal(await page.locator('#calMonthTitle').textContent(),'2026年 12月');
       // Older app versions may save the stale previous month on automatic reload.
       await page.evaluate(()=>{
-        const view={tab:'hahajima',calYear:2026,calMonth:11,selectedDate:'2026-12-01',hahaMonth:'2026-11',hahaSelected:'2026-11-30',hahaView:'calendar'};
+        const view={tab:'hahajima',calYear:2026,calMonth:11,selectedDate:'2026-12-01',hahaMonth:'2026-11',hahaSelected:'2026-11-30',hahaView:'list'};
         const originalNow=Date.now;
         Date.now=()=>Date.parse('2026-12-01T04:00:00+09:00');
         try {
@@ -493,7 +506,7 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
           switchTab(restoreUpdateView());
         } finally {Date.now=originalNow;}
       });
-      assert.equal(await page.locator('#hahaMonthSelect').inputValue(),'2026-12');
+      assert.equal(await page.locator('#hahaMonthTitle').innerText(),'2026年12月');
       assert.equal(await page.locator('[data-haha-day="2026-12-01"]').getAttribute('aria-pressed'),'true');
       await cdp.detach();
       // Background/foreground uses the configured start screen; resize alone does not.
