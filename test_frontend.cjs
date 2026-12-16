@@ -567,12 +567,13 @@ assert.equal(run("homeTimeline(homeFixture,'2026-12-01','07:24','2026-11-28_arr'
 assert.equal(run("homeTimeline(homeFixture,'2026-12-01','07:24','2026-11-28_arr').after.date"),'2026-12-01');
 assert.equal(run("homeTimeline(homeFixture,'2026-12-01','07:24','missing').center.date"),'2026-12-01');
 assert.equal(run("homeTimeline(homeFixture,'2026-12-09','07:24').prev.date"),'2026-12-08');
-assert.equal(run("homeEventSummary(homeFixture[1],'2026-12-01')"),'本日 15:00 出港');
-assert.equal(run("homeEventSummary(homeFixture[0],'2026-12-01')"),'3日前 11:00 入港');
-assert.equal(run("homeEventSummary(homeFixture[2],'2026-12-01')"),'あと4日 11:00 入港');
-assert.ok(html.indexOf('id="nextDate"') < html.indexOf('id="nextTypeBadge"'));
-assert.ok(html.indexOf('id="nextTypeBadge"') < html.indexOf('id="nextCountdown"'));
-assert.equal(run("homeEventSummary(homeFixture[1],'2026-12-01',false)"),'本日 15:00');
+// The automatic card follows the effective JST time, including a late change across midnight.
+assert.equal(run("homeTimeline(homeFixture,'2026-12-01','15:29').center.type"),'dep');
+assert.equal(run("homeTimeline(homeFixture,'2026-12-01','15:30').center.type"),'arr');
+assert.equal(run("homeTimeline(homeFixture,'2026-12-05','11:29').center.type"),'arr');
+assert.equal(run("homeTimeline(homeFixture,'2026-12-05','11:30').center.type"),'dep');
+assert.equal(run("homeTimeline([{date:'2026-12-31',time:'23:50'}],'2027-01-01','00:19').center.date"),'2026-12-31');
+assert.equal(run("homeTimeline([{date:'2026-12-31',time:'23:50'}],'2027-01-01','00:20').center"),null);
 assert.ok(!html.includes('id="homeUnverified"'));
 assert.ok(!html.includes('（要公式確認）'));
 assert.ok(!html.includes('id="nextTimeNormal"'));

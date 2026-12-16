@@ -127,6 +127,15 @@ async function main(){
   assert.equal(await page.evaluate(()=>state.syncOK),false);await assertConfirmed(page);
   await memo(page,'圏外で編集したメモ',true);
   page=await restart(profile,true);await assertConfirmed(page);
+  // The animated badge is bundled with the offline shell, even after restart.
+  const trip=await context.newPage();
+  await trip.clock.setFixedTime(new Date('2026-12-17T10:00:00+09:00'));
+  await trip.goto(origin+'/ogamaru-app/index.html',{waitUntil:'domcontentloaded'});
+  await loaded(trip);
+  await trip.evaluate(()=>switchTab('home'));
+  assert.equal(await trip.locator('#nextTypeBadge .smoke').count(),3);
+  assert.equal(await trip.locator('#nextTypeBadge').innerText(),'入港');
+  await trip.close();
   // The disclosure must be readable offline even if it was never opened online.
   const detailPage=await context.newPage();
   const detailResponse=await detailPage.goto(origin+'/ogamaru-app/analytics-details.html');
@@ -200,7 +209,7 @@ async function main(){
   }
   // Compare the original external resources with their exact vendored counterparts.
   snapshot=good;browser=await chromium.launch(options);
-  const visual=await browser.newContext({...settings,serviceWorkers:'block'});
+  const visual=await browser.newContext({...settings,serviceWorkers:'block',reducedMotion:'reduce'});
   await visual.route('**/cdn.tailwindcss.com/**',r=>r.fulfill({path:path.join(root,'assets/vendor/tailwind-3.4.17.js'),contentType:'text/javascript'}));
   await visual.route('**/unpkg.com/lucide@*/**',r=>r.fulfill({path:path.join(root,'assets/vendor/lucide-0.460.0.min.js'),contentType:'text/javascript'}));
   await visual.route('**/fonts.googleapis.com/**',r=>r.fulfill({body:fs.readFileSync(path.join(root,'assets/fonts/fonts-v1.css'),'utf8').replaceAll('url(./',`url(${origin}/ogamaru-app/assets/fonts/`),contentType:'text/css'}));
@@ -213,22 +222,22 @@ async function main(){
     for(const p of [before,after])await p.setViewportSize({width,height:844});
     for(const tab of ['home','calendar','hahajima']){
       for(const p of [before,after])await p.evaluate(async tab=>{switchTab(tab);await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));},tab);
-      // For the v87 → v88 comparison only, render the requested badge on the
-      // baseline. Keep the new page untouched and compare every pixel as usual.
-      if(tab==='home' && originalCache==='ogamaru-app-v87' && await after.locator('meta[name="ogacale-release"]').getAttribute('content')==='88'){
-        await before.locator('#nextTypeBadge').evaluate(async badge=>{
-          if(badge.textContent==='父島入港')badge.textContent='入港';
-          badge.classList.remove('text-sm','sm:text-base');
-          badge.classList.add('text-xl','sm:text-2xl','leading-tight');
-          await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-        });
+      // v89 replaces the center card. Inspect the real screenshots, then compare
+      // the remaining UI pixel-for-pixel. The new card has its own voyage tests.
+      if(tab==='home' && originalCache==='ogamaru-app-v88' && await after.locator('meta[name="ogacale-release"]').getAttribute('content')==='89'){
+        await capture(before,`before-${width}-home`);
+        await capture(after,`after-${width}-home`);
+        const style='#nextEventBox > * { visibility:hidden !important } #nextEventBox { height:232px; }';
+        const rest=await Promise.all([before,after].map(p=>p.screenshot({style,animations:'disabled'})));
+        if(!rest[0].equals(rest[1]))visualIssues.push(`Appearance changed outside center card: ${width}px`);
+        continue;
       }
       const a=await capture(before,`before-${width}-${tab}`),b=await capture(after,`after-${width}-${tab}`);
       if(!a.equals(b))visualIssues.push(`Appearance changed: ${width}px ${tab}`);
     }
   }
   assert.deepEqual(visualIssues,[]);
-  console.log('PASS: exact before/after screenshot equality for three tabs at 320, 390, 768px; manifest byte-identical');
+  console.log('PASS: before/after screenshot checks for three tabs at 320, 390, 768px; manifest byte-identical');
   assert.deepEqual(errors,[],'New version browser errors');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{
