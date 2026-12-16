@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="90" />
+  <meta name="ogacale-release" content="91" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -816,7 +816,7 @@
       return value.filter(item=>item && typeof item.id==='string' && typeof item.text==='string' && item.text.trim());
     }
     function getMemoEntries(date) { return memoEntries(readMemos(),date); }
-    function getMemo(date) { return getMemoEntries(date).map(item=>item.text).join('\n'); }
+    function getMemo(date,saved=readMemos()) { return memoEntries(saved,date).map(item=>item.text).join('\n'); }
     function saveMemoEntry(date,id,value) {
       if(!/^\d{4}-\d{2}-\d{2}$/.test(date||'')||!id)return false;
       value=String(value).slice(0,1000);
@@ -850,20 +850,21 @@
       return result+(result!==text?'…':'');
     }
     function updateMemoPreview(date) {
-      const preview = memoPreview(getMemo(date));
+      const memo = getMemo(date);
+      const preview = memoPreview(memo);
       document.querySelectorAll('[data-memo-date="'+date+'"]').forEach(cell=>{
         cell.textContent = preview;
-        cell.title = getMemo(date);
+        cell.title = memo;
       });
     }
-    function renderMemoEditor(kind='oga') {
+    function renderMemoEditor(kind='oga',saved=readMemos()) {
       const isHaha=kind==='haha';
       const field=document.getElementById(isHaha?'hahaDayMemo':'dayMemo');
       const status=document.getElementById(isHaha?'hahaMemoStatus':'memoStatus');
       const record=document.getElementById(isHaha?'hahaMemoRecord':'memoRecord');
       const date=isHaha?state.hahaSelected:state.selectedDate;
       if(!field||!status||!record||!date)return;
-      const entries=getMemoEntries(date);
+      const entries=memoEntries(saved,date);
       record.replaceChildren();
       record.hidden=!entries.length;
       for(const item of entries) {
@@ -896,7 +897,7 @@
       field.dataset.empty='true';
       field.title='';
       if(isHaha)hahaMemoDate=date;else memoDate=date;
-      const problem=readMemos()===null;
+      const problem=saved===null;
       if(!isHaha)memoStorageProblem=problem;
       status.textContent=problem?'未保存・端末の保存設定を確認':'';
       status.classList.toggle('text-rose-700',problem);
@@ -1435,7 +1436,7 @@
       }
       return [...new Set(lines.sort((a,b)=>a.date.localeCompare(b.date)).map(x=>x.text))];
     }
-    function renderOperationStatus() {
+    function renderOperationStatus(events) {
       const box=document.getElementById('operationStatusBox');
       const ogaDot=document.getElementById('ogaStatusDot');
       const ogaText=document.getElementById('ogaStatusMainText');
@@ -1449,7 +1450,7 @@
       const hahaBannerDot=document.getElementById('hahaBannerDot');
       renderUpdateTimestamp();
       const activeChange=SCENARIOS[state.scenario];
-      const ogaLines=ogaChangeLines(activeChange);
+      const ogaLines=ogaChangeLines(activeChange,state.simDate,ogaNotices(currentNotices()),events);
       const hahaLines=hahaChangeLines(hahaDisplayAlert());
       const hasOgaAlert=ogaLines.length>0;
       const hasHahaAlert=hahaLines.length>0;
@@ -1629,7 +1630,8 @@
 
     function renderHome() {
       refreshCurrentDate();
-      const events = getEventsList().filter(e => !e.cancelled);
+      const allEvents = getEventsList();
+      const events = allEvents.filter(e => !e.cancelled);
       const today = state.simDate;
       const timeline=homeTimeline(events,today,getJstTimeStr(),state.homeEventKey);
       const {prev,center,after,browsing}=timeline;
@@ -1661,7 +1663,7 @@
         }
       }
       renderHomeCenter(center,today,browsing);
-      renderOperationStatus();
+      renderOperationStatus(allEvents);
 
     }
 
@@ -1676,6 +1678,8 @@
       const grid = document.getElementById('calendarGrid');
       grid.innerHTML = '';
 
+      // Read once per render, never keep a stale copy across edits or tabs.
+      const memos=readMemos();
       function appendCalCell(cellDate, isOutsideMonth) {
         const cy = cellDate.getFullYear();
         const cm = cellDate.getMonth() + 1;
@@ -1722,9 +1726,9 @@
           <span data-memo-date="${dateStr}" class="mt-auto mb-0.5 w-full text-center truncate text-[9px] leading-tight text-purple-700" style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%"></span>
         `;
         const previewEl = btn.querySelector('[data-memo-date]');
-        const preview = memoPreview(getMemo(dateStr));
-        previewEl.textContent = preview;
-        previewEl.title = getMemo(dateStr);
+        const memo = getMemo(dateStr,memos);
+        previewEl.textContent = memoPreview(memo);
+        previewEl.title = memo;
         btn.addEventListener('click', () => {
           state.selectedDate = dateStr;
           if (isOutsideMonth && dateStr >= '2026-11-01' && dateStr <= '2027-04-30') {
@@ -1803,7 +1807,7 @@
           </div>
         </div>
       `;
-      renderMemoEditor();
+      renderMemoEditor('oga',memos);
     }
 
     // Concise notices preserve original source links and do not infer
@@ -1885,18 +1889,19 @@
       const el = document.getElementById('hahaCalendar');
       const month = hahaDateKey(y,m,1).slice(0,7);
       const cells = hahaMonthCells(y,m);
+      const memos=readMemos();
       if (!cells.some(cell=>cell.date===state.hahaSelected)) state.hahaSelected = state.simDate.startsWith(month) ? state.simDate : month+'-01';
       let html = '<p class="text-[10px] text-slate-500 text-center mb-2"><span class="font-semibold text-sky-800">父＝父島発</span>　<span class="font-semibold text-teal-800">母＝母島発</span></p><div class="haha-calendar-grid grid grid-cols-7 gap-1 text-center">';
       html += WEEKDAYS.map((w,i)=>'<div class="text-[11px] font-bold '+(i===0?'text-rose-500':i===6?'text-sky-600':'text-slate-500')+'">'+w+'</div>').join('');
       for(const cell of cells) {
         const {date,day,outside}=cell, info=getDayInfo(date), h=info.haha;
         const today=date===state.simDate, selected=date===state.hahaSelected, match=hahaMatchesFilter(info);
-        const preview=memoPreview(getMemo(date));
+        const memo=getMemo(date,memos);
         const dateColor=today?'text-teal-800':parseDate(date).getDay()===0?'text-rose-500':parseDate(date).getDay()===6?'text-sky-600':'text-slate-700';
         html += '<button type="button" data-haha-day="'+date+'" aria-label="'+date+(today?' 今日':'')+'" aria-pressed="'+selected+'" class="relative min-w-0 overflow-hidden rounded-lg border h-[76px] flex flex-col items-center justify-start pt-1 px-0.5 text-center '+(h.liveChanged?'border-rose-500 bg-rose-50 ':today?'border-teal-600 bg-teal-100 ':'border-slate-100 ')+(selected?'ring-2 ring-teal-600 ':'')+(today?'border-2 ':'')+(outside?'opacity-40 ':match?'':'opacity-30 ')+'"><div class="font-bold text-xs leading-none '+dateColor+'">'+day+'</div>'+(today?'<span class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-emerald-500" title="今日"></span>':'');
         if(h.status==='rest'||h.status==='unknown') html+='<div class="text-[10px] text-slate-500 mt-1">'+(h.status==='rest'?'運休':'未収録')+'</div>';
         else html+=hahaDepartures(h).map(hahaLegCompactHtml).join('') || '<div class="text-[10px] text-slate-500">便なし</div>';
-        html+='<span data-memo-date="'+date+'" title="'+escapeHtml(getMemo(date))+'" class="mt-auto mb-0.5 w-full text-center truncate text-[9px] leading-tight text-purple-700">'+escapeHtml(preview)+'</span></button>';
+        html+='<span data-memo-date="'+date+'" title="'+escapeHtml(memo)+'" class="mt-auto mb-0.5 w-full text-center truncate text-[9px] leading-tight text-purple-700">'+escapeHtml(memoPreview(memo))+'</span></button>';
       }
       const info=getDayInfo(state.hahaSelected), h=info.haha;
       html+='</div>';
@@ -1914,7 +1919,7 @@
           renderHahajima();
         }else renderHahaCalendar(y,m,daysInMonth);
       }));
-      renderMemoEditor('haha');
+      renderMemoEditor('haha',memos);
     }
     function renderHahajima() {
       updateCalendarLayout();
@@ -2015,10 +2020,8 @@
       });
       const mainEl = document.getElementById('mainScroll');
       mainEl.scrollTop = 0;
-      if (tabName === 'home') renderHome();
-      if (tabName === 'calendar') renderCalendar();
+      renderActiveTab();
       if (tabName === 'hahajima') {
-        renderHahajima();
         if (state.hahaView === 'list' && state.hahaMonth === state.simDate.slice(0,7)) {
           requestAnimationFrame(() => {
             if (state.tab !== 'hahajima' || state.hahaMonth !== state.simDate.slice(0,7)) return;
@@ -2083,10 +2086,7 @@
       }
       if(appWasHidden){appWasHidden=false;resumeAppView();}
       else {
-        refreshCurrentDate();
-        renderHome();
-        if(state.tab==='calendar')renderCalendar();
-        else if(state.tab==='hahajima')renderHahajima();
+        renderActiveTab();
         settleAppViewport();syncScheduleData();
       }
     }
@@ -2176,17 +2176,15 @@
       setTimeout(() => toast.classList.add('opacity-0'), 2200);
     }
 
+    function renderActiveTab() {
+      if (state.tab === 'home') renderHome();
+      else if (state.tab === 'calendar') renderCalendar();
+      else if (state.tab === 'hahajima') renderHahajima();
+    }
+
     function applyCurrentScenario() {
-      const data = state.liveData;
-      const ov = data && data.parsed_override;
-      if (data && SCENARIOS.live) {
-        state.scenario = 'live';
-      } else {
-        state.scenario = 'none';
-      }
-      renderHome();
-      if (state.tab === 'calendar') renderCalendar();
-      if (state.tab === 'hahajima') renderHahajima();
+      state.scenario = state.liveData && SCENARIOS.live ? 'live' : 'none';
+      if (!document.hidden) renderActiveTab();
     }
 
     function updateTimestampText(data) {
@@ -2697,7 +2695,6 @@
       if(state.tab==='home')renderHome();
     });
     window.lucide?.createIcons();
-    renderHome();
     updateStartTabButtons();
     switchTab(restoreUpdateView()||getStartTab());
     showSharedInstallEntry();
@@ -2705,10 +2702,8 @@
     // Refresh on the minute boundary even when the app was opened mid-minute.
     function refreshOnMinute() {
       setTimeout(refreshOnMinute,60000-Date.now()%60000);
-      refreshCurrentDate();
-      renderHome();
-      if (state.tab === 'hahajima') renderHahajima();
-      else if (state.tab === 'calendar') renderCalendar();
+      // Each renderer refreshes the date. Resume handles ticks missed while hidden.
+      if (!document.hidden) renderActiveTab();
     }
     setTimeout(refreshOnMinute,60000-Date.now()%60000);
     setInterval(syncScheduleData, 2 * 60 * 1000);

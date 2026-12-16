@@ -5,6 +5,11 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
 (async()=>{
   const browser=await chromium.launch({...(process.env.OGACALE_BROWSER_EXECUTABLE ? {executablePath:process.env.OGACALE_BROWSER_EXECUTABLE} : channel ? {channel} : {}),headless:true,args:['--no-sandbox']});
   try {
+    // These tests use isolated browser contexts. Run the reload/idle checks
+    // alongside the interaction suite without shortening either observation.
+    await Promise.all([checkScreens(),checkRelease()]);
+  } finally { await browser.close(); }
+  async function checkScreens() {
     // Exercise the exact Python serializer output in Chrome, including the expiry boundary.
     const minimal=JSON.parse(require('node:child_process').execFileSync('python',['test_source_minimization.py'],{encoding:'utf8'}));
     const mc=await browser.newContext({viewport:{width:390,height:740},isMobile:true,hasTouch:true,serviceWorkers:'block'});
@@ -61,6 +66,22 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       if(tab==='home')assert.deepEqual(await selectedStartup(),['hahajima']);
     }
     assert.deepEqual(minimalErrors,[]);
+    // Calendar refreshes must not redraw a hidden ship or reparse memos per cell.
+    for (const tab of ['calendar','hahajima','home']){
+      const counts=await mp.evaluate(tab=>{
+        switchTab(tab);
+        const read=readMemos, events=getEventsList, home=renderHome;
+        const calls=[0,0,0];
+        try {
+          readMemos=()=>{calls[0]++;return read();};
+          getEventsList=()=>{calls[1]++;return events();};
+          renderHome=()=>{calls[2]++;return home();};
+          applyCurrentScenario();
+          return calls;
+        } finally {readMemos=read;getEventsList=events;renderHome=home;}
+      },tab);
+      assert.deepEqual(counts,{calendar:[1,0,0],hahajima:[1,1,0],home:[0,1,1]}[tab]);
+    }
     await mc.close();
     // Long dates must leave visible space on both sides, even before web fonts load.
     const dc=await browser.newContext({viewport:{width:390,height:844},isMobile:true,serviceWorkers:'block'});
@@ -524,6 +545,8 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       console.log('Resume: all startup tabs, stale viewport, resize, bottom navigation and draft preservation passed',width,height);
       await page.close();
     }
+  }
+  async function checkRelease() {
     // Simulate a new deployment without modifying the actual production site.
     const context=await browser.newContext({viewport:{width:390,height:740},isMobile:true,hasTouch:true,serviceWorkers:'block'});
     const page=await context.newPage();
@@ -558,5 +581,5 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
     assert.equal(navigations,2);
     console.log('Simulated deployment: memo editing protected, update applied once, selected month/date restored');
     await context.close();
-  } finally { await browser.close(); }
+  }
 })().catch(e=>{console.error(e);process.exitCode=1});
