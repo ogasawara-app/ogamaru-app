@@ -605,8 +605,10 @@ assert.equal(run("getDayInfo('2026-12-02').haha.out"),'欠航・運休');
 assert.equal(run("hahaDisplayAlert().is_alert"),'true');
 console.log('Scheduled holiday and real cancellation regression assertions passed');
 
-// The central badge names the arrival port without altering other calendar labels.
-assert.ok(html.includes("centerBadge.textContent=center?(center.type==='arr'?'父島入港':center.label):'';"));
+// Home uses short event labels while calendar details keep the port name.
+assert.equal(run("getEventsList().find(e=>e.type==='arr').label"),'入港');
+assert.equal(run("getEventsList().find(e=>e.type==='dep').label"),'出港');
+assert.equal(run("getDayInfo('2026-12-17').ogamaru.label"),'父島入港');
 // Check a consecutive holiday and expired legacy alert, without suppressing actual cancellations.
 run("getTodayStr=()=> '2026-12-03';state.syncOK=true;state.liveData={updated_iso:new Date().toISOString(),notice_schema:1,alerts:[],source_status:{hahajima_operator:'ok'},hahajima_status:{target_date:'2026-12-03',status:'父島発 変更情報あり／母島発 変更情報あり',is_alert:'true'},hahajima_live_rows:['out','back'].map(direction=>({target_date:'2026-12-03',direction,departure:null,cancelled:false,is_alert:true,status:'---',remarks:'運休日'}))}");
 assert.equal(run("getDayInfo('2026-12-03').haha.status"),'rest');

@@ -326,13 +326,16 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       assert.ok(!await page.locator('#nextTimeContainer').isVisible());
       assert.ok(!await page.locator('#operationStatusBox').isVisible());
       assert.equal(await page.locator('#homeUnverified').count(),0);
+      assert.equal(await page.locator('#nextTypeBadge').textContent(),'出港');
       const oldCenter=await page.locator('#nextDate').textContent();
       const next=await page.locator('#afterDate').textContent();
       await page.locator('#afterEventBox').click();
       assert.equal(await page.locator('#nextDate').textContent(),next);
       assert.equal(await page.locator('#prevDate').textContent(),oldCenter);
-      assert.equal(await page.locator('#nextTypeBadge').textContent(),'父島入港');
+      assert.equal(await page.locator('#nextTypeBadge').textContent(),'入港');
       assert.equal(await page.locator('#homeReturnNext,#homeTimelineLabel').count(),0);
+      const badgeSize=await page.locator('#nextTypeBadge').evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
+      assert.ok(badgeSize>=20, `Center badge too small: ${badgeSize}px`);
       const timelineDimensions=await page.evaluate(()=>{
         const card=document.getElementById('homeTimelineCard');
         const center=document.getElementById('nextEventBox');
@@ -374,7 +377,7 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
         switchTab('home');
       });
       assert.ok(!await page.locator('#operationStatusBox').isVisible());
-      assert.equal(await page.locator('#nextTypeBadge').textContent(),'父島入港');
+      assert.equal(await page.locator('#nextTypeBadge').textContent(),'入港');
       assert.equal(await page.evaluate(()=>getDayInfo('2026-12-02').haha.status),'rest');
       // Simulate an already-open app waking up just after JST midnight.
       await page.evaluate(()=>{
