@@ -40,7 +40,11 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       return rect('homeTimelineCard').bottom<=nav.top && nav.bottom<=time.top &&
         time.bottom<=settings.top && settings.bottom<=innerHeight && settings.bottom>=innerHeight-24;
     }),'Home: date, navigation, timestamp, then startup settings at bottom');
+    const selectedStartup=()=>mp.locator('#homeStartupSettings .start-tab-btn').evaluateAll(buttons=>
+      buttons.filter(b=>getComputedStyle(b).textDecorationLine==='underline').map(b=>b.dataset.startTab));
+    assert.deepEqual(await selectedStartup(),['calendar']);
     await mp.locator('#homeStartupSettings [data-start-tab="hahajima"]').click();
+    assert.deepEqual(await selectedStartup(),['hahajima']);
     assert.deepEqual(await mp.evaluate(()=>[state.tab,getStartTab()]),['home','hahajima']);
     await mp.evaluate(()=>{
       sessionStorage.setItem(APP_RESUME_KEY,JSON.stringify({at:Date.now(),release:currentAppRelease(),view:{tab:'changes'}}));
@@ -54,6 +58,7 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       assert.equal(await mp.locator('#homeStartupSettings').isVisible(),tab==='home');
       assert.equal(await mp.locator('#homeActions > #screenNav').count(),tab==='home'?1:0);
       assert.equal(await mp.locator('.nav-btn').count(),3);
+      if(tab==='home')assert.deepEqual(await selectedStartup(),['hahajima']);
     }
     assert.deepEqual(minimalErrors,[]);
     await mc.close();
