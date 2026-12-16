@@ -266,6 +266,11 @@ async function main(){
     for(const p of [before,after])await p.setViewportSize({width,height:844});
     for(const tab of ['home','calendar','hahajima']){
       for(const p of [before,after])await p.evaluate(async tab=>{switchTab(tab);await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));},tab);
+      // Compare the complete calendar with only the approved v92 wording shortened.
+      if(tab==='calendar' && originalCache==='ogamaru-app-v92'){
+        const departure=before.locator('#calDetailCard').getByText('東京(竹芝) 11:00発 → 翌日父島着',{exact:true});
+        if(await departure.count())await departure.evaluate(el=>{el.textContent='東京(竹芝) 11:00発';});
+      }
       const a=await capture(before,`before-${width}-${tab}`),b=await capture(after,`after-${width}-${tab}`);
       if(!a.equals(b))visualIssues.push(`Appearance changed: ${width}px ${tab}`);
     }
