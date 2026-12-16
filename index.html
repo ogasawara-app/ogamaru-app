@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="91" />
+  <meta name="ogacale-release" content="92" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -2710,7 +2710,12 @@
     initAppViewport();
 
     window.addEventListener('offline',renderUpdateTimestamp);
-    window.addEventListener('online',()=>syncScheduleData());
+    window.addEventListener('online',async()=>{
+      // A read started offline can still return cached data. Wait for it to
+      // settle so syncScheduleData starts a fresh request after reconnect.
+      if(scheduleSyncPromise)await scheduleSyncPromise;
+      if(navigator.onLine!==false)await syncScheduleData();
+    });
     initAppUpdates();
   </script>
   <script src="./analytics-config.js"></script>
