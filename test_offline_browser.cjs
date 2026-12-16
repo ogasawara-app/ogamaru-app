@@ -164,9 +164,29 @@ async function main(){
   assert.equal(await page.evaluate(()=>state.liveData.confirmed_updated_iso),stamp);
   snapshot={...snapshot,confirmed_view:{...confirmed,confirmed_updated_iso:newer,oga_confirmed_iso:newer,
     persisted_overrides:[{target_date:'2026-12-30',type:'arr',new_time:'15:30'}]}};
-  // The online event may still be finishing its previous read. Drain it before
-  // requesting the changed fixture, rather than reusing the coalesced promise.
-  assert.equal(await page.evaluate(async()=>{if(scheduleSyncPromise)await scheduleSyncPromise;return syncScheduleData();}),true);await assertConfirmed(page,'15:30');
+  // Hold a real cached response across reconnect. No manual refresh or timer
+  // should be needed for the later confirmed departure to replace it.
+  await page.evaluate(async()=>{if(scheduleSyncPromise)await scheduleSyncPromise;});
+  await context.setOffline(true);
+  await page.waitForFunction(()=>!navigator.onLine);
+  await page.evaluate(()=>{
+    const read=readScheduleResponse;
+    readScheduleResponse=async()=>{
+      readScheduleResponse=read;
+      const result=await read();
+      if(!result.online)await new Promise(resolve=>{window.releaseCachedRead=resolve;});
+      return result;
+    };
+    window.reconnected=new Promise(resolve=>window.addEventListener('online',()=>resolve(),{once:true}));
+    syncScheduleData();
+  });
+  await page.waitForFunction(()=>typeof window.releaseCachedRead==='function');
+  await context.setOffline(false);
+  await page.evaluate(async()=>{await window.reconnected;window.releaseCachedRead();});
+  await page.waitForFunction(()=>state.syncOK && state.liveData.confirmed_updated_iso===state.liveData.updated_iso &&
+    getDayInfo('2026-12-30').ogamaru.time==='15:30',null,{timeout:10000});
+  await assertConfirmed(page,'15:30');
+  console.log('PASS: reconnect during a cached read immediately refreshes the confirmed time');
   assert.equal(await page.evaluate(()=>getMemo('2027-01-01')),'再起動後に編集したメモ');
   dataFailure=true;assert.equal(await page.evaluate(async()=>{if(scheduleSyncPromise)await scheduleSyncPromise;return syncScheduleData();}),false);await assertConfirmed(page,'15:30');dataFailure=false;
   page=await restart(profile,true);await assertConfirmed(page,'15:30');
