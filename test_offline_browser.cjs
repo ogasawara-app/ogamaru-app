@@ -227,8 +227,15 @@ async function main(){
       if(tab==='home' && originalCache==='ogamaru-app-v89' && await after.locator('meta[name="ogacale-release"]').getAttribute('content')==='90'){
         await capture(before,`before-${width}-home`);
         await capture(after,`after-${width}-home`);
-        const headers=await Promise.all([before,after].map(p=>p.locator('header').screenshot({animations:'disabled'})));
-        if(!headers[0].equals(headers[1]))visualIssues.push(`Header changed: ${width}px`);
+        // Chrome can dither the gradient differently depending on the content height.
+        // Compare the exact styles and geometry of every header element.
+        const headers=await Promise.all([before,after].map(p=>p.locator('header, header *').evaluateAll(nodes=>
+          nodes.map(el=>{
+            const css=getComputedStyle(el);
+            return [el.outerHTML,el.getBoundingClientRect().toJSON(),css.background,css.color,css.font,css.opacity];
+          })
+        )));
+        assert.deepEqual(headers[1],headers[0],`Header changed: ${width}px`);
         for(const selector of ['#homeTimelineCard','.nav-btn','#syncWarningNote','#homeStartupSettings .start-tab-btn']){
           assert.deepEqual(await after.locator(selector).allTextContents(),await before.locator(selector).allTextContents());
         }
