@@ -263,13 +263,49 @@ async function main(){
   await before.goto(origin+'/baseline/index.html');await after.goto(origin+'/ogamaru-app/index.html');
   await loaded(before);await loaded(after);
   for(const width of [320,390,768]){
+    if(width!==320 && originalCache==='ogamaru-app-v93'){
+      await before.reload();
+      await loaded(before);
+    }
     for(const p of [before,after])await p.setViewportSize({width,height:844});
     for(const tab of ['home','calendar','hahajima']){
       for(const p of [before,after])await p.evaluate(async tab=>{switchTab(tab);await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));},tab);
-      // Compare the complete calendar with only the approved v92 wording shortened.
-      if(tab==='calendar' && originalCache==='ogamaru-app-v92'){
-        const departure=before.locator('#calDetailCard').getByText('東京(竹芝) 11:00発 → 翌日父島着',{exact:true});
-        if(await departure.count())await departure.evaluate(el=>{el.textContent='東京(竹芝) 11:00発';});
+      // Model only the approved v93 -> v94 calendar changes on the old page.
+      // Keep the original day cells, departure data, memo and detail markup.
+      if(originalCache==='ogamaru-app-v93' && tab!=='home'){
+        if(tab==='hahajima'){
+          const nav=after.locator('.haha-month-nav');
+          assert.equal(await nav.locator('button').count(),3);
+          const box=await nav.boundingBox();
+          assert.deepEqual([box.width,box.height],[111,31]);
+          const controls=await after.evaluate(()=>({
+            nav:document.querySelector('.haha-month-nav').outerHTML,
+            styles:[...document.querySelectorAll('style')].flatMap(el=>[...el.sheet.cssRules])
+              .filter(rule=>/haha-month-nav|#haha(Prev|Next)Month|^@media.*#view-hahajima h2/s.test(rule.cssText))
+              .map(rule=>rule.cssText).join('\n')
+          }));
+          await before.evaluate(({nav,styles})=>{
+            const style=document.createElement('style');
+            style.textContent=styles;
+            document.head.append(style);
+            const select=document.querySelector('#hahaMonthSelect');
+            if(select)select.outerHTML=nav;
+            const legend=document.querySelector('#hahaCalendar > p');
+            const row=document.querySelector('#hahaTodayBtn')?.parentElement;
+            if(row){
+              row.className='flex items-center justify-center gap-4 text-[11px] font-bold mb-2';
+              row.replaceChildren(...legend.querySelectorAll('span'));
+              for(const label of row.children)label.classList.remove('font-semibold');
+            }
+            legend.remove();
+          },controls);
+        }
+        await before.addStyleTag({content:`
+          #calDetailCard .text-teal-800, #hahaDetailCard .text-teal-800,
+          #view-hahajima span.text-teal-800, #hahaCalendar [aria-label^="母島発"].text-teal-800 {
+            color: #007d61;
+          }`});
+        await before.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
       }
       const a=await capture(before,`before-${width}-${tab}`),b=await capture(after,`after-${width}-${tab}`);
       if(!a.equals(b))visualIssues.push(`Appearance changed: ${width}px ${tab}`);

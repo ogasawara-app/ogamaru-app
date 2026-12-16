@@ -94,10 +94,10 @@ assert.equal(run('hahaNotices(currentNotices()).length'),1);
 run(`state.liveData.alerts=[];state.liveData.cancellations=[{target_date:'9999-12-01',type:'dep'}]`);
 assert.equal(run('ogaNeedsCheck()'),true);
 assert.equal(run('hahaDateKey(2026,11,3)'),'2026-11-03');
-run("state.hahaFilter='cancel'");
-assert.equal(run("hahaMatchesFilter(getDayInfo('2026-12-03'))"),true);
-assert.equal(run("hahaMatchesFilter(getDayInfo('2026-11-28'))"),false);
-assert.ok(html.includes('data-haha-view="calendar"'));
+assert.ok(!html.includes('id="hahajimaList"'));
+assert.ok(!html.includes('data-haha-view='));
+assert.ok(!html.includes('id="hahaTodayBtn"'));
+assert.ok(!html.includes('id="hahaMonthSelect"'));
 assert.ok(!html.includes('運航状況は公式確認が必要です'));
 assert.ok(html.includes('ogamaru_day_memos_v1'));
 console.log('14 ship-alert and calendar assertions passed');
@@ -128,7 +128,8 @@ assert.equal(run("hahaDisplayAlert()"),null);
 assert.equal(run("hahaLiveStatus()"),null);
 console.log('8 operator live display assertions passed');
 
-assert.equal(run("state.hahaView"),'calendar');
+assert.equal(run("hasHahaMonth('2026-11') && hasHahaMonth('2027-04')"),true);
+assert.equal(run("hasHahaMonth('2026-10') || hasHahaMonth('2027-05') || hasHahaMonth('2026-13')"),false);
 assert.equal(run("hahaMonthCells(2026,11).length"),35);
 assert.equal(run("hahaMonthCells(2026,11).at(-1).date"),'2026-12-05');
 assert.equal(run("hahaMonthCells(2026,11).at(-1).outside"),true);
@@ -156,13 +157,13 @@ assert.equal(previews[0].textContent,'母島の予定');
 assert.equal(previews[1].textContent,'母島の予定');
 run("state.selectedDate='2026-11-29';renderMemoEditor()");
 assert.equal(memoRecord.children[0].children[0].textContent,'母島の予定');
-run("state.hahaSelected='2026-11-29';state.hahaFilter='all';renderHahaCalendar(2026,11,30)");
+run("state.hahaSelected='2026-11-29';renderHahaCalendar(2026,11)");
 assert.ok(hahaCalendar.innerHTML.includes('data-haha-day="2026-12-05"'));
 assert.ok(hahaCalendar.innerHTML.includes('data-memo-date="2026-11-29"'));
 assert.ok(hahaCalendar.innerHTML.includes('母島の予定'));
 assert.ok(hahaCalendar.innerHTML.includes('opacity-40'));
 hahaField.textContent='古い表示';
-run("renderHahaCalendar(2026,11,30)");
+run("renderHahaCalendar(2026,11)");
 assert.equal(hahaMemoRecord.children[0].children[0].textContent,'母島の予定');
 assert.equal(run("saveMemoEntry('2026-11-29','a','')"),true);
 run("updateMemoPreview('2026-11-29');renderMemoEditor('haha')");
@@ -170,7 +171,7 @@ assert.equal(run("getMemo('2026-11-29')"),'');
 run("renderMemoEditor()");
 assert.equal(field.textContent,'タップして入力');
 assert.equal(run("saveMemoEntry('2026-12-05','a','<img onerror=alert(1)>')"),true);
-run("renderHahaCalendar(2026,11,30)");
+run("renderHahaCalendar(2026,11)");
 assert.ok(hahaCalendar.innerHTML.includes('&lt;img onerror=alert(1)&gt;'));
 assert.ok(!hahaCalendar.innerHTML.includes('<img onerror=alert(1)>'));
 assert.ok(!html.includes('予約不要・当日窓口購入'));
@@ -370,7 +371,7 @@ assert.ok(html.indexOf('id="hahaDayMemo"') < html.indexOf('id="hahaDetailCard"')
 assert.ok(hahaDetailCard.innerHTML.includes('11月30日') || hahaDetailCard.innerHTML.includes('11月29日'));
 assert.ok(!hahaCalendar.innerHTML.includes('font-bold text-sm text-slate-800'));
 
-assert.ok(html.indexOf('data-haha-view="calendar"') < html.indexOf('data-haha-view="list"'));
+assert.ok(html.includes('id="hahaPrevMonth"') && html.includes('id="hahaMonthTitle"') && html.includes('id="hahaNextMonth"'));
 assert.equal(run("operationDateLabel(['2026-11-30'],'2026-11-30')"),'');
 assert.equal(run("operationDateLabel(['2026-12-01'],'2026-11-30')"),'12/1');
 assert.equal(run("operationDateLabel(['2026-12-02'],'2026-11-30')"),'12/2');
@@ -391,7 +392,7 @@ assert.equal(run("ogaChangeLines(null,'2026-11-30',[],[{date:'2026-12-01',label:
 assert.equal(run("ogaChangeLines({title:'欠航',targetDates:['2026-11-29']},'2026-11-30',[],[]).length"),0);
 assert.ok(html.includes('const hahaLines=hahaChangeLines(hahaDisplayAlert())'));
 assert.ok(html.includes("targetDates: topAlert ? (topAlert.target_dates || []) : ov ? [ov.target_date] : []"));
-console.log('Dated ferry alerts and view button ordering assertions passed');
+console.log('Dated ferry alerts and month buttons assertions passed');
 
 assert.equal(run("datedHahaAlert({target_date:'2026-11-30',status:'父島発 11:00（変更情報あり）／母島発 15:00（変更情報あり）',is_alert:'true'},'2026-11-30')"),'父島発11:00に変更／母島発15:00に変更');
 assert.equal(run("datedHahaAlert({target_date:'2026-11-30',status:'父島発 欠航・運休',is_alert:'true'},'2026-11-30')"),'父島発 欠航・運休');
@@ -410,6 +411,11 @@ const exampleDetails=run("hahaDepartures(departureExample).map(hahaLegDetailHtml
 assert.ok(exampleDetails[0].includes('11:00に変更'));
 assert.ok(exampleDetails[0].includes('text-rose-700'));
 assert.ok(exampleDetails[1].includes('14:00'));
+assert.ok(exampleDetails[1].includes('haha-origin'));
+for(const render of ['hahaLegCompactHtml','hahaLegDetailHtml']){
+  const changed=run(`hahaDepartures({back:'12:00',changedDirections:['back']}).map(${render})[0]`);
+  assert.ok(changed.includes('text-rose-700') && !changed.includes('haha-origin'));
+}
 assert.ok(!exampleDetails[1].includes('16:00'));
 assert.ok(!exampleDetails[1].includes('変更'));
 assert.ok(!exampleDetails[1].includes('text-rose-700'));
@@ -434,10 +440,9 @@ assert.ok(!html.includes('※予定表です。'));
 assert.ok(!html.includes('船の位置は予定に基づく表示です。'));
 console.log('Official source link, compact warnings and launcher name assertions passed');
 
-assert.equal(run("calendarLayoutMode('calendar','list')"),'oga');
-assert.equal(run("calendarLayoutMode('hahajima','calendar')"),'haha');
-assert.equal(run("calendarLayoutMode('hahajima','list')"),'');
-assert.equal(run("calendarLayoutMode('home','calendar')"),'');
+assert.equal(run("calendarLayoutMode('calendar')"),'oga');
+assert.equal(run("calendarLayoutMode('hahajima')"),'haha');
+assert.equal(run("calendarLayoutMode('home')"),'');
 assert.equal(run("hahaCalendarDetailLegs(departureExample).map(l=>l.origin).join(',')"),'父島');
 assert.equal(run("hahaCalendarDetailLegs({out:'7:30 → 9:30',back:'14:00 → 16:00'}).length"),2);
 assert.equal(run("hahaCalendarDetailLegs({out:'7:30 → 9:30',back:'欠航・運休',changedDirections:['back']}).map(l=>l.origin).join(',')"),'母島');
@@ -539,7 +544,7 @@ assert.equal(run("Boolean(applyHahaLive('2026-11-30',{status:'regular',out:'7:30
 assert.equal(run("activeHahaStatus(elapsedStatus,elapsedData,'2026-11-30','14:59').is_alert"),'true');
 assert.equal(run("activeHahaStatus(elapsedStatus,elapsedData,'2026-11-30','15:00').is_alert"),'false');
 
-assert.ok(!html.slice(html.indexOf('id="hahaLiveBanner"'),html.indexOf('id="hahaTodayBtn"')).includes('<a '));
+assert.ok(!html.slice(html.indexOf('id="hahaLiveBanner"'),html.indexOf('id="hahaCalendar"')).includes('<a '));
 assert.ok(!html.includes('母＝母島発</span>　時刻順'));
 
  // Calendar dates follow the Japanese date across a month boundary.
