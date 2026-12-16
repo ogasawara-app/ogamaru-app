@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="88" />
+  <meta name="ogacale-release" content="89" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -72,19 +72,57 @@
     #shipStatusBadge { font-size: clamp(14px, 4.1vw, 17px); padding-top: 9px; padding-bottom: 9px; }
     #prevEventBox, #afterEventBox { min-height: clamp(112px, 20dvh, 168px); padding-top: 12px; padding-bottom: 12px; }
     #nextEventBox { min-width: 0; container-type: inline-size; min-height: clamp(156px, 27dvh, 232px); padding: 20px 10px; }
-    #nextEventLabel.near-event { font-size: clamp(18px, 5.3vw, 24px); line-height: 1.3; margin-bottom: 12px; }
+    .focus-port .stack { fill:#ffab12; }
+    .focus-port.outbound .stack { fill:#ffe08b; }
+    .focus-port.outbound .sea { stroke:#ffdfa3; }
+
+    #nextEventBox .homeEventHeading { display:flex; align-items:baseline; justify-content:center; gap:6px; white-space:nowrap; }
+    #nextEventBox .homeEventHeading #nextEventLabel { font-size: clamp(17px,5.1vw,21px); margin:0; line-height:1.25; }
+    #nextEventBox .homeEventHeading #nextTypeBadge { margin:0; font-weight:800; font-size: clamp(18px,5.1vw,22px); line-height:1.18; border-radius:9px; padding:5px 8px; }
+    #nextEventBox #nextTypeBadge { margin:6px 0 15px; font-weight:800; font-size: clamp(19px,6.1vw,25px); line-height:1.18; border-radius:9px; padding:5px 10px; }
+    #nextEventBox #nextTypeBadge.focus-port { display:inline-flex; align-items:center; justify-content:center; white-space:nowrap; color:#fff; background:#075985; letter-spacing:.035em; padding:3px 9px 3px 5px; gap:4px; font-size: clamp(18px,5.1vw,22px); }
+    #nextEventBox #nextTypeBadge.focus-port.outbound { background:#b94707; }
+    #nextEventBox #nextTypeBadge svg { display:block; flex:none; width: clamp(39.45px,12.7273vw,53.45px); height: clamp(38.05px,12.2727vw,51.55px); }
+    #portTime { font-weight:800; letter-spacing:-.035em; font-size: clamp(23px,7.2vw,30px); line-height:1.2; }
+    #nextEventBox.tomorrow { padding-block:12px; }
+    #nextEventBox.tomorrow .homeEventHeading #nextEventLabel,
+    #nextEventBox.tomorrow #nextTypeBadge { font-size: clamp(23px,7.25vw,30px); line-height:1.18; font-weight:800; }
+    #nextEventBox.tomorrow .homeEventHeading { margin-bottom:10px; }
+    #nextEventBox.tomorrow #nextDate { font-size: clamp(19px,5.85vw,25px); }
+    #nextEventBox.tomorrow #nextWeekday { margin-top:3px; font-size: clamp(14px,4.1vw,18px); }
+    #nextEventBox.tomorrow #nextTypeBadge { margin:7px 0 0; padding:3px 12px; }
+    #nextEventBox.tomorrow #portTime { margin-top:9px; font-size: clamp(16px,4.9vw,21px); }
+    #nextEventBox.future .homeEventHeading { margin-bottom:16px; }
+    #nextEventBox.future #nextCountdown { margin-top:8px; }
+    #nextEventBox [hidden] { display:none!important; }
+    @media (max-width:349px) { #nextEventBox .homeEventHeading { gap:4px; } }
     /* Size for six-character dates using the card's content width, including fallback fonts. */
     #nextDate { font-size: min(8.5vw, 54px); }
     @supports (font-size: 1cqi) {
       #nextDate { font-size: min(23cqi, 54px); }
     }
-    #nextWeekday { font-size: clamp(19px, 5.5vw, 25px); }
+    #nextWeekday { margin-top: 4px; font-size: clamp(19px, 5.5vw, 25px); }
     #nextCountdown { font-size: clamp(13px, 4.2vw, 18px); margin-top: 4px; line-height: 1.4; }
     #prevDate, #afterDate { font-size: clamp(14px, 4.3vw, 20px); white-space: nowrap; }
     #prevTypeBadge, #afterTypeBadge { padding-left: 6px; padding-right: 6px; }
     #prevTime, #afterTimeNormal { font-size: 15px; }
     #syncWarningNote { font-size: 12px; }
-    #homeStartupSettings { font-size: 13px; gap: 8px; }
+    #screenNav, #homeStartupSettings { width: calc(100% - 1.5rem); margin-bottom: max(.75rem, env(safe-area-inset-bottom)); }
+    #homeActions > #screenNav { width: 100%; max-width: none; margin: 0 auto 12px; box-shadow: 0 2px 6px #073b5c0d; }
+    #homeStartupSettings[hidden] { display: none; }
+    #homeStartupSettings { font-size: 13px; gap: 6px 12px; padding: 8px 10px; background: white; border: 1px solid #e2e8f0; border-radius: 16px; }
+    @media (max-height: 700px) {
+      #view-home:not(.hidden) { gap: 12px; }
+      #homeTimelineCard { padding-block: 16px; }
+      #homeTodayGroup { gap: 8px; margin-bottom: 16px; }
+      #homeActions > #screenNav { margin-bottom: 8px; }
+      #homeActions > #screenNav > div { padding-block: 7px; }
+    }
+    @media (max-height: 600px) {
+      #view-home:not(.hidden) { gap: 8px; }
+      #homeTimelineCard { padding-block: 10px; }
+      #homeTodayGroup { margin-bottom: 10px; }
+    }
     #homeStartupSettings .start-tab-btn { font-size: 13px; min-height: 36px; padding: 6px 10px; }
     #homeInstallBtn { font-size: 13px; min-height: 44px; padding: 10px 16px; }
     #view-home #operationStatusBox { padding-top: 14px; padding-bottom: 14px; }
@@ -317,10 +355,27 @@
 
           <!-- Center: Next Event (MAIN FOCUS) -->
           <div id="nextEventBox" class="col-span-6 flex flex-col items-center justify-center px-2 py-4 rounded-2xl bg-gradient-to-b from-sky-50/70 to-white border-2 border-sky-200 shadow-sm relative">
-            <span id="nextEventLabel" class="mb-1 text-lg sm:text-2xl font-bold text-slate-500 leading-none">次回</span>
+            <div class="homeEventHeading" id="homeEventHeading">
+              <span id="nextEventLabel">次回</span>
+              <span id="portTime" hidden></span>
+            </div>
             <span id="nextDate" class="text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight leading-none whitespace-nowrap"></span>
             <span id="nextWeekday" class="text-lg sm:text-2xl font-bold text-slate-500 leading-tight"></span>
             <span id="nextTypeBadge" class="hidden"></span>
+            <template id="portShipTemplate">
+              <svg viewBox="0 -10 56 54" aria-hidden="true">
+                <g class="smoke" opacity="0" fill="#ffffff">
+                  <path d="M-5.7 2.7 C-9.65 2.6 -9.5 -2.1 -6 -2.25 C-5.6 -4.25 -3.8 -4.65 -2.3 -3.9 C-.6 -6.7 4.1 -5.55 4.35 -2.25 C8.75 -2.8 9.3 2.95 5.5 3.15 Q3.8 3.4 2.9 2.95 C1.8 4.4 -2.3 4.35 -3.5 2.7 Q-4.4 3.15 -5.7 2.7Z"/>
+                </g>
+                <g class="ship" fill="white">
+                  <path class="stack" d="M19 5h5v6h-5z"/>
+                  <rect x="14" y="11" width="16" height="7" rx="1.7" fill="#e5f4ff"/>
+                  <path d="M6 18h32l-5.2 8H11.2z"/>
+                </g>
+                <path class="sea" stroke="#7dd3fc" fill="none" stroke-width="1.9" stroke-linecap="round"/>
+                <path class="wake" stroke="white" fill="none" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </template>
             <span id="nextCountdown" class="text-sm sm:text-base font-extrabold text-sky-800"></span>
             <div id="nextTimeContainer" class="hidden mt-2">
               <div id="nextTimeChanged" class="px-3 py-1 rounded-xl bg-rose-600 text-white text-sm font-extrabold">時刻変更</div>
@@ -342,6 +397,12 @@
         </div>
 
 
+      </div>
+
+      <div id="homeActions">
+        <div class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px]">
+          <span id="syncWarningNote" class="text-slate-500" role="status" aria-live="polite">最終更新：—</span>
+        </div>
       </div>
 
       <!-- Unified Operation Status & Change Summary Card -->
@@ -374,19 +435,6 @@
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px]">
-        <span id="syncWarningNote" class="text-slate-500" role="status" aria-live="polite">最終更新：—</span>
-      </div>
-      <div id="homeStartupSettings" class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs font-semibold text-slate-600 pt-1" role="group" aria-label="起動時の初期表示画面">
-        <span>起動時の初期表示画面：</span>
-        <div class="inline-flex flex-wrap justify-center gap-1">
-          <button type="button" data-start-tab="home" data-start-style="compact" class="start-tab-btn px-2 py-1.5 rounded-md border text-xs font-semibold">ホーム</button>
-          <button type="button" data-start-tab="calendar" data-start-style="compact" class="start-tab-btn px-2 py-1.5 rounded-md border text-xs font-semibold">カレンダー</button>
-          <button type="button" data-start-tab="hahajima" data-start-style="compact" class="start-tab-btn px-2 py-1.5 rounded-md border text-xs font-semibold">はは丸</button>
-        </div>
-      </div>
-
-      
     </section>
 
     <!-- ==================== CALENDAR VIEW ==================== -->
@@ -619,8 +667,17 @@
     最新の公式データを確認しました
   </div>
 
-  <!-- Bottom Navigation Bar -->
-  <nav class="shrink-0 max-w-xl mx-auto mt-1 bg-white/95 backdrop-blur border border-slate-200/90 rounded-2xl shadow-xl z-40" style="width:calc(100% - 1.5rem);margin-bottom:0.75rem">
+  <!-- The home screen uses this bottom slot for the startup preference. -->
+  <div id="homeStartupSettings" hidden class="shrink-0 max-w-xl mx-auto flex flex-wrap items-center justify-center text-xs font-semibold text-slate-600" role="group" aria-label="起動時の初期表示画面">
+    <span>起動時の初期表示画面</span>
+    <div class="inline-flex flex-wrap justify-center gap-1">
+      <button type="button" data-start-tab="home" data-start-style="compact" class="start-tab-btn px-2 py-1.5 rounded-md border text-xs font-semibold">ホーム</button>
+      <button type="button" data-start-tab="calendar" data-start-style="compact" class="start-tab-btn px-2 py-1.5 rounded-md border text-xs font-semibold">カレンダー</button>
+      <button type="button" data-start-tab="hahajima" data-start-style="compact" class="start-tab-btn px-2 py-1.5 rounded-md border text-xs font-semibold">はは丸</button>
+    </div>
+  </div>
+
+  <nav class="shrink-0 max-w-xl mx-auto mt-1 bg-white/95 backdrop-blur border border-slate-200/90 rounded-2xl shadow-xl z-40" id="screenNav" aria-label="画面切り替え">
     <div class="grid grid-cols-3 py-3">
       <button type="button" data-tab="home" class="nav-btn tab-active flex flex-col items-center justify-center gap-1.5 text-sm sm:text-base font-extrabold py-0.5">
         <i data-lucide="home" class="w-6 h-6"></i>
@@ -1415,17 +1472,154 @@
 
     function homeEventKey(ev){return ev?ev.date+'_'+ev.type:null;}
     function homeTimeline(events,today,clock,key=null){
-      const next=events.findIndex(e=>e.date+' '+e.time>today+' '+clock);
+      // Events already include confirmed time changes. Keep the current one
+      // for 30 minutes, including when the grace period crosses midnight.
+      const cutoff=Date.parse(today+'T'+clock+':00+09:00')-30*60*1000;
+      const next=events.findIndex(e=>Date.parse(e.date+'T'+e.time+':00+09:00')>cutoff);
       const automatic=next===-1?events.length:next;
       const selected=key?events.findIndex(e=>homeEventKey(e)===key):-1;
       const index=selected>=0?selected:automatic;
       return {prev:events[index-1]||null,center:events[index]||null,after:events[index+1]||null,browsing:selected>=0&&index!==automatic};
     }
-    function homeEventSummary(ev,today,includeType=true){
-      const days=diffDays(today,ev.date);
-      const when=days===0?'本日':days===1?'明日':days===-1?'昨日':days>1?'あと'+days+'日':(-days)+'日前';
-      return when+' '+ev.time+(includeType?' '+ev.label:'');
+    // Only the active home card animates. Each voyage runs in one direction.
+    const SHIP_CYCLE_MS=10600;
+    let homeShip=null;
+    function makeShip(out){
+      const svg=document.getElementById('portShipTemplate').content.firstElementChild.cloneNode(true);
+      // Each puff has a start time, lifetime, scale, horizontal drift and rise.
+      const clouds=out ?
+        [[.10,3.50,1,16.7,5.48],[2.45,3.05,.72,10.8,6.1]] :
+        [[.78,2.55,.32,3.1,10.7],[1.66,2.38,.35,3.0,9.35],[2.54,2.12,.30,2.65,8.4]];
+      const first=svg.querySelector('.smoke');
+      for(let i=1;i<clouds.length;i++)first.before(first.cloneNode(true));
+      return {svg,out,clouds,puffs:svg.querySelectorAll('.smoke'),ship:svg.querySelector('.ship'),
+        sea:svg.querySelector('.sea'),wake:svg.querySelector('.wake'),start:performance.now(),frame:0};
     }
+
+    function paintHomeShip({out,ship,sea,wake,puffs,clouds},elapsed){
+      const phase=elapsed/SHIP_CYCLE_MS*2*Math.PI;
+      const secs=elapsed/1000;
+      const smooth=u=>.5-.5*Math.cos(Math.PI*Math.min(1,Math.max(0,u)));
+      const clamp=v=>Math.min(1,Math.max(0,v));
+      const coast=u=>u<.15 ? u*u/.255 : u>.85 ? 1-(1-u)*(1-u)/.255 : (u-.075)/.85;
+      // Small vessel moves horizontally first on arrival, last on departure.
+      const fade=smooth((secs-7.85)/1.45);
+      const reappear=smooth((secs-9.65)/.95);
+      const distant=!out && secs>=9.45;
+      const side=out ? 1-coast(clamp((secs-5.15)/3.25))
+                     : distant?0:coast(clamp((secs-.3)/3.1));
+      const proximity=out ? 1-smooth((secs-1.75)/3.4)
+                          : smooth((secs-3.4)/3.4)*(1-fade);
+      const reset=out?smooth((secs-9.55)/.95):0;
+      const move=out?1-proximity:proximity;
+      const opacity=out ? smooth(side)+reset : (.17+.83*smooth(side))*(1-fade)+.17*reappear;
+      ship.setAttribute('opacity',opacity);
+      const cx=out&&secs>=9.3?28:52-24*side;
+      const near=out?(secs>=9.3?1:proximity):(distant?0:smooth((secs-3.4)/3.4));
+      const size=.18+1.08*near;
+      const rock=Math.sin(phase*3)*5.5*near;
+      const y=12.5+near*(7.8+1.31*Math.sin(phase*3-.6));
+      ship.setAttribute('transform',`translate(${cx} ${y}) rotate(${rock}) scale(${size}) translate(-22 -18)`);
+      puffs.forEach((puff,i)=>{
+        const [start,duration,ratio,wind,rise]=clouds[i];
+        const age=clamp((secs-start)/duration);
+        const lift=1-(1-age)**2.3;
+        const drift=age*(.68+.32*age);
+        const initialX=out?(i===0?27.4:26.15):51.91-24*coast(clamp((start-.3)/3.1));
+        const initialY=out?(i===0?1.3:2.6):9.3;
+        const puffX=initialX-wind*drift;
+        const puffY=initialY-rise*lift;
+        const scale=ratio*(.2+.72*smooth(age/(out ? .34 : .20))+.23*age);
+        const puffAlpha=(out ? .98 : .94)*smooth(age/(out ? .19 : .14))*(1-smooth((age-(out ? .53 : .49))/(out ? .47 : .51)));
+        puff.setAttribute('transform',`translate(${puffX} ${puffY}) scale(${scale*(.94+.18*age)} ${scale*(1.04-.12*age)})`);
+        puff.setAttribute('opacity',puffAlpha);
+      });
+      const d=27+7.2*(proximity+reset)+Math.sin(phase*3-.32)*1.2;
+      const x=27.5+2.75*Math.sin(phase*3+.45);
+      sea.setAttribute('d',`M3 ${d} C6 ${d+2.8} ${x-3} ${d+2.8} ${x} ${d} C${x+3} ${d+2.8} 50 ${d+2.8} 53 ${d}`);
+      const span=6+7*smooth(move)*(1-reset);
+      wake.setAttribute('d',out?`M${28-span} 38 Q28 ${36-2*move} ${28+span} 38`:`M${28-span} 38 Q28 41 ${28+span} 38`);
+      wake.setAttribute('opacity',.06+.65*smooth(move)*(1-reset));
+    }
+
+    function stopHomeShip(){
+      if(homeShip)cancelAnimationFrame(homeShip.frame);
+      homeShip=null;
+    }
+
+    function updateHomeShip(badge,event,active){
+      const animate=active && state.tab==='home' && !document.hidden;
+      const type=animate?event.type:'';
+      if(homeShip && homeShip.type===type)return;
+      stopHomeShip();
+      badge.textContent=event?.label??'';
+      if(!animate)return;
+      const current=makeShip(type==='dep');
+      homeShip=current;
+      current.type=type;
+      badge.prepend(current.svg);
+      if(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches){
+        paintHomeShip(current,current.out?1100:7100);
+        return;
+      }
+      let last=-Infinity;
+      function draw(now){
+        if(homeShip!==current)return;
+        // Match the preview's 20 fps without doing work on every display frame.
+        if(now-last>=49){
+          const elapsed=Math.max(0,now-current.start);
+          last=now;
+          paintHomeShip(current,elapsed%SHIP_CYCLE_MS);
+        }
+        current.frame=requestAnimationFrame(draw);
+      }
+      draw(current.start);
+    }
+
+    function renderHomeCenter(center,today,browsing){
+      const card=document.getElementById('nextEventBox');
+      const row=document.getElementById('homeEventHeading');
+      const top=document.getElementById('nextEventLabel');
+      const time=document.getElementById('portTime');
+      const date=document.getElementById('nextDate');
+      const weekday=document.getElementById('nextWeekday');
+      const badge=document.getElementById('nextTypeBadge');
+      const summary=document.getElementById('nextCountdown');
+      const days=center?diffDays(today,center.date):null;
+      const current=days===0 && !browsing;
+      const isTomorrow=days===1;
+      const future=days>1;
+      const color=center?.isChanged?'text-rose-800':center?.type==='dep'?'text-amber-800':'text-sky-800';
+      card.classList.toggle('tomorrow',isTomorrow);
+      card.classList.toggle('future',future);
+      // Keep visual order and screen-reader order identical. Do not reparent
+      // the running SVG on a data refresh for the same event.
+      const layout=isTomorrow?'tomorrow':future?'future':'timed';
+      if(card.dataset.layout!==layout){
+        if(isTomorrow)weekday.after(time,badge);
+        else if(future){row.append(badge);weekday.after(time);}
+        else {row.append(time);row.after(badge);}
+        card.dataset.layout=layout;
+      }
+      top.textContent=days===0?'本日':isTomorrow?'明日':'次回';
+      top.className=future?'font-bold text-slate-500':'font-extrabold whitespace-nowrap '+(days===0&&!center.isChanged?'text-[#e64a19]':color);
+      top.classList.toggle('hidden',!center||days<0||(future&&browsing));
+      time.hidden=!center||future;
+      time.textContent=time.hidden?'':center.time;
+      time.className=color;
+      date.textContent=center?fmtDateShort(center.date):'未収録';
+      weekday.textContent=center?fmtWeekday(center.date):'';
+      badge.className=!center?'hidden':current?'focus-port'+(center.type==='dep'?' outbound':''):
+        center.type==='arr'?'bg-sky-50 text-sky-700':'bg-amber-50 text-amber-700';
+      updateHomeShip(badge,center,current);
+      summary.textContent=!center?'公式時刻表を確認':future?'あと'+days+'日':
+        days===-1?'昨日':days<0?(-days)+'日前':'';
+      summary.className='text-sm sm:text-base font-extrabold '+color;
+      summary.classList.toggle('hidden',!summary.textContent);
+      document.getElementById('nextTimeContainer').classList.toggle('hidden',!center?.isChanged);
+      document.getElementById('nextTimeChanged').textContent='時刻変更';
+    }
+
     function renderHome() {
       refreshCurrentDate();
       const events = getEventsList().filter(e => !e.cancelled);
@@ -1459,24 +1653,7 @@
           normal.textContent=ev.time;changed.textContent='変更 '+ev.time;
         }
       }
-      const nearEvent=center && [0,1].includes(diffDays(today,center.date));
-      const summaryColor=center?.isChanged?'text-rose-800':center?.type==='dep'?'text-amber-800':'text-sky-800';
-      const topColor=center && center.date===today && !center.isChanged?'text-[#e64a19]':summaryColor;
-      const topLabel=document.getElementById('nextEventLabel');
-      topLabel.textContent=nearEvent?homeEventSummary(center,today,false):'次回';
-      topLabel.className=nearEvent?'near-event font-extrabold whitespace-nowrap '+topColor:'mb-1 text-lg sm:text-2xl font-bold text-slate-500 leading-none';
-      topLabel.classList.toggle('hidden',!center||(!nearEvent&&browsing));
-      document.getElementById('nextDate').textContent=center?fmtDateShort(center.date):'未収録';
-      document.getElementById('nextWeekday').textContent=center?fmtWeekday(center.date):'';
-      const centerBadge=document.getElementById('nextTypeBadge');
-      centerBadge.textContent=center?.label??'';
-      centerBadge.className=center?'mt-1.5 inline-block px-2.5 py-0.5 rounded-md text-xl sm:text-2xl leading-tight font-bold '+(center.type==='arr'?'bg-sky-50 text-sky-700':'bg-amber-50 text-amber-700'):'hidden';
-      const summary=document.getElementById('nextCountdown');
-      summary.textContent=center?homeEventSummary(center,today,false):'公式時刻表を確認';
-      summary.className='text-sm sm:text-base font-extrabold '+summaryColor;
-      summary.classList.toggle('hidden',Boolean(nearEvent));
-      document.getElementById('nextTimeContainer').classList.toggle('hidden',!center?.isChanged);
-      document.getElementById('nextTimeChanged').textContent='時刻変更';
+      renderHomeCenter(center,today,browsing);
       renderOperationStatus();
 
     }
@@ -1811,7 +1988,15 @@
 
     function switchTab(tabName) {
       if (!TAB_ORDER.includes(tabName)) tabName = 'home';
+      if(tabName!=='home')stopHomeShip();
       state.tab = tabName;
+      // Reuse the same buttons, handlers and selected state in both positions.
+      const nav=document.getElementById('screenNav');
+      const settings=document.getElementById('homeStartupSettings');
+      const homeActions=document.getElementById('homeActions');
+      settings.hidden=tabName!=='home';
+      if(tabName==='home' && nav.parentElement!==homeActions)homeActions.prepend(nav);
+      if(tabName!=='home' && nav.parentElement===homeActions)settings.after(nav);
       updateCalendarLayout();
       TAB_ORDER.forEach(t => {
         document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tabName);
@@ -1884,6 +2069,7 @@
     }
     function handleAppVisibility() {
       if(document.hidden){
+        stopHomeShip();
         appWasHidden=true;
         viewportTimers.forEach(clearTimeout);
         return;
@@ -2501,18 +2687,25 @@
     });
 
     // Init
+    window.matchMedia?.('(prefers-reduced-motion: reduce)')?.addEventListener?.('change',()=>{
+      stopHomeShip();
+      if(state.tab==='home')renderHome();
+    });
     window.lucide?.createIcons();
     renderHome();
     updateStartTabButtons();
     switchTab(restoreUpdateView()||getStartTab());
     showSharedInstallEntry();
     syncScheduleData();
-    setInterval(() => {
+    // Refresh on the minute boundary even when the app was opened mid-minute.
+    function refreshOnMinute() {
+      setTimeout(refreshOnMinute,60000-Date.now()%60000);
       refreshCurrentDate();
       renderHome();
       if (state.tab === 'hahajima') renderHahajima();
       else if (state.tab === 'calendar') renderCalendar();
-    }, 60 * 1000);
+    }
+    setTimeout(refreshOnMinute,60000-Date.now()%60000);
     setInterval(syncScheduleData, 2 * 60 * 1000);
     initAppViewport();
 

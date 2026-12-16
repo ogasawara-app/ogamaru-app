@@ -33,9 +33,17 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
     assert.ok(await mp.locator('#infoModal').isVisible());
     assert.ok(!(await mp.locator('#infoModal').innerText()).includes('過去データ'));
     await mp.locator('#closeInfoModalBtn').click();
+    await mp.evaluate(()=>document.fonts.ready);
+    assert.ok(await mp.evaluate(()=>{
+      const rect=id=>document.getElementById(id).getBoundingClientRect();
+      const nav=rect('screenNav'),time=rect('syncWarningNote'),settings=rect('homeStartupSettings');
+      return rect('homeTimelineCard').bottom<=nav.top && nav.bottom<=time.top &&
+        time.bottom<=settings.top && settings.bottom<=innerHeight && settings.bottom>=innerHeight-24;
+    }),'Home: date, navigation, timestamp, then startup settings at bottom');
+    await mp.locator('#homeStartupSettings [data-start-tab="hahajima"]').click();
+    assert.deepEqual(await mp.evaluate(()=>[state.tab,getStartTab()]),['home','hahajima']);
     await mp.evaluate(()=>{
       sessionStorage.setItem(APP_RESUME_KEY,JSON.stringify({at:Date.now(),release:currentAppRelease(),view:{tab:'changes'}}));
-      saveStartTab('hahajima');
     });
     await mp.reload({waitUntil:'domcontentloaded'});
     assert.equal(await mp.evaluate(()=>state.tab),'hahajima');
@@ -43,6 +51,9 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       await mp.locator('[data-tab="'+tab+'"]').click();
       assert.equal(await mp.evaluate(()=>state.tab),tab);
       assert.ok(await mp.locator('#view-'+tab).isVisible());
+      assert.equal(await mp.locator('#homeStartupSettings').isVisible(),tab==='home');
+      assert.equal(await mp.locator('#homeActions > #screenNav').count(),tab==='home'?1:0);
+      assert.equal(await mp.locator('.nav-btn').count(),3);
     }
     assert.deepEqual(minimalErrors,[]);
     await mc.close();
@@ -70,6 +81,56 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       });
       assert.deepEqual(failures,[],`Home date overflow at ${width}px`);
     }
+    // Check both transitions and every distinct card in one complete voyage.
+    const cases=[
+      ['16','10:00','明日12月17日(木)11:00入港',0],
+      ['17','11:29','本日11:00入港12月17日(木)',3],
+      ['17','11:30','次回出港12月20日(日)あと3日',0],
+      ['18','09:00','次回出港12月20日(日)あと2日',0],
+      ['19','09:00','明日12月20日(日)15:00出港',0],
+      ['20','15:29','本日15:00出港12月20日(日)',2],
+      ['20','15:30','次回入港12月23日(水)あと3日',0],
+      ['21','09:00','次回入港12月23日(水)あと2日',0],
+      ['22','09:00','明日12月23日(水)11:00入港',0]
+    ];
+    await dp.evaluate(()=>{state.liveData=null;state.homeEventKey=null;document.getElementById('nextDate').style.fontFamily='';});
+    for(const width of [320,390,768]){
+      await dp.setViewportSize({width,height:844});
+      for(const [day,clock,expected,puffs] of cases){
+        const result=await dp.evaluate(async ([day,clock])=>{
+          getTodayStr=()=>'2026-12-'+day;
+          getJstTimeStr=()=>clock;
+          renderHome();
+          await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+          const card=document.getElementById('nextEventBox');
+          const box=card.getBoundingClientRect();
+          const fits=[...card.querySelectorAll('span,svg')].filter(el=>el.getClientRects().length).every(el=>{
+            const r=el.getBoundingClientRect();
+            return r.left>=box.left && r.right<=box.right && r.top>=box.top && r.bottom<=box.bottom;
+          });
+          const ship=homeShip;
+          renderHome();
+          return [card.innerText.replace(/\s/g,''),card.querySelectorAll('.smoke').length,fits,ship===homeShip];
+        },[day,clock]);
+        assert.deepEqual(result,[expected,puffs,true,true],width+'px '+day+' '+clock);
+      }
+    }
+    await dp.emulateMedia({reducedMotion:'reduce'});
+    const changed=await dp.evaluate(()=>{
+      getTodayStr=()=> '2026-12-17';
+      state.liveData={schema_version:2,alerts:[],cancellations:[],persisted_overrides:[{target_date:'2026-12-17',type:'arr',new_time:'12:00'}]};
+      const inspect=time=>{
+        getJstTimeStr=()=>time;
+        renderHome();
+        return document.getElementById('nextEventBox').innerText.replace(/\s/g,'');
+      };
+      const pending=inspect('12:29');
+      const still=homeShip?.frame===0 && homeShip.ship.getAttribute('opacity')==='1';
+      const following=inspect('12:30');
+      state.liveData.cancellations=[{target_date:'2026-12-17',type:'arr'}];
+      return [pending,still,following,inspect('10:00'),homeShip===null];
+    });
+    assert.deepEqual(changed,['本日12:00入港12月17日(木)時刻変更',true,'次回出港12月20日(日)あと3日','次回出港12月20日(日)あと3日',true]);
     await dc.close();
     console.log('Home dates retain 10px side margins across nine widths and three font settings');
     console.log('Chrome minimized snapshot, changed-direction display and two-hour expiry passed');
@@ -180,7 +241,7 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
         assert.ok(result.footerBottom<=result.mainBottom+2,'Footer clipped: '+JSON.stringify(result));
         assert.ok(result.memoHeight>=32);
       }
-      // Near events move the existing timing above the date without duplication.
+      // Day-specific reading order, compact countdown, and manually selected past events.
       for(const [offset,type,changed,browsing] of [[0,'arr',false,false],[1,'dep',true,false],[2,'arr',false,false],[-1,'dep',false,true],[0,'dep',false,true],[1,'arr',true,true]]) {
         const result=await page.evaluate(({offset,type,changed,browsing})=>{
           refreshCurrentDate();const today=state.simDate;
@@ -191,15 +252,18 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
           switchTab('home');
           getEventsList=original;
           const top=document.getElementById('nextEventLabel'),bottom=document.getElementById('nextCountdown');
-          return {top:top.textContent,topHidden:top.classList.contains('hidden'),bottomHidden:bottom.classList.contains('hidden'),color:top.className,fontSize:parseFloat(getComputedStyle(top).fontSize),gap:document.getElementById('nextDate').getBoundingClientRect().top-top.getBoundingClientRect().bottom,fits:top.scrollWidth<=document.getElementById('nextEventBox').clientWidth};
+          return {time:document.getElementById('portTime').innerText, text:document.getElementById('nextEventBox').innerText.replace(/\s/g,''),
+            top:top.textContent,topHidden:top.classList.contains('hidden'),bottomHidden:bottom.classList.contains('hidden'),color:top.className,fontSize:parseFloat(getComputedStyle(top).fontSize),gap:document.getElementById('nextDate').getBoundingClientRect().top-top.getBoundingClientRect().bottom,fits:top.scrollWidth<=document.getElementById('nextEventBox').clientWidth};
         },{offset,type,changed,browsing});
         if(offset===0||offset===1){
-          assert.equal(result.top,(offset===0?'本日':'明日')+' 23:59');
+          assert.equal(result.top,offset===0?'本日':'明日');
+          assert.equal(result.time,'23:59');
+          assert.equal(result.text.split('23:59').length,2);
           assert.equal(result.topHidden,false);assert.equal(result.bottomHidden,true);
-          assert.ok(result.fontSize>=18);assert.ok(result.gap>=11);assert.ok(result.fits);
+          assert.ok(result.fontSize>=18);assert.ok(result.gap>=(offset===0?11:9));assert.ok(result.fits);
           assert.ok(result.color.includes(changed?'text-rose-800':offset===0?'text-[#e64a19]':type==='dep'?'text-amber-800':'text-sky-800'));
-        }else if(offset===2){assert.equal(result.top,'次回');assert.equal(result.bottomHidden,false);}
-        else {assert.equal(result.topHidden,true);assert.equal(result.bottomHidden,false);}
+        }else if(offset===2){assert.equal(result.top,'次回');assert.equal(result.bottomHidden,false);assert.ok(result.text.endsWith('あと2日')&&!result.text.includes(':'));}
+        else {assert.equal(result.topHidden,true);assert.equal(result.bottomHidden,false);assert.ok(result.text.includes('昨日')&&result.text.includes('23:59'));}
       }
       await page.evaluate(()=>{state.homeEventKey=null;renderHome();});
       const memoDate='2027-01-01';
@@ -321,21 +385,21 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
         renderHome();
       });
       assert.equal(await page.locator('#nextDate').textContent(),'12月1日');
-      assert.equal(await page.locator('#nextCountdown').textContent(),'本日 15:00');
+      assert.equal(await page.locator('#portTime').innerText(),'15:00');
       assert.ok(!(await page.locator('#shipStatusText').textContent()).includes('本日15:00出港'));
       assert.ok(!await page.locator('#nextTimeContainer').isVisible());
       assert.ok(!await page.locator('#operationStatusBox').isVisible());
       assert.equal(await page.locator('#homeUnverified').count(),0);
-      assert.equal(await page.locator('#nextTypeBadge').textContent(),'出港');
+      assert.equal(await page.locator('#nextTypeBadge').innerText(),'出港');
       const oldCenter=await page.locator('#nextDate').textContent();
       const next=await page.locator('#afterDate').textContent();
       await page.locator('#afterEventBox').click();
       assert.equal(await page.locator('#nextDate').textContent(),next);
       assert.equal(await page.locator('#prevDate').textContent(),oldCenter);
-      assert.equal(await page.locator('#nextTypeBadge').textContent(),'入港');
+      assert.equal(await page.locator('#nextTypeBadge').innerText(),'入港');
       assert.equal(await page.locator('#homeReturnNext,#homeTimelineLabel').count(),0);
       const badgeSize=await page.locator('#nextTypeBadge').evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
-      assert.ok(badgeSize>=20, `Center badge too small: ${badgeSize}px`);
+      assert.ok(badgeSize>await page.locator('#afterTypeBadge').evaluate(el=>parseFloat(getComputedStyle(el).fontSize)), `Center badge too small: ${badgeSize}px`);
       const timelineDimensions=await page.evaluate(()=>{
         const card=document.getElementById('homeTimelineCard');
         const center=document.getElementById('nextEventBox');
@@ -360,7 +424,7 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
         state.liveData={schema_version:2,notice_schema:1,updated_iso:new Date().toISOString(),source_status:{ogamaru_next:'ok',ogamaru_info:'ok',ogamaru_blog_feed:'ogamaru_blog_feed: ok (5 items)',hahajima_operator:'ok'},alerts:[],persisted_overrides:[{target_date:'2026-12-01',type:'dep',new_time:'13:00'}],hahajima_status:{target_date:'2026-12-01',status:'通常運航',is_alert:'false'}};
         state.syncOK=true;renderHome();
       });
-      assert.equal(await page.locator('#nextCountdown').textContent(),'本日 13:00');
+      assert.equal(await page.locator('#portTime').innerText(),'13:00');
       assert.ok(await page.locator('#nextTimeContainer').isVisible());
       assert.ok(await page.locator('#operationStatusBox').isVisible());
       assert.equal(await page.locator('#ogaStatusDetailBtn').count(),0);
@@ -377,7 +441,7 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
         switchTab('home');
       });
       assert.ok(!await page.locator('#operationStatusBox').isVisible());
-      assert.equal(await page.locator('#nextTypeBadge').textContent(),'入港');
+      assert.equal(await page.locator('#nextTypeBadge').innerText(),'入港');
       assert.equal(await page.evaluate(()=>getDayInfo('2026-12-02').haha.status),'rest');
       // Simulate an already-open app waking up just after JST midnight.
       await page.evaluate(()=>{
