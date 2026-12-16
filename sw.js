@@ -1,5 +1,5 @@
 // Network first; cached data is explicitly identified as unverified.
-const CACHE_NAME = 'ogamaru-app-v90';
+const CACHE_NAME = 'ogamaru-app-v91';
 const DATA_CACHE = 'ogacale-data-v1';
 const SHELL = ['./analytics-config.js', './analytics.js', './analytics-details.html', './', './index.html', './manifest.json', './manifest.json?v=13', './manifest.json?v=12', './share-qr.svg', './icon.jpg', './icon-192.png', './icon-512.png', './icon-192.png?v=12', './icon-512.png?v=12'];
 // BEGIN LOCAL ASSETS (scripts/list_offline_assets.py)
@@ -140,6 +140,27 @@ const LOCAL_ASSETS = [
   "./assets/vendor/tailwind-3.4.17.js"
 ];
 // END LOCAL ASSETS
+// Only immutable, individually named fonts survive a shell version change.
+const FONT_CACHE = 'ogacale-fonts-v1';
+const ASSET_URLS = new Set(LOCAL_ASSETS.map(path=>new URL(path,self.location.href).href));
+const FONT_URLS = new Set([...ASSET_URLS].filter(url=>url.endsWith('.woff2')));
+async function prepareFonts(signal) {
+  const fonts = await caches.open(FONT_CACHE);
+  const stored = new Set((await fonts.keys()).map(req=>req.url));
+  const missing = [...FONT_URLS].filter(url=>!stored.has(url));
+  if (!missing.length) return;
+  // Older releases kept fonts in their shell. Copy before activation removes it.
+  if ((await caches.keys()).some(key=>key.startsWith('ogamaru-app-') && key!==CACHE_NAME)) {
+    await Promise.all(missing.map(async url=>{
+      const prior = await caches.match(url);
+      if (!prior?.ok) return;
+      await fonts.put(url, prior);
+      stored.add(url);
+    }));
+  }
+  const downloads = missing.filter(url=>!stored.has(url));
+  if (downloads.length) await fonts.addAll(downloads.map(url=>new Request(url,{cache:'reload',signal})));
+}
 const EXTERNAL = ['https://cdn.tailwindcss.com/3.4.17', 'https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js'];
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -149,14 +170,24 @@ self.addEventListener('install', event => {
     const controller = new AbortController();
     const timer = setTimeout(()=>controller.abort(), 120000);
     try {
-      await cache.addAll([...SHELL, ...LOCAL_ASSETS].map(url =>
-        new Request(url, {cache:'reload', signal:controller.signal})));
+      const shell = [...SHELL, ...LOCAL_ASSETS.filter(path=>!path.endsWith('.woff2'))];
+      await Promise.all([
+        prepareFonts(controller.signal),
+        cache.addAll(shell.map(url=>new Request(url,{cache:'reload',signal:controller.signal})))
+      ]);
+    } catch (err) {
+      controller.abort();
+      throw err;
     } finally { clearTimeout(timer); }
     await self.skipWaiting();
   })());
 });
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
+    const fonts = await caches.open(FONT_CACHE);
+    for (const req of await fonts.keys()) {
+      if (!FONT_URLS.has(req.url)) await fonts.delete(req);
+    }
     const dataCache = await caches.open(DATA_CACHE);
     for (const request of await dataCache.keys()) {
       if (new URL(request.url).pathname.endsWith('/schedule_history.csv')) await dataCache.delete(request);
@@ -205,10 +236,10 @@ self.addEventListener('fetch', event => {
   const isData = /\/(schedule_data\.json)$/.test(url.pathname);
   const key = isData ? new URL(url.pathname, url.origin).href : req;
   event.respondWith((async () => {
-    const cache = await caches.open(isData ? DATA_CACHE : CACHE_NAME);
+    const cache = await caches.open(isData ? DATA_CACHE : FONT_URLS.has(url.href) ? FONT_CACHE : CACHE_NAME);
     // Vendored files have versioned/content-derived names and never change in place.
     // Serve them immediately even when the connection hangs.
-    if (LOCAL_ASSETS.some(path => new URL(path, self.location.href).href === url.href)) {
+    if (ASSET_URLS.has(url.href)) {
       const saved = await cache.match(key);
       if (saved) return saved;
     }

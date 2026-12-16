@@ -28,6 +28,7 @@ const confirmed = {...(good.confirmed_view || good),confirmation_schema:1,
 delete confirmed.confirmed_view;
 good.confirmed_view=confirmed;
 let snapshot=good, serveOld=false, brokenAsset=false, hangingAssets=false, dataFailure=false;
+const fontRequests=[];
 const sockets=new Set();
 const server=http.createServer((req,res)=>{
   const url=new URL(req.url,'http://localhost');
@@ -35,6 +36,7 @@ const server=http.createServer((req,res)=>{
   if(!file || file.endsWith('/'))file+='index.html';
   if(file.includes('..')){res.writeHead(403).end();return;}
   res.setHeader('Cache-Control','no-store');
+  if(file.endsWith('.woff2'))fontRequests.push(file);
   if(file==='schedule_data.json'){
     res.setHeader('Content-Type','application/json');
     res.writeHead(dataFailure?503:200).end(JSON.stringify(snapshot));return;
@@ -61,6 +63,8 @@ let context,browser,origin;
 const errors=[],visualIssues=[];
 const artifacts=path.join(root,'offline-test-results');fs.mkdirSync(artifacts,{recursive:true});
 async function capture(page,name){
+  // Closing the memo leaves the pointer over a day cell only on the online path.
+  await page.mouse.move(0,0);
   await page.evaluate(()=>document.activeElement.blur());
   await page.evaluate(()=>document.fonts.ready);
   const shot=await page.screenshot({path:path.join(artifacts,name+'.png'),animations:'disabled'});
@@ -118,6 +122,8 @@ async function main(){
   await page.goto(origin+'/ogamaru-app/index.html',{waitUntil:'domcontentloaded'});
   await loaded(page);await controlled(page);await assertConfirmed(page);
   await memo(page,'初回に保存したメモ');
+  // Closing the memo leaves the pointer over a day cell only on the online path.
+  await page.mouse.move(0,0);
   await page.evaluate(()=>document.activeElement.blur());
   const online=await capture(page,'online');
   await context.setOffline(true);await page.reload({waitUntil:'domcontentloaded'});await loaded(page);
@@ -184,6 +190,16 @@ async function main(){
       caches.open('ogacale-data-v1').then(c=>c.put(origin+'/ogamaru-app/schedule_data.json',new Response(JSON.stringify(good),{headers:{'Content-Type':'application/json'}}))),
       Promise.resolve(localStorage.setItem('ogamaru_day_memos_v1',JSON.stringify({'2027-01-01':'旧版のメモ'})))
     ]),{good,origin});
+    // Measure actual upgrade requests, not navigation or initial font loading.
+    await page.evaluate(()=>document.fonts.ready);
+    const expectedFonts=fs.readdirSync(path.join(root,'assets/fonts')).filter(f=>f.endsWith('.woff2')).map(f=>'assets/fonts/'+f);
+    const retained=await page.evaluate(async files=>{
+      const existing=[];
+      for(const file of files)if(await caches.match('./'+file))existing.push(file);
+      return existing;
+    },expectedFonts);
+    assert.ok(retained.length>0);
+    fontRequests.length=0;
     serveOld=false;brokenAsset=true;
     const failed=await page.evaluate(async()=>{
       const reg=await navigator.serviceWorker.getRegistration();
@@ -200,7 +216,15 @@ async function main(){
       const changed=new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}));
       await(await navigator.serviceWorker.getRegistration()).update();await changed;
     });
+    assert.deepEqual(fontRequests.filter(file=>retained.includes(file)),[],'No unchanged font downloads');
     page=await restart(upgradeProfile,true);await assertConfirmed(page);
+    const cachedFonts=await page.evaluate(async()=>{
+      const cache=await caches.open('ogacale-fonts-v1');
+      return (await cache.keys()).map(req=>new URL(req.url).pathname.split('/ogamaru-app/')[1]).sort();
+    });
+    assert.deepEqual(cachedFonts,expectedFonts.sort());
+    assert.equal(await page.evaluate(name=>caches.has(name),originalCache),false,'Replaced shell was cleaned up');
+    console.log('PASS: reused',retained.length,'cached fonts, full offline font set present');
     assert.equal(await page.evaluate(()=>getMemo('2027-01-01')),'旧版のメモ');
     console.log('PASS: baseline upgrade interrupted by a missing asset keeps old worker/data/memos; retry and offline restart succeed');
     await context.close();context=null;
@@ -222,35 +246,6 @@ async function main(){
     for(const p of [before,after])await p.setViewportSize({width,height:844});
     for(const tab of ['home','calendar','hahajima']){
       for(const p of [before,after])await p.evaluate(async tab=>{switchTab(tab);await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));},tab);
-      // v90 changes home spacing, date sizes and startup controls. Compare unchanged
-      // text and header, then check the intended size changes against the v89 baseline.
-      if(tab==='home' && originalCache==='ogamaru-app-v89' && await after.locator('meta[name="ogacale-release"]').getAttribute('content')==='90'){
-        await capture(before,`before-${width}-home`);
-        await capture(after,`after-${width}-home`);
-        // Chrome can dither the gradient differently depending on the content height.
-        // Compare the exact styles and geometry of every header element.
-        const headers=await Promise.all([before,after].map(p=>p.locator('header, header *').evaluateAll(nodes=>
-          nodes.map(el=>{
-            const css=getComputedStyle(el);
-            return [el.outerHTML,el.getBoundingClientRect().toJSON(),css.background,css.color,css.font,css.opacity];
-          })
-        )));
-        assert.deepEqual(headers[1],headers[0],`Header changed: ${width}px`);
-        for(const selector of ['#homeTimelineCard','.nav-btn','#syncWarningNote','#homeStartupSettings .start-tab-btn']){
-          assert.deepEqual(await after.locator(selector).allTextContents(),await before.locator(selector).allTextContents());
-        }
-        const [old,updated]=await Promise.all([before,after].map(p=>p.evaluate(()=>{
-          const el=id=>document.getElementById(id);
-          const size=id=>parseFloat(getComputedStyle(el(id)).fontSize);
-          const footer=getComputedStyle(el('homeStartupSettings'));
-          return {height:el('homeTimelineCard').offsetHeight,prev:size('prevDate'),next:size('nextDate'),
-            after:size('afterDate'),footer:size('homeStartupSettings'),border:footer.borderTopWidth};
-        })));
-        assert.ok(updated.height>old.height && updated.next>old.next);
-        for(const key of ['prev','after'])assert.ok(Math.abs(updated[key]-old[key]*.75)<.01);
-        assert.ok(updated.footer<old.footer && updated.border==='0px');
-        continue;
-      }
       const a=await capture(before,`before-${width}-${tab}`),b=await capture(after,`after-${width}-${tab}`);
       if(!a.equals(b))visualIssues.push(`Appearance changed: ${width}px ${tab}`);
     }

@@ -25,12 +25,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      # PRs to main already run the complete suite in update.yml.
+      # Keep the full standalone checks for other bases and manual runs.
       - uses: actions/setup-python@v5
+        if: github.base_ref != 'main'
         with:
           python-version: '3.11'
       - run: python -m pip install -r requirements-dev.txt
+        if: github.base_ref != 'main'
       - run: npm install --no-save --no-package-lock playwright@1.58.2
       - run: bash scripts/check.sh full
+        if: github.base_ref != 'main'
       - run: node test_offline_browser.cjs
         env:
           OGACALE_BASE_REF: ${{ github.event.pull_request.base.sha || 'origin/main' }}
