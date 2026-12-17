@@ -15,7 +15,9 @@ const originalCache = originalSw.match(/const CACHE_NAME = '([^']+)'/)?.[1];
 assert.ok(originalCache, 'baseline cache name must be known');
 const originalManifest = execFileSync('git',['show',`${base}:manifest.json`],{encoding:'utf8'});
 assert.equal(fs.readFileSync(path.join(root,'manifest.json'),'utf8'),originalManifest,'PWA identity must not change');
-const now = Date.now();
+// Use the arrival scenario's clock for every page and its cached data.
+// Real-time snapshots would be rejected as future data on the offline trip page.
+const now = Date.parse('2026-12-17T10:00:00+09:00');
 const stamp = new Date(now-60000).toISOString();
 const newer = new Date(now-30000).toISOString();
 const good = JSON.parse(fs.readFileSync(path.join(root,'schedule_data.json')));
@@ -76,6 +78,7 @@ async function capture(page,name){
 const settings={viewport:{width:390,height:844},isMobile:true,hasTouch:true};
 async function persistent(dir,offline=false,legacy=false){
   const ctx=await chromium.launchPersistentContext(dir,{...options,...settings,offline});
+  await ctx.clock.setFixedTime(new Date(now));
   // Analytics is not part of offline operation. All other third-party requests fail.
   await ctx.route(/^https:\/\//,r=>{
     const url=r.request().url();
@@ -135,7 +138,6 @@ async function main(){
   page=await restart(profile,true);await assertConfirmed(page);
   // The animated badge is bundled with the offline shell, even after restart.
   const trip=await context.newPage();
-  await trip.clock.setFixedTime(new Date('2026-12-17T10:00:00+09:00'));
   await trip.goto(origin+'/ogamaru-app/index.html',{waitUntil:'domcontentloaded'});
   await loaded(trip);
   await trip.evaluate(()=>switchTab('home'));
