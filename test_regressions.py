@@ -46,6 +46,33 @@ class RegressionTests(unittest.TestCase):
             self.assertEqual(data['hahajima_status']['status'],'確認不能')
             self.assertEqual(data['persisted_overrides'],[])
 
+class MorningAcquisitionTests(unittest.TestCase):
+    def test_failed_retry_is_persisted_and_regular_fetch_resets_it(self):
+        from unittest.mock import patch
+        from tempfile import TemporaryDirectory
+        import ogamaru_updater as updater
+        from schedule_timing import update_needed
+        from schedule_health import inspect_snapshot
+        import sys
+        with TemporaryDirectory() as tmp:
+            output = Path(tmp)/'schedule.json'
+            with patch.object(updater, 'fetch_html', side_effect=URLError('test')), \
+                 patch.object(sys, 'argv', ['updater','--output',str(output)]), \
+                 patch.dict(os.environ, {'LINE_CHANNEL_ACCESS_TOKEN':'','WEBHOOK_URL':''}), \
+                 patch.object(updater, 'datetime', wraps=datetime) as clock:
+                data = {}
+                for hour in (6, 8, 10):
+                    now = datetime(2026, 12, 18, hour, 7, tzinfo=JST)
+                    self.assertTrue(update_needed(data, now))
+                    clock.now.return_value = now
+                    self.assertEqual(updater.main(), 0)
+                    data = json.loads(output.read_text())
+                    self.assertEqual(data.get('morning_retry', False), hour == 8)
+                    self.assertFalse(update_needed(data, now.replace(minute=47)))
+                    self.assertEqual(bool(inspect_snapshot(data, now)[0]), hour != 6)
+                    self.assertEqual(data['confirmed_view']['pending_ships'], ['oga','haha'])
+
+
 class FetchRetryTests(unittest.TestCase):
     def test_temporary_failure_then_success(self):
         from unittest.mock import patch, MagicMock

@@ -30,6 +30,7 @@ from urllib.parse import urljoin
 from urllib.error import URLError, HTTPError
 
 from bs4 import BeautifulSoup
+from schedule_timing import morning_retry_at
 from hahajima_rules import planned_hahajima_directions, complete_hahajima_report
 
 JST = timezone(timedelta(hours=9))
@@ -717,6 +718,8 @@ def public_snapshot(data, now):
     fields = ("schema_version", "updated_at", "updated_iso", "confirmation_schema",
               "pending_ships", "confirmed_updated_iso", "oga_confirmed_iso", "haha_confirmed_iso")
     result = {key: data[key] for key in fields if key in data}
+    if data.get("morning_retry") is True:
+        result["morning_retry"] = True
     today = now.date().isoformat()
     result["notice_schema"] = 2
     result["next_warning"] = data.get("next_warning",bool(re.search(CHANGE_RE,data.get("next_summary") or "")))
@@ -984,6 +987,10 @@ def main() -> int:
         "persisted_overrides": persisted_overrides,
         "source_status": source_status,
     }
+    # Persist the attempt even if both observations have the same failure.
+    retry = morning_retry_at(prev_data, now_jst)
+    if retry is not None and now_jst >= retry:
+        new_data["morning_retry"] = True
     new_data["confirmed_view"] = confirmed_presentation(new_data, prev_data, now_jst)
     new_data = public_snapshot(new_data, now_jst)
     new_fingerprint = compute_fingerprint(new_data)
