@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="94" />
+  <meta name="ogacale-release" content="95" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -342,6 +342,32 @@
       #view-hahajima h2 svg { display: none; }
       #hahaCalendar [data-haha-day] div[aria-label] { font-size: 9px; gap: 1px; }
     }
+    @media print {
+      /* Keep the schedule legible even if the printer drops all fills. */
+      #view-calendar {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      #view-calendar .bg-sky-600 { color: #004c91; background-color: #bce3ff; }
+      #view-calendar .bg-amber-500 { color: #8a3500; background-color: #ffdb93; }
+      #view-calendar :is(.bg-rose-600, .bg-rose-700) { color: #a00029; background-color: #ffd5df; }
+      #view-calendar :is(.bg-sky-100, .text-sky-700) { color: #164e68; }
+      #view-calendar .calendar-legend { color: #172433; font-weight: 700; }
+      #view-calendar .calendar-legend > span > span { border: 5px solid currentColor; }
+      #view-calendar .calendar-legend .bg-sky-100 { border-width: 2px; }
+
+      #calendarGrid > button { transition: none; border-color: #a6b1bc; }
+      #calendarGrid > .border-sky-200 { border: 2px solid #0066ad; background-color: #deefff; }
+      #calendarGrid > .border-amber-200 { border: 2px solid #b55200; background-color: #fff0ce; }
+      #calendarGrid > .border-sky-100 { border-color: #46809d; background-color: #eff8fc; }
+      #calendarGrid > .opacity-40 { opacity: .68; }
+      #calendarGrid [aria-pressed="true"] { outline: 2px solid #172433; box-shadow: none; }
+      #calendarGrid [title="今日"].bg-emerald-500 { border: 3px solid #007552; }
+      #calendarGrid :is(.text-white, .text-sky-700) { font-size: 11px; font-weight: 700; }
+      #view-calendar .text-rose-500 { color: #ad1038; }
+      #view-calendar .text-sky-600 { color: #004c91; }
+      #view-calendar :is(.text-slate-400, .text-slate-500, .text-slate-700) { color: #172433; }
+    }
   </style>
 </head>
 <body id="appBody" class="h-[100dvh] overflow-hidden flex flex-col">
@@ -500,7 +526,7 @@
 
 
         <!-- Legend -->
-        <div class="flex flex-wrap items-center justify-center gap-3 text-[11px] text-slate-600 mb-3">
+        <div class="calendar-legend flex flex-wrap items-center justify-center gap-3 text-[11px] text-slate-600 mb-3">
           <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span>入港</span>
           <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-sky-100 border border-sky-300"></span>父島泊</span>
           <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>出港</span>
