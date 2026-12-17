@@ -25,6 +25,19 @@ async function check(errors,warnings={}) {
             github,{repo:{owner:'test',repo:'test'}},{summary,warning(){}});
 }
 (async()=>{
+  // Issue #111: no assignment on the first miss, one if the retry fails.
+  const waiting={'公開:delayed':'朝の再取得待ち'};
+  await check({},waiting);
+  await check({});
+  assert.deepEqual(calls,[]);
+  const failed={'リポジトリ:haha_unknown':'確認不能'};
+  await check(failed,waiting);
+  await check(failed);
+  await check({},waiting);
+  assert.deepEqual(calls,['open']);
+  await check({});
+  assert.deepEqual(calls,['open','close']);
+  calls.length=0;
   const first={'公開:deploy_lag':'公開遅延'};
   const second={...first,'リポジトリ:haha_unknown':'確認不能'};
   await check(first);

@@ -6,7 +6,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from schedule_timing import update_needed
 from schedule_health import JST, inspect_pair, inspect_snapshot, pending_publication_since
 
 
@@ -30,6 +31,81 @@ def normal():
         "alerts": [], "unresolved_notices": [], "cancellations": [], "persisted_overrides": [],
         "parsed_override": None, "fingerprint": "test"
     }
+
+
+class MorningRetryTests(unittest.TestCase):
+    def setUp(self):
+        self.first = normal()
+        self.first['updated_iso'] = NOW.replace(hour=6, minute=2).isoformat()
+        self.first['hahajima_status']['status'] = '確認不能'
+        self.first['source_status']['hahajima_operator'] = 'stale_or_uncertain'
+        self.first['hahajima_live_rows'] = []
+        self.before = NOW.replace(hour=7, minute=59)
+        self.due = NOW.replace(hour=8, minute=0)
+        self.retry = NOW.replace(hour=8, minute=7)
+
+    def test_issue_111_replay_with_late_wakeup_and_publication(self):
+        first = self.first
+        self.assertFalse(update_needed(first, self.before))
+        self.assertTrue(update_needed(first, self.due.astimezone(timezone.utc)))
+        now = self.retry + timedelta(minutes=7)
+        waiting = inspect_pair(first, first, now)
+        self.assertFalse(waiting['errors'])
+        self.assertIn('公開:delayed', waiting['warnings'])
+        self.assertTrue(update_needed(first, now))
+        recovered = dict(normal(), updated_iso=now.isoformat(), morning_retry=True)
+        self.assertFalse(inspect_pair(first, recovered, now, now)['errors'])
+        self.assertFalse(inspect_pair(recovered, recovered, now)['errors'])
+        self.assertFalse(update_needed(recovered, now + timedelta(minutes=20)))
+        self.assertTrue(update_needed(recovered, self.due.replace(hour=10)))
+
+    def test_retry_failure_notifies_once_and_never_rearms(self):
+        again = dict(self.first, updated_iso=self.retry.isoformat(), morning_retry=True)
+        report = inspect_pair(self.first, again, self.retry, self.retry)
+        self.assertEqual(set(report['errors']), {'リポジトリ:haha_operator','リポジトリ:haha_unknown'})
+        for now in (self.retry, self.retry.replace(minute=47), self.retry.replace(hour=9, minute=59)):
+            self.assertFalse(update_needed(again, now))
+            self.assertIn('公開:haha_unknown', inspect_snapshot(again, now)[0])
+        self.assertTrue(update_needed(again, self.due.replace(hour=10)))
+        self.assertTrue(update_needed(again, self.due + timedelta(days=1)))
+
+    def test_only_acquisition_failures_wait(self):
+        good = dict(normal(), updated_iso=self.first['updated_iso'])
+        good['source_status']['hahajima_status'] = 'stale_or_uncertain'
+        good['confirmed_view'] = {'pending_ships':['haha']}
+        self.assertFalse(update_needed(good, self.due))
+        good['hahajima_live_rows'][0].update(cancelled=True, is_alert=True, departure=None)
+        good['hahajima_status'].update(status='父島発 欠航', is_alert='true')
+        self.assertFalse(update_needed(good, self.due))
+        rest = copy.deepcopy(self.first)
+        rest['hahajima_status']['status'] = '運航なし'
+        self.assertFalse(update_needed(rest, self.due))
+        self.first['persisted_overrides'] = [{'type':'dep', 'target_date':'2026-11-30','new_time':'25:45'}]
+        self.assertEqual(set(inspect_snapshot(self.first, self.due)[0]), {'公開:oga_time'})
+
+    def test_other_primary_feeds_retry_only_in_morning(self):
+        for key in ('ogamaru_next', 'ogamaru_info', 'ogamaru_blog_feed'):
+            first = dict(normal(), updated_iso=self.first['updated_iso'])
+            first['source_status'][key] = 'error'
+            self.assertFalse(inspect_snapshot(first, self.before)[0])
+            self.assertTrue(update_needed(first, self.due))
+            self.assertFalse(inspect_snapshot(first, self.due)[0])
+            for hour in (10, 14, 18):
+                later = self.due.replace(hour=hour)
+                first['updated_iso'] = later.isoformat()
+                self.assertFalse(update_needed(first, later + timedelta(minutes=30)))
+                self.assertTrue(inspect_snapshot(first, later)[0])
+
+    def test_retry_never_runs_or_only_first_attempt_was_late(self):
+        late = self.due + timedelta(hours=1)
+        self.assertIn('公開:retry_missing', inspect_snapshot(self.first, late)[0])
+        self.assertTrue(update_needed(self.first, late))
+        recovered = dict(normal(), updated_iso=late.isoformat(), morning_retry=True)
+        self.assertFalse(inspect_pair(self.first, recovered, late, late)['errors'])
+        self.assertIn('公開:deploy_lag', inspect_pair(self.first, recovered, late+timedelta(minutes=21), late)['errors'])
+        delayed = dict(self.first, updated_iso=self.retry.isoformat())
+        self.assertNotIn('公開:retry_missing', inspect_snapshot(delayed, late)[0])
+        self.assertTrue(update_needed(delayed, late))
 
 
 class HealthTests(unittest.TestCase):

@@ -1,11 +1,14 @@
-"""Four daily fetch slots, independent of delayed GitHub schedule wake-ups."""
+"""Four daily fetch slots and one conditional morning retry."""
 import json
 import os
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 JST = timezone(timedelta(hours=9))
 UPDATE_HOURS = (6, 10, 14, 18)
+RETRY_HOUR = 8
+BLOG_OK = re.compile(r"ogamaru_blog_feed(?:_http)?: ok \([1-9]\d* items\)")
 
 
 def timestamp(value):
@@ -23,6 +26,44 @@ def latest_slot(now):
     return max(slot for slot in slots if slot <= local)
 
 
+def acquisition_errors(data, today, check_haha=True):
+    """Shared by the fetch gate and monitor. Never use the fallback display data."""
+    sources = data.get("source_status")
+    h = data.get("hahajima_status")
+    errors = {}
+    if not isinstance(sources, dict) or not isinstance(h, dict):
+        return errors  # Structural errors are handled separately by the monitor.
+    for key, label in [("ogamaru_next", "おが丸の次回運航"),
+                       ("ogamaru_info", "おが丸の公式お知らせ")]:
+        if sources.get(key) != "ok":
+            errors[key] = label + "の取得または解析ができません。"
+    if not BLOG_OK.fullmatch(str(sources.get("ogamaru_blog_feed", ""))):
+        errors["blog"] = "公式ブログの取得または解析ができません。"
+    is_rest = (h.get("status") == "運航なし" and sources.get("hahajima_status") == "ok"
+               and h.get("target_date") == today)
+    if check_haha and not is_rest:
+        if sources.get("hahajima_operator") != "ok":
+            errors["haha_operator"] = "はは丸の運航会社情報を取得・解析できません。"
+        if h.get("status") == "確認不能" or h.get("stale") is True:
+            errors["haha_unknown"] = "はは丸の当日運航を確認できません。"
+        if h.get("target_date") != today:
+            errors["haha_date"] = "はは丸の運航状況が当日分ではありません。"
+    return errors
+
+
+def morning_retry_at(snapshot, now):
+    """Only a failed first observation in today's 06:00 slot can arm a retry."""
+    updated = timestamp(snapshot.get("updated_iso"))
+    slot = latest_slot(now)
+    if (slot.hour != 6 or not updated or updated < slot or updated >= slot.replace(hour=10)
+            or snapshot.get("morning_retry") is True):
+        return None
+    if acquisition_errors(snapshot, slot.date().isoformat()):
+        # Even a delayed first acquisition after 08:00 gets one more wake-up.
+        return max(slot.replace(hour=RETRY_HOUR), updated.astimezone(JST))
+    return None
+
+
 def update_needed(snapshot, now):
     # Use the acquisition timestamp, never the possibly older confirmed-view time.
     if not isinstance(snapshot, dict):
@@ -30,7 +71,10 @@ def update_needed(snapshot, now):
     updated = timestamp(snapshot.get('updated_iso'))
     if updated and updated > now + timedelta(minutes=5):
         raise ValueError('Schedule acquisition timestamp is in the future')
-    return updated is None or updated < latest_slot(now)
+    if updated is None or updated < latest_slot(now):
+        return True
+    retry = morning_retry_at(snapshot, now)
+    return retry is not None and now >= retry
 
 
 def main():

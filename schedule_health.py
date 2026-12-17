@@ -9,13 +9,12 @@ from datetime import datetime, timedelta, date
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-from schedule_timing import JST, UPDATE_HOURS, timestamp
+from schedule_timing import JST, UPDATE_HOURS, acquisition_errors, morning_retry_at, timestamp
 
 PUBLIC_URL = "https://ogasawara-app.github.io/ogamaru-app/schedule_data.json"
 STALE_MINUTES = 60
 DEPLOY_LAG_MINUTES = 20
 TIME_RE = re.compile(r"^(?:[01]?\d|2[0-3]):[0-5]\d$")
-BLOG_OK = re.compile(r"ogamaru_blog_feed(?:_http)?: ok \([1-9]\d* items\)")
 
 
 def valid_date(value):
@@ -67,25 +66,19 @@ def inspect_snapshot(data, now, prefix="公開"):
                    ("alerts", "unresolved_notices", "cancellations", "persisted_overrides"))):
         err("schema", "運航データの必須項目・形式に異常があります。")
         return errors, warnings
-    for key, label in [("ogamaru_next", "おが丸の次回運航"),
-                       ("ogamaru_info", "おが丸の公式お知らせ")]:
-        if sources.get(key) != "ok":
-            err(key, label + "の取得または解析ができません。")
-    if not BLOG_OK.fullmatch(str(sources.get("ogamaru_blog_feed", ""))):
-        err("blog", "公式ブログの取得または解析ができません。")
-    today = now.astimezone(JST).date().isoformat()
-    # At night the operator may not yet have issued today's report.
-    # Only flag the absence of today's sailing report during daytime.
+    today = now.astimezone(JST).date()
     daytime = 8 <= now.astimezone(JST).hour < 19
-    fresh_today = updated is not None and updated.astimezone(JST).date().isoformat() == today
-    is_rest = h.get("status") == "運航なし" and sources.get("hahajima_status") == "ok" and h.get("target_date") == today
-    if daytime and fresh_today and not is_rest:
-        if sources.get("hahajima_operator") != "ok":
-            err("haha_operator", "はは丸の運航会社情報を取得・解析できません。")
-        if h.get("status") == "確認不能" or h.get("stale") is True:
-            err("haha_unknown", "はは丸の当日運航を確認できません。")
-        if h.get("target_date") != today:
-            err("haha_date", "はは丸の運航状況が当日分ではありません。")
+    fresh_today = updated is not None and updated.astimezone(JST).date() == today
+    retry = morning_retry_at(data, now)
+    if retry is not None:
+        # "delayed" keeps an existing incident open while recovery is unverified.
+        if now < retry + timedelta(minutes=STALE_MINUTES):
+            warn("delayed", "朝の運航情報は再取得待ちです。")
+        else:
+            err("retry_missing", "朝の再取得予定から60分以上、再取得結果を確認できません。")
+    else:
+        for code, message in acquisition_errors(data, today.isoformat(), daytime and fresh_today).items():
+            err(code, message)
     if sources.get("hahajima_status") != "ok":
         warn("haha_secondary", "はは丸の補助情報源を確認できません。")
     if "相違あり" in str(h.get("status", "")):
@@ -195,6 +188,9 @@ def inspect_pair(public, repository, now, pending_since=None):
                 # the incident open, but do not create a new stale alarm here.
                 if "リポジトリ:stale" not in errors and "公開:stale" in errors:
                     errors.pop("公開:stale")
+                # A successful retry can reach the repository before Pages.
+                if "リポジトリ:retry_missing" not in errors:
+                    errors.pop("公開:retry_missing", None)
                 warnings["公開:deploy_pending"] = "運航データは公開反映待ちです（保存から20分以内）。"
             else:
                 warnings["公開:deploy_unverified"] = "公開版と保存データに差がありますが、公開待ちの開始時刻を確認できません。"
