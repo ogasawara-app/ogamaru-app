@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "updated_at": "2026-12-17 06:23 JST",
-  "updated_iso": "2026-12-17T06:23:29.496108+09:00",
+  "updated_at": "2026-12-17 10:54 JST",
+  "updated_iso": "2026-12-17T10:54:06.767135+09:00",
   "notice_schema": 2,
   "next_warning": false,
   "alerts": [],
@@ -18,9 +18,9 @@
   "confirmed_view": {
     "confirmation_schema": 1,
     "pending_ships": [],
-    "confirmed_updated_iso": "2026-12-17T06:23:29.496108+09:00",
-    "oga_confirmed_iso": "2026-12-17T06:23:29.496108+09:00",
-    "haha_confirmed_iso": "2026-12-17T06:23:29.496108+09:00",
+    "confirmed_updated_iso": "2026-12-17T10:54:06.767135+09:00",
+    "oga_confirmed_iso": "2026-12-17T10:54:06.767135+09:00",
+    "haha_confirmed_iso": "2026-12-17T10:54:06.767135+09:00",
     "notice_schema": 2,
     "next_warning": false,
     "alerts": [],
@@ -49,7 +49,7 @@
         "cancelled": false,
         "is_alert": false,
         "scheduled_rest": false,
-        "published_at": "2026-12-17T06:19:00+09:00",
+        "published_at": "2026-12-17T09:10:00+09:00",
         "source_url": "https://www.tokaikisen.co.jp/schedule/",
         "status": "就航",
         "remarks": ""
@@ -58,7 +58,7 @@
     "hahajima_status": {
       "target_date": "2026-12-17",
       "source_url": "https://www.tokaikisen.co.jp/schedule/",
-      "published_at": "2026-12-17T06:19:00+09:00",
+      "published_at": "2026-12-17T09:10:00+09:00",
       "is_alert": "false",
       "status": "通常運航"
     }
@@ -78,7 +78,7 @@
       "cancelled": false,
       "is_alert": false,
       "scheduled_rest": false,
-      "published_at": "2026-12-17T06:19:00+09:00",
+      "published_at": "2026-12-17T09:10:00+09:00",
       "source_url": "https://www.tokaikisen.co.jp/schedule/",
       "status": "就航",
       "remarks": ""
@@ -87,9 +87,9 @@
   "hahajima_status": {
     "target_date": "2026-12-17",
     "source_url": "https://www.tokaikisen.co.jp/schedule/",
-    "published_at": "2026-12-17T06:19:00+09:00",
+    "published_at": "2026-12-17T09:10:00+09:00",
     "is_alert": "false",
     "status": "通常運航"
   },
-  "fingerprint": "6c6423aa9486c6564975ee02cef7cbb403eef2071371982f82d2cde82ee8aafd"
+  "fingerprint": "3fd0819ae57439f44cb5eddca08d9ffcfe8d37fdda5f78ebbbbb10f2db8617bf"
 }
