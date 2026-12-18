@@ -3,7 +3,7 @@ name: Update Ogasawara Schedule
 on:
   schedule:
     # Wake away from the busy start of the hour; fetch only an unprocessed slot.
-    - cron: '7,27,47 * * * *'
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
   pull_request:
     branches: [main]
@@ -14,6 +14,8 @@ on:
       - 'ogamaru_updater.py'
       - 'hahajima_rules.py'
       - 'schedule_timing.py'
+      - 'adaptive_watch.py'
+      - 'test_adaptive_watch.py'
       - 'test_schedule_timing.py'
       - 'test_frontend.cjs'
       - 'test_resilience.cjs'
@@ -54,10 +56,22 @@ jobs:
           git fetch origin main
           git checkout --detach origin/main
 
-      - name: Check whether a daily fetch slot is still missing
+      # Only trusted scheduled runs use this small, disposable timing cache.
+      - name: Restore notice check state
+        if: github.event_name == 'schedule' && github.ref == 'refs/heads/main'
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/oga-watch.json
+          key: oga-watch-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: oga-watch-v1-
+
+      - name: Select regular, retry or light notice check
         id: slot
         if: github.ref == 'refs/heads/main' && github.event_name == 'schedule'
-        run: python schedule_timing.py
+        env:
+          WATCH_STATE: ${{ runner.temp }}/oga-watch.json
+        run: python adaptive_watch.py
 
       - name: Set up Python
         if: github.event_name != 'schedule' || steps.slot.outputs.needed == 'true'
@@ -97,8 +111,17 @@ jobs:
         env:
           LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
           WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
-        run: python ogamaru_updater.py
+          WATCH_STATE: ${{ runner.temp }}/oga-watch.json
+        run: python ogamaru_updater.py --adaptive
 
       - name: Commit and push if changed
         if: github.ref == 'refs/heads/main' && github.event_name == 'schedule' && steps.slot.outputs.needed == 'true'
         run: bash scripts/push_schedule.sh
+
+      - name: Save notice check state after successful publication
+        if: github.ref == 'refs/heads/main' && github.event_name == 'schedule' && steps.slot.outputs.needed == 'true'
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/oga-watch.json
+          key: oga-watch-v1-${{ github.run_id }}-${{ github.run_attempt }}

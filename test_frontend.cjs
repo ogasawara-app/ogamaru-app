@@ -658,3 +658,16 @@ assert.equal(run("getDayInfo('2026-12-01').ogamaru.role"),'dep');
 assert.equal(run("getDayInfo('2026-12-12').haha.status"),'post_arr');
 assert.equal(run("getDayInfo('2026-11-03').haha.status"),'unknown');
 console.log('Archive UI, renderer, historic overrides and changes page removed; shared calendar preserved');
+
+// An official early departure replaces the old event without moving Hahajima.
+run(`state.liveData={schema_version:2,persisted_overrides:[
+ {original_date:'2026-12-20',target_date:'2026-12-19',type:'dep',new_time:'15:00'}]}`);
+assert.equal(run("getDayInfo('2026-12-19').ogamaru.role"),"dep");
+assert.equal(run("getDayInfo('2026-12-19').ogamaru.isChanged"),true);
+assert.equal(run("getDayInfo('2026-12-20').ogamaru.role"),"none");
+assert.equal(run("getDayInfo('2026-12-19').haha.status"),"regular");
+assert.equal(run("getDayInfo('2026-12-20').haha.status"),"dep_conn");
+assert.equal(run("getEventsList().filter(e=>e.type==='dep' && e.date==='2026-12-19' && e.isChanged).length"),1);
+assert.equal(run("getEventsList().some(e=>e.date==='2026-12-20')"),false);
+run("state.liveData.persisted_overrides=[]");
+assert.equal(run("getDayInfo('2026-12-20').ogamaru.role"),"dep");

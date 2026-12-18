@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="95" />
+  <meta name="ogacale-release" content="96" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -1313,10 +1313,26 @@
       return map;
     }
 
+    // A confirmed early departure replaces only that sailing. Hahajima has
+    // its own timetable, and a Tokyo arrival cannot be inferred from this.
+    function activeVoyages() {
+      const rows = state.liveData?.persisted_overrides;
+      if (state.liveData?.schema_version !== 2 || !Array.isArray(rows)) return BASE_VOYAGES;
+      const moves = rows.filter(r => r?.type === 'dep' && r.original_date &&
+        /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(r.new_time));
+      if (!moves.length) return BASE_VOYAGES;
+      return BASE_VOYAGES.map(v => {
+        const match = moves.filter(r => r.original_date === v.chichiDep && v.stayDates.includes(r.target_date));
+        if (match.length !== 1) return v;
+        const date = match[0].target_date;
+        return {...v, chichiDep:date, moved:true, tokyoArr:null, stayDates:v.stayDates.filter(d => d < date)};
+      });
+    }
+
     function getEventsList() {
       const overrides = getActiveOverridesMap();
       const events = [];
-      for (const v of BASE_VOYAGES) {
+      for (const v of activeVoyages()) {
         let arrTime = v.arrTime;
         let arrChanged = false;
         const ovArr = overrides[`${v.chichiArr}_arr`];
@@ -1339,7 +1355,7 @@
         const ovDep = overrides[`${v.chichiDep}_dep`];
         if (ovDep) {
           depTime = ovDep;
-          depChanged = ovDep !== v.depTime;
+          depChanged = Boolean(v.moved || ovDep !== v.depTime);
         }
         events.push({
           date: v.chichiDep,
@@ -1358,7 +1374,7 @@
     function getDayInfo(dateStr) {
       const overrides = getActiveOverridesMap();
       let ogamaru = { role: 'none', label: '', time: '', isChanged: false, voyage: null };
-      for (const v of BASE_VOYAGES) {
+      for (const v of activeVoyages()) {
         if (v.chichiArr === dateStr) {
           const ovArr = overrides[`${dateStr}_arr`];
           ogamaru = { role: 'arr', label: '父島入港', time: ovArr || v.arrTime, isChanged: Boolean(ovArr && ovArr !== v.arrTime), voyage: v };
@@ -1370,7 +1386,7 @@
         }
         if (v.chichiDep === dateStr) {
           const ovDep = overrides[`${dateStr}_dep`];
-          ogamaru = { role: 'dep', label: '父島出港', time: ovDep || v.depTime, isChanged: Boolean(ovDep && ovDep !== v.depTime), voyage: v };
+          ogamaru = { role: 'dep', label: '父島出港', time: ovDep || v.depTime, isChanged: Boolean(v.moved || (ovDep && ovDep !== v.depTime)), voyage: v };
           break;
         }
         if (v.tokyoDep === dateStr) {
@@ -1387,7 +1403,7 @@
 
       } else if (ogamaru.role === 'arr') {
         haha = { status: 'arr_conn', out: '12:00 → 14:00', back: '', note: 'おが丸入港日' };
-      } else if (ogamaru.role === 'dep') {
+      } else if (BASE_VOYAGES.some(v => v.chichiDep === dateStr)) {
         haha = { status: 'dep_conn', out: '7:30 → 9:30', back: '12:00 → 14:00', note: 'おが丸出港日' };
       } else {
         const d = parseDate(dateStr);
@@ -1407,7 +1423,7 @@
     function getShipStatus(dateStr) {
       const nowTime = getJstTimeStr();
       const overrides = getActiveOverridesMap();
-      for (const v of BASE_VOYAGES) {
+      for (const v of activeVoyages()) {
         const arrT = overrides[`${v.chichiArr}_arr`] || v.arrTime;
         const depT = overrides[`${v.chichiDep}_dep`] || v.depTime;
 
@@ -1421,6 +1437,7 @@
         if (v.chichiDep === dateStr) {
           return nowTime < depT ? `父島停泊中（本日${depT}出港）` : '航海中（父島 → 東京）';
         }
+        if (v.moved && dateStr > v.chichiDep && dateStr <= BASE_VOYAGES.find(b => b.id === v.id).tokyoArr) return '父島出港後（東京着時刻未確認）';
         if (v.tokyoArr === dateStr) {
           return nowTime < '15:00' ? '航海中（父島 → 東京）' : '東京（竹芝）停泊中';
         }
