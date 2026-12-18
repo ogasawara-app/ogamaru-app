@@ -635,8 +635,20 @@ def matches_early_notice(notice, moves, now):
         return False
     match = re.search(DATE_RE + r"\s*(?:の)?父島(?:発|出港)に(?:変更|繰り?上げ)", title)
     if not match:
-        return False
-    date = resolve_date(*match.groups(), now)
+        # Some bulletins only say "early" in the headline and specify the
+        # new sailing in the Atom summary. Require the same day AND clock.
+        body = unicodedata.normalize("NFKC", notice.get("body") or "")
+        found = re.findall(DATE_RE + r"\s*父島発\s*(午前|午後)?(\d{1,2})時(\d{2})分\s*に変更", body)
+        if len(found) != 1 or "早発" not in title:
+            return False
+        year, month, day, ap, h, m = found[0]
+        if ap and not 1 <= int(h) <= 12:
+            return False
+        hour = int(h) if not ap else int(h) % 12 + (12 if ap == "午後" else 0)
+        date = resolve_date(year, month, day, now)
+        moves = [r for r in moves if r.get("new_time") == f"{hour:02d}:{m}"]
+    else:
+        date = resolve_date(*match.groups(), now)
     for move in moves:
         if not move.get("original_date") or date != move["target_date"]:
             continue
@@ -742,6 +754,9 @@ def confirmed_presentation(data, previous, now):
                 view[field] = selected.get(field, bool(re.search(CHANGE_RE, selected.get("next_summary") or "")))
             else: view[field] = selected.get(field, defaults[field])
         for n in selected.get("alerts") or []:
+            if (ship == "oga" and accepted[ship] and notice_vessels(n) == {"oga"}
+                    and matches_early_notice(n, view["persisted_overrides"], now)):
+                continue  # The moved sailing already supplies the dated, precise line.
             if ship in notice_vessels(n) and n not in view["alerts"]: view["alerts"].append(n)
         keys = ("ogamaru_next", "ogamaru_info", "ogamaru_blog_feed") if ship == "oga" else ("hahajima_operator", "hahajima_status")
         for key in keys: view["source_status"][key] = (selected.get("source_status") or {}).get(key, "unconfirmed")
