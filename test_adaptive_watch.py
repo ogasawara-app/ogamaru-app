@@ -364,16 +364,32 @@ class SeparateSchedules(unittest.TestCase):
             self.assertEqual(sum(watch.distribution(saved,"haha")),17)
             self.assertTrue(saved["haha_learned"].endswith("12:30:00+09:00"))
 
+    def test_haha_initial_evidence_is_weak_and_counted_once(self):
+        def bins(state, ship):
+            return {t:n for t,n in zip(watch.WAKES, watch.distribution(state,ship)) if n}
+        state = {}
+        self.assertEqual(bins(state,"haha"), {412:1,427:1,547:1})
+        self.assertEqual(bins(state,"oga"), watch.SEED)
+        self.assertEqual(watch.choose_daytime(state,{},"haha"), (675,840))
+        for day in range(3):
+            at = NOW.replace(hour=7,minute=0) - timedelta(days=3-day)
+            watch.record_time(state,at,"haha",1)
+            watch.record_time(state,at,"haha",1)
+            self.assertEqual(bins(state,"haha"), {412:1,427:2+day,547:1})
+            self.assertEqual(bins(state,"oga"), watch.SEED)
+            self.assertEqual(watch.choose_daytime(state,{},"haha"),
+                             (675,840) if day < 2 else (420,750))
+
     def test_weak_operator_evidence_and_independent_timed_notices(self):
         state = {}
-        for index in range(3):
+        for index in range(2):
             at = NOW.replace(hour=12,minute=30) - timedelta(days=3-index)
             note = dict(title="ははじま丸の母島発時刻変更", posted_iso=at.isoformat(), target_dates=["day"])
             watch.learn_delay(state,at,[note,note],{"day"},"haha")
-            if index < 2:
+            if index == 0:
                 self.assertEqual(watch.choose_daytime(state,{},"haha"),(675,840))
-        self.assertEqual(sum(watch.distribution(state,"haha")),6)
-        self.assertEqual(watch.choose_daytime(state,{},"haha"),(675,750))
+        self.assertEqual(sum(watch.distribution(state,"haha")),7)
+        self.assertEqual(watch.choose_daytime(state,{},"haha"),(420,750))
         self.assertEqual(watch.choose_daytime(state,{}),(675,840))
         self.assertNotIn("learned",state)
         self.assertNotIn("timing",state)
@@ -383,17 +399,17 @@ class SeparateSchedules(unittest.TestCase):
         def learn(previous=None):
             watch.learn_operator(state,NOW,{"confirmed_view":view},previous or {})
             return sum(watch.distribution(state,"haha"))
-        self.assertEqual(learn(),6)  # no change to planned departure
+        self.assertEqual(learn(),7)  # no change to planned departure
         row["departure"] = "13:00"
-        self.assertEqual(learn({"hahajima_live_rows":[dict(row)]}),6)
+        self.assertEqual(learn({"hahajima_live_rows":[dict(row)]}),7)
         view["alerts"] = [dict(vessel="haha",target_dates=["2026-12-18"],direction="back",source="official_pair")]
-        self.assertEqual(learn(),6)
+        self.assertEqual(learn(),7)
         view["alerts"] = []
         view["pending_ships"] = ["haha"]
-        self.assertEqual(learn(),6)
+        self.assertEqual(learn(),7)
         view["pending_ships"] = []
-        self.assertEqual(learn(),7)
-        self.assertEqual(learn(),7)
+        self.assertEqual(learn(),8)
+        self.assertEqual(learn(),8)
 
     def test_haha_budget_for_every_peak_and_same_wake_decision(self):
         from schedule_timing import due_ships
