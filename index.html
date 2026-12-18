@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="96" />
+  <meta name="ogacale-release" content="97" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -1226,6 +1226,14 @@
     }
     function applyHahaLive(date,haha) {
       const rows=hahaLiveRows(date), status=activeHahaStatus(hahaLiveStatus());
+      // An explicitly dated, confirmed notice can precede the same-day report.
+      for(const direction of ['out','back']){
+        if(date<getTodayStr() || rows.some(r=>r.direction===direction))continue;
+        const notices=hahaNotices(currentNotices()).filter(n=>n.vessel==='haha' &&
+          n.confirmed_ships?.includes('haha') && n.target_dates?.length===1 && n.target_dates[0]===date &&
+          n.direction===direction && n.kind==='time_change' && hahaTimeMinutes(n.new_departure)!==null);
+        if(notices.length===1)rows.push({direction,departure:notices[0].new_departure,is_alert:true});
+      }
       const done=date===getTodayStr()?completedHahaLegs():[];
       if(!rows.length && !(date===getTodayStr() && status?.is_alert==='true')) return haha;
       const result={...haha,changedDirections:[]};
@@ -1404,7 +1412,7 @@
       } else if (ogamaru.role === 'arr') {
         haha = { status: 'arr_conn', out: '12:00 → 14:00', back: '', note: 'おが丸入港日' };
       } else if (BASE_VOYAGES.some(v => v.chichiDep === dateStr)) {
-        haha = { status: 'dep_conn', out: '7:30 → 9:30', back: '12:00 → 14:00', note: 'おが丸出港日' };
+        haha = { status: 'dep_conn', out: '7:30 → 9:30', back: '12:00 → 14:00', note: ogamaru.role==='dep'?'おが丸出港日':'通常の接続ダイヤ' };
       } else {
         const d = parseDate(dateStr);
         d.setDate(d.getDate() - 1);
