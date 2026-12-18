@@ -703,3 +703,12 @@ run(`getTodayStr=()=> '2026-12-18';state.liveData={schema_version:2,notice_schem
 assert.equal(run("getDayInfo('2026-12-19').haha.back"),"12:00 → 14:00");
 assert.equal(run("getJstTimeStr=()=> '14:55';getShipStatus('2026-12-20')"),"航海中（父島 → 東京）");
 assert.equal(run("getJstTimeStr=()=> '15:05';getShipStatus('2026-12-20')"),"東京（竹芝）停泊中");
+
+// The main grid shows only the affected departure. The detail keeps both legs.
+const changedReturn=run("hahaDepartures(getDayInfo('2026-12-19').haha).filter(l=>l.changed)");
+assert.equal(changedReturn.length,1);
+assert.equal(changedReturn[0].short,'母');
+assert.equal(run("calendarHahaSummary('2026-12-19',hahaDepartures(getDayInfo('2026-12-19').haha)[1])"),'はは丸変更　12/19 母島発 14:00 → 12:00');
+assert.equal(run("calendarHahaSummary('2026-12-19',hahaDepartures({out:'欠航・運休',changedDirections:['out']})[0])"),'はは丸変更　12/19 父島発 欠航');
+assert.equal(run("calendarHahaSummary('2026-12-19',hahaDepartures({back:'11:30',changedDirections:['back']})[0])"),'はは丸変更　12/19 母島発 11:30に変更');
+assert.equal(run("getDayInfo('2026-12-19').ogamaru.voyage.originalDep"),'2026-12-20');
