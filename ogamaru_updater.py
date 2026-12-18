@@ -102,6 +102,19 @@ def notice_date(value):
     return None
 
 
+def notice_clock(raw, title, day):
+    """Only an explicit publication clock or a timezone-aware post timestamp."""
+    label = unicodedata.normalize("NFKC", title)
+    m = re.search(r"(\d{1,2})[月/](\d{1,2})日?(?:\(.{1,3}?\))?\s*(\d{1,2}):(\d{2})\s*発表", label)
+    if day and m and "発表予定" not in label:
+        d = datetime.fromisoformat(day).replace(tzinfo=JST)
+        month, num, hour, minute = map(int, m.groups())
+        if (month, num) == (d.month, d.day) and hour < 24 and minute < 60:
+            return d.replace(hour=hour, minute=minute).isoformat()
+    stamp = watch.timestamp((raw or "").strip().replace("Z", "+00:00"))
+    return stamp.isoformat() if stamp else None
+
+
 def parse_ogamaru_info(html: str) -> List[Dict[str, Any]]:
     soup = BeautifulSoup(html, "html.parser")
     items: List[Dict[str, Any]] = []
@@ -126,13 +139,15 @@ def parse_ogamaru_info(html: str) -> List[Dict[str, Any]]:
         link_el = (title_el if title_el and title_el.name == "a" else title_el.select_one("a[href]") if title_el else None) or art.select_one("a[href]")
         url = urljoin(SOURCES["ogamaru_info"], link_el["href"]) if link_el else SOURCES["ogamaru_info"]
         date_el = art.select_one("time, .entry-date, .post-date, .published")
-        published = notice_date(date_el.get("datetime") or date_el.get_text(" ", strip=True)) if date_el else None
+        raw_date = (date_el.get("datetime") or date_el.get_text(" ", strip=True)) if date_el else None
+        published = notice_date(raw_date)
         body_text = art.get_text(" ", strip=True)
         matched = [kw for kw in ALERT_KEYWORDS if kw in title or kw in body_text]
         items.append({
             "title": title,
             "url": url,
             "body": body_text[:4000], "published_date": published, "source": "official_info",
+            "posted_iso": notice_clock(raw_date, title, published),
             "is_alert": len(matched) > 0,
             "matched_keywords": matched,
         })
@@ -185,6 +200,7 @@ def parse_ogamaru_blog_atom(xml_text: str) -> Tuple[List[Dict[str, Any]], Option
             "title": title,
             "url": urljoin(SOURCES["ogamaru_blog"], url),
             "body": summary_text[:4000], "published_date": published, "modified_date": modified, "source": "official_blog",
+            "posted_iso": notice_clock(pub_el.text if pub_el is not None else None, title, published),
             "is_alert": len(matched) > 0,
             "matched_keywords": matched,
         })
@@ -1079,6 +1095,14 @@ def main() -> int:
         if source_status["ogamaru_next"] == "ok":
             changed_time = parsed_override or any("original_date" in u for u in updates)
             confirmed = bool(changed_time or extract_cancellations(next_summary, now_jst))
+            if confirmed:
+                fresh = [u for u in updates if (u.get("original_date") or u == parsed_override)
+                         and u not in existing_overrides]
+                fresh += [c for c in extract_cancellations(next_summary, now_jst)
+                          if c not in existing_cancellations]
+                if fresh:
+                    dates = {d for u in fresh for d in (u["target_date"], u.get("original_date")) if d}
+                    watch.learn_delay(state, now_jst, alerts, dates)
             watch.observe(state, now_jst, next_summary, info_items, confirmed)
         state_path.write_text(json.dumps(state))
     new_data = public_snapshot(new_data, now_jst)

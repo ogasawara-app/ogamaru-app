@@ -35,10 +35,47 @@ class WatchTests(unittest.TestCase):
     def test_rates_jst(self):
         self.assertEqual(self.replay(17, {}), ["06:07", "10:07", "14:07", "18:07"])
         for day in (18, 19, 20, 21):  # Chichijima on the 20th, Tokyo on the 22nd
-            self.assertEqual(self.replay(day, {}), [f"{h:02}:07" for h in range(6, 21, 2)])
+            self.assertEqual(self.replay(day, {}), [f"{h:02}:07" for h in (6, 10, 12, 14, 18)])
         self.assertEqual(self.replay(18, {"forecast": "2026-12-19T00:00:00+09:00"}),
-                         [f"{h:02}:07" for h in range(6, 21)])
-        self.assertEqual(len(self.replay(18, {"pending": "2026-12-19T00:00:00+09:00"})), 48)
+                         [f"{h:02}:07" for h in (6, 8, 10, 11, 12, 13, 14, 18)])
+        self.assertEqual(len(self.replay(18, {"pending": "2026-12-19T00:00:00+09:00"})), 15)
+
+    def test_late_post_adds_one_temporary_check(self):
+        date = "2026-12-20"
+        notice = {"target_dates":[date], "title":"おがさわら丸の運航変更",
+                  "posted_iso":"2026-12-18T06:40:00Z"}
+        now = NOW.replace(hour=16,minute=40)
+        state = {}
+        for bad in (dict(notice, posted_iso=None), dict(notice, target_dates=["2026-12-19"]),
+                    dict(notice, title="ははじま丸の運航変更"),
+                    dict(notice, title="おがさわら丸の運航変更の可能性"),
+                    dict(notice, posted_iso="2026-12-17T15:40:00+09:00")):
+            watch.learn_delay(state, now, [bad], {date})
+            self.assertEqual(state, {})
+        watch.learn_delay(state, now-timedelta(minutes=1), [notice], {date})
+        self.assertFalse(state)
+        watch.learn_delay(state, now, [notice], {date})
+        self.assertEqual(state, {"extra_until":"2027-01-18T15:45:00+09:00"})
+        self.assertEqual(self.replay(19, state.copy()).count("15:52"), 1)
+        self.assertEqual(len(self.replay(19, state.copy())), 6)
+        self.assertEqual(len(self.replay(19, dict(state, extra_until="2026-12-19T15:45:00+09:00"))), 5)
+
+    def test_publication_is_not_a_sailing_clock(self):
+        day = "2026-12-18"
+        self.assertIsNone(updater.notice_clock(day, "12/18 父島15:00発", day))
+        self.assertIsNone(updater.notice_clock(day, "12/18 12:00発表予定", day))
+        self.assertIsNone(updater.notice_clock(day, "12/17 12:00発表", day))
+        self.assertEqual(updater.notice_clock(day, "変更（12/18 11:00発表）", day),
+                         day+"T11:00:00+09:00")
+        feed = '<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>おがさわら丸の運航変更</title><published>2026-12-18T02:30:00Z</published></entry></feed>'
+        item = updater.parse_ogamaru_blog_atom(feed)[0][0]
+        self.assertEqual(item["posted_iso"],"2026-12-18T02:30:00+00:00")
+        self.assertNotIn("posted_iso",json.dumps(updater.public_snapshot({"alerts":[item]},NOW)))
+
+    def test_only_follow_up_close_to_a_decision(self):
+        deadline = "2026-12-17T21:15:00+09:00"
+        events = self.replay(17, {"pending":"2026-12-18T10:07:00+09:00","decision":deadline})
+        self.assertEqual(events, ["06:07","10:07","14:07","18:07","21:22","21:52","22:22","22:52"])
 
     def test_decision_times(self):
         for hint, minutes in (("午後３時に判断します", 15*60), ("12月18日(金) 13時半頃に発表", 810),
@@ -80,7 +117,7 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(original, state)
         self.assertNotIn("出港", json.dumps(state, ensure_ascii=False))
         self.assertIsNone(watch.plan({"updated_iso": NOW.replace(day=19).isoformat()}, state,
-                                     NOW.replace(day=19, minute=45)))
+                                     NOW.replace(day=19, hour=11, minute=45)))
 
     def test_blog_corroboration_requires_a_matching_official_move(self):
         moves = updater.extract_schedule_updates(EARLY, NOW)
@@ -132,7 +169,8 @@ class WatchTests(unittest.TestCase):
             cache.write_text(json.dumps({"digest":watch.digest(NORMAL)}))
             def run(text, hour=12):
                 replies = {updater.SOURCES["ogamaru_next"]:text, updater.SOURCES["ogamaru_info"]:
-                           "<article><h2>お知らせ</h2></article>", updater.SOURCES["ogamaru_blog_feed"]:
+                           '<article><time datetime="2026-12-18T10:45:00+09:00"></time>'
+                           '<h2>おがさわら丸は12月19日父島発に変更になります</h2></article>', updater.SOURCES["ogamaru_blog_feed"]:
                            '<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>お知らせ</title></entry></feed>'}
                 with patch.object(updater,"fetch_html",side_effect=lambda url: replies.get(url,"")) as fetch, \
                      patch.object(updater,"datetime",wraps=datetime) as clock, \
@@ -148,6 +186,7 @@ class WatchTests(unittest.TestCase):
                 self.assertEqual(path.read_text(),json.dumps(old))
             cache.write_text(json.dumps({"digest":watch.digest(NORMAL)}))
             self.assertGreater(run(EARLY),1)
+            self.assertEqual(json.loads(cache.read_text())["extra_until"], "2027-01-18T10:45:00+09:00")
             data = json.loads(path.read_text())
             moves = data["confirmed_view"]["persisted_overrides"]
             self.assertEqual(moves,[{"original_date":"2026-12-20","target_date":"2026-12-19","type":"dep","new_time":"15:00"}])
