@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="101" />
+  <meta name="ogacale-release" content="102" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -205,9 +205,6 @@
       min-height: 48px;
       padding-top: 2px;
     }
-    #mainScroll[data-calendar-layout="haha"] #hahaLiveBanner {
-      padding: 6px 9px;
-    }
     #mainScroll[data-calendar-layout="oga"] #calPrevMonth,
     #mainScroll[data-calendar-layout="oga"] #calNextMonth {
       width: 30px;
@@ -268,7 +265,6 @@
     #mainScroll[data-calendar-layout="haha"] #hahaMemoPanel > div:first-child { margin-bottom: 2px; }
     #mainScroll[data-calendar-layout="haha"] #hahaMemoPanel,
     #mainScroll[data-calendar-layout="haha"] #hahaDetailCard { margin-top: 3px; padding-top: 3px; }
-    #mainScroll[data-calendar-layout="haha"] #hahaLiveBanner { padding-top: 4px; padding-bottom: 4px; }
     #mainScroll[data-calendar-layout="haha"] #hahaCalendar [data-haha-day] > div:not(:first-child) { line-height: 10px; }
     [data-memo-date] {
       flex-shrink: 0;
@@ -597,16 +593,6 @@
             <button type="button" id="hahaPrevMonth" aria-label="前月"><i data-lucide="chevron-left"></i></button>
             <button type="button" id="hahaMonthTitle" title="今日に戻る" aria-live="polite"></button>
             <button type="button" id="hahaNextMonth" aria-label="翌月"><i data-lucide="chevron-right"></i></button>
-          </div>
-        </div>
-
-        
-        <!-- Live Hahajima Status Banner -->
-        <div id="hahaLiveBanner" class="hidden mb-3 rounded-2xl bg-teal-50/80 border border-teal-200 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
-          <div class="flex items-center gap-2">
-            <span id="hahaBannerDot" class="w-2 h-2 rounded-full bg-teal-600 shrink-0"></span>
-            <span class="font-bold text-teal-950">運航状況：</span>
-            <span id="hahaBannerText" style="white-space:pre-line;overflow-wrap:anywhere" class="font-extrabold text-amber-900">確認中</span>
           </div>
         </div>
 
@@ -1552,9 +1538,6 @@
       const hahaRow=document.getElementById('hahaStatusDivider');
       const hahaDot=document.getElementById('hahaStatusDot');
       const hahaText=document.getElementById('hahaStatusMainText');
-      const hahaBanner=document.getElementById('hahaLiveBanner');
-      const hahaBannerText=document.getElementById('hahaBannerText');
-      const hahaBannerDot=document.getElementById('hahaBannerDot');
       renderUpdateTimestamp();
       const activeChange=SCENARIOS[state.scenario];
       const ogaLines=ogaChangeLines(activeChange,state.simDate,ogaNotices(currentNotices()),events);
@@ -1577,12 +1560,7 @@
         hahaDot.className='w-2.5 h-2.5 rounded-full bg-rose-600 shrink-0 mt-1.5 animate-pulse';
         hahaText.textContent=hahaLines.join('\n');
         hahaText.className='text-xs sm:text-sm font-extrabold text-rose-800';
-        hahaBannerText.textContent=hahaLines.join('\n');
-        hahaBannerText.className='font-extrabold text-rose-800';
-        hahaBannerDot.className='w-2 h-2 rounded-full bg-rose-600 shrink-0 animate-pulse';
       }
-      hahaBanner.className='mb-3 rounded-2xl bg-rose-50 border border-rose-300 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs';
-      hahaBanner.classList.toggle('hidden',!hasHahaAlert);
     }
 
     function homeEventKey(ev){return ev?ev.date+'_'+ev.type:null;}
@@ -2027,7 +2005,7 @@
     function renderHahajima() {
       updateCalendarLayout();
       refreshCurrentDate();
-      renderOperationStatus();
+      renderUpdateTimestamp();
       const [year,month] = state.hahaMonth.split('-').map(Number);
       const title = document.getElementById('hahaMonthTitle');
       const label = `${year}年${month}月`;

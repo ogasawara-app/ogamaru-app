@@ -66,6 +66,8 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       if(tab==='home')assert.deepEqual(await selectedStartup(),['hahajima']);
     }
     assert.deepEqual(minimalErrors,[]);
+    // Neither calendar needs the home event list after removing the Hahajima status strip.
+    assert.equal(await mp.locator('#view-hahajima #hahaLiveBanner, #hahaBannerText').count(),0);
     // Calendar refreshes must not redraw a hidden ship or reparse memos per cell.
     for (const tab of ['calendar','hahajima','home']){
       const counts=await mp.evaluate(tab=>{
@@ -80,7 +82,7 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
           return calls;
         } finally {readMemos=read;getEventsList=events;renderHome=home;}
       },tab);
-      assert.deepEqual(counts,{calendar:[1,0,0],hahajima:[1,1,0],home:[0,1,1]}[tab]);
+      assert.deepEqual(counts,{calendar:[1,0,0],hahajima:[1,0,0],home:[0,1,1]}[tab]);
     }
     await mc.close();
     // Long dates must leave visible space on both sides, even before web fonts load.
