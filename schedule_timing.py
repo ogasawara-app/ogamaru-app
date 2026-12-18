@@ -51,17 +51,19 @@ def acquisition_errors(data, today, check_haha=True):
     return errors
 
 
-def morning_retry_at(snapshot, now):
-    """Only a failed first observation in today's 06:00 slot can arm a retry."""
+def waiting_for_retry(snapshot, now):
+    """Only today's first failed morning observation is allowed to wait."""
     updated = timestamp(snapshot.get("updated_iso"))
-    slot = latest_slot(now)
-    if (slot.hour != 6 or not updated or updated < slot or updated >= slot.replace(hour=10)
-            or snapshot.get("morning_retry") is True):
-        return None
-    if acquisition_errors(snapshot, slot.date().isoformat()):
-        # Even a delayed first acquisition after 08:00 gets one more wake-up.
-        return max(slot.replace(hour=RETRY_HOUR), updated.astimezone(JST))
-    return None
+    if not updated or snapshot.get("morning_retry") is True:
+        return False
+    local = updated.astimezone(JST)
+    return (local.date() == now.astimezone(JST).date() and 6 <= local.hour < 10
+            and bool(acquisition_errors(snapshot, local.date().isoformat())))
+
+
+def morning_retry_due(snapshot, now):
+    # At 10:00 the regular acquisition takes over, even if no earlier wake-up ran.
+    return RETRY_HOUR <= now.astimezone(JST).hour < 10 and waiting_for_retry(snapshot, now)
 
 
 def update_needed(snapshot, now):
@@ -73,8 +75,7 @@ def update_needed(snapshot, now):
         raise ValueError('Schedule acquisition timestamp is in the future')
     if updated is None or updated < latest_slot(now):
         return True
-    retry = morning_retry_at(snapshot, now)
-    return retry is not None and now >= retry
+    return morning_retry_due(snapshot, now)
 
 
 def main():

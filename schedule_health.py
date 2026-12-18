@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, date
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-from schedule_timing import JST, UPDATE_HOURS, acquisition_errors, morning_retry_at, timestamp
+from schedule_timing import JST, UPDATE_HOURS, acquisition_errors, timestamp, waiting_for_retry
 
 PUBLIC_URL = "https://ogasawara-app.github.io/ogamaru-app/schedule_data.json"
 STALE_MINUTES = 60
@@ -69,13 +69,10 @@ def inspect_snapshot(data, now, prefix="公開"):
     today = now.astimezone(JST).date()
     daytime = 8 <= now.astimezone(JST).hour < 19
     fresh_today = updated is not None and updated.astimezone(JST).date() == today
-    retry = morning_retry_at(data, now)
-    if retry is not None:
-        # "delayed" keeps an existing incident open while recovery is unverified.
-        if now < retry + timedelta(minutes=STALE_MINUTES):
-            warn("delayed", "朝の運航情報は再取得待ちです。")
-        else:
-            err("retry_missing", "朝の再取得予定から60分以上、再取得結果を確認できません。")
+    if waiting_for_retry(data, now):
+        # Wake-up delay is not evidence of a second failure. The normal stale
+        # check above still detects an entirely missed 10:00 acquisition.
+        warn("delayed", "朝の運航情報は再取得待ちです。")
     else:
         for code, message in acquisition_errors(data, today.isoformat(), daytime and fresh_today).items():
             err(code, message)
@@ -188,9 +185,6 @@ def inspect_pair(public, repository, now, pending_since=None):
                 # the incident open, but do not create a new stale alarm here.
                 if "リポジトリ:stale" not in errors and "公開:stale" in errors:
                     errors.pop("公開:stale")
-                # A successful retry can reach the repository before Pages.
-                if "リポジトリ:retry_missing" not in errors:
-                    errors.pop("公開:retry_missing", None)
                 warnings["公開:deploy_pending"] = "運航データは公開反映待ちです（保存から20分以内）。"
             else:
                 warnings["公開:deploy_unverified"] = "公開版と保存データに差がありますが、公開待ちの開始時刻を確認できません。"

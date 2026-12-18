@@ -30,7 +30,7 @@ from urllib.parse import urljoin
 from urllib.error import URLError, HTTPError
 
 from bs4 import BeautifulSoup
-from schedule_timing import morning_retry_at
+from schedule_timing import morning_retry_due
 from hahajima_rules import planned_hahajima_directions, complete_hahajima_report
 
 JST = timezone(timedelta(hours=9))
@@ -988,8 +988,7 @@ def main() -> int:
         "source_status": source_status,
     }
     # Persist the attempt even if both observations have the same failure.
-    retry = morning_retry_at(prev_data, now_jst)
-    if retry is not None and now_jst >= retry:
+    if morning_retry_due(prev_data, now_jst):
         new_data["morning_retry"] = True
     new_data["confirmed_view"] = confirmed_presentation(new_data, prev_data, now_jst)
     new_data = public_snapshot(new_data, now_jst)
