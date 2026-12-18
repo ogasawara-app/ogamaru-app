@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="106" />
+  <meta name="ogacale-release" content="107" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -1141,9 +1141,10 @@
       const now = Date.now(), local = new Date(now+9*3600000);
       const midnight = Date.UTC(local.getUTCFullYear(),local.getUTCMonth(),local.getUTCDate())-9*3600000;
       // Same JST gates as schedule_timing.py. Older snapshots have no plan.
-      const pair = data.check_minutes;
+      const haha = ship==='haha';
+      const pair = haha ? (data.haha_check_minutes ?? data.check_minutes) : data.check_minutes;
       const valid = Array.isArray(pair) && pair.length===2 && pair.every(m=>Number.isInteger(m) && m%15===0)
-        && pair[0]>=570 && pair[0]<=690 && pair[1]>=810 && pair[1]<=930 && pair[1]-pair[0]<=330;
+        && pair[0]>=(haha?420:570) && pair[0]<=690 && pair[1]>=(haha?750:810) && pair[1]<=930 && pair[1]-pair[0]<=330;
       const slots = [360,...(valid ? pair : [675,840]),1080].flatMap(m=>[midnight+m*60000,midnight+(m-1440)*60000]);
       const due = Math.max(...slots.filter(t=>t<=now-3600000));
       return now-age*60000>=due;

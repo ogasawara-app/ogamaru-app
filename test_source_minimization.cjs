@@ -40,6 +40,17 @@ for(const [pair,updated,due] of [[[615,900],'10:22','16:00'],[[675,840],'06:07',
   assert.equal(run('dataFresh()'),false);
 }
 console.log('Python-to-JavaScript minimized snapshot, changed direction, two-hour expiry, ambiguity and overnight freshness passed');
+// A more recent check of the other vessel cannot extend freshness.
+run(`state.liveData={notice_schema:2,confirmation_schema:1,check_minutes:[675,840],
+  haha_check_minutes:[540,765],oga_confirmed_iso:'2026-12-01T06:07:00+09:00',
+  haha_confirmed_iso:'2026-12-01T06:07:00+09:00',updated_iso:'2026-12-01T09:07:00+09:00'}`);
+ctx.stamp=Date.parse('2026-12-01T10:00:00+09:00');
+assert.equal(run("dataFresh('haha')"),false);
+assert.equal(run("dataFresh('oga')"),true);
+run("state.liveData.haha_confirmed_iso='2026-12-01T09:07:00+09:00'");
+ctx.stamp=Date.parse('2026-12-01T12:15:00+09:00');
+assert.equal(run("dataFresh('haha')"),true);
+assert.equal(run("dataFresh('oga')"),false);
 // Real parser -> repeated partial updates -> public JSON -> rendered day state.
 const recoveryCases=JSON.parse(execFileSync('python',['-c',`
 import json

@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime
 from ogamaru_updater import *
-from hahajima_rules import planned_hahajima_directions
+from hahajima_rules import planned_hahajima_directions, planned_hahajima_times
 
 NOW = datetime(2026, 11, 28, tzinfo=JST)
 class RegressionTests(unittest.TestCase):
@@ -345,12 +345,13 @@ vm.runInContext(app.split('// 5. Event Listeners & Init')[0]+`
 const result={};
 for(let d=new Date('2026-11-26T12:00:00Z'); d<=new Date('2027-05-02T12:00:00Z'); d.setUTCDate(d.getUTCDate()+1)){
  const day=d.toISOString().slice(0,10), h=getDayInfo(day).haha;
- result[day]=h.status==='unknown'?null:['out','back'].filter(k=>h[k]);
+ result[day]=h.status==='unknown'?null:Object.fromEntries(['out','back'].filter(k=>h[k]).map(k=>[k,h[k].split(' ')[0].padStart(5,'0')]));
 }
 console.log(JSON.stringify(result));`,ctx);
 """
         actual=json.loads(subprocess.check_output(['node','-e',script],text=True))
         for day, directions in actual.items():
+            self.assertEqual(planned_hahajima_times(day),directions,day)
             self.assertEqual(planned_hahajima_directions(day),None if directions is None else set(directions),day)
 
 class HahajimaRecoveryTests(unittest.TestCase):

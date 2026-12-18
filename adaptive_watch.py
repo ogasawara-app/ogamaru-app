@@ -1,4 +1,4 @@
-"""Low-traffic scheduling for the single next-sailing notice (Japan time)."""
+"""Independent publication clocks on the existing runner (Japan time)."""
 import hashlib
 import json
 import os
@@ -7,8 +7,9 @@ import unicodedata
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from schedule_timing import (AFTERNOON, JST, MORNING, daytime, gates, timestamp,
-                             update_needed, waiting_for_retry)
+from schedule_timing import (AFTERNOON, JST, MORNING, HAHA_MORNING, HAHA_AFTERNOON,
+                             checked_at, daytime, due_ships, gates, timestamp, waiting_for_retry)
+from hahajima_rules import planned_hahajima_times
 
 DAY_START, DAY_END = 6, 21
 PENDING = re.compile(
@@ -111,13 +112,13 @@ WAKES = range(367, 1087, 15)
 MIN_GAIN = 5  # minutes saved per announcement, not per day
 
 
-def distribution(state):
-    counts = state.get("timing") or ""
+def distribution(state, ship="oga"):
+    counts = state.get("timing" if ship == "oga" else "haha_timing") or ""
     if isinstance(counts, str) and len(counts) == 2*len(WAKES) and re.fullmatch(r"[0-9a-f]+", counts):
         values = list(bytes.fromhex(counts))
         if 0 < sum(values) <= 32:
             return values
-    return [SEED.get(t, 0) for t in WAKES]
+    return [SEED.get(t, 0) for t in WAKES] if ship == "oga" else [0]*len(WAKES)
 
 
 def best_probe(bins, slots):
@@ -130,31 +131,49 @@ def best_probe(bins, slots):
     return max((saved(t), t) for t in candidates)
 
 
-def choose_daytime(state, snapshot):
-    """Compare the two movable regular checks, with and without a departure probe."""
-    current = daytime(snapshot)
-    bins = [(t,n) for t,n in zip(WAKES, distribution(state)) if n]
+def choose_daytime(state, snapshot, ship="oga", together=None):
+    current = daytime(snapshot, ship)
+    bins = [(t,n) for t,n in zip(WAKES, distribution(state, ship)) if n]
     total = sum(n for _,n in bins)
+    haha = ship == "haha"
+    if haha and total < 6:  # three timed notices or six weaker operator reports
+        return current
+    morning, afternoon = (HAHA_MORNING, HAHA_AFTERNOON) if haha else (MORNING, AFTERNOON)
     def cost(pair):
         slots = (367, pair[0]+7, pair[1]+7, 1087)
-        wait = sum(n * (next(r for r in slots if r >= t)-t) for t,n in bins)
+        wait = 0
+        for t, n in bins:
+            check = next(r for r in slots if r >= t)
+            wait += (check-t)*n
+            # Prefer a useful check before a scheduled departure.
+            if haha and any(t < departure <= check for departure in (450, 720, 840)):
+                wait += 30*n
+        if haha:
+            return wait
         gain, _ = best_probe(bins, slots)
-        # Equal weight for the regular and pre-departure timetables.
-        return 2*wait - (gain if gain >= MIN_GAIN*total else 0)
-    choices = [(a,b) for a in MORNING for b in AFTERNOON if b-a <= 330]
+        return wait - (gain/2 if gain >= MIN_GAIN*total else 0)
+    choices = [(a,b) for a in morning for b in afternoon if b-a <= 330]
     score, _, pair = min((cost((a,b)), abs(a-current[0])+abs(b-current[1]), (a,b))
                          for a,b in choices)
-    return pair if cost(current)-score >= 2*MIN_GAIN*total else current
+    if cost(current)-score < MIN_GAIN*total:
+        return current
+    if haha and together:
+        # Combine adjacent wakes only when this costs Hahajima no detection time.
+        for i in range(2):
+            if abs(pair[i]-together[i]) == 15:
+                shared = tuple(together[j] if j == i else pair[j] for j in range(2))
+                if shared[1]-shared[0] <= 330 and cost(shared) == score:
+                    pair = shared
+    return pair
 
 
-def daily_minutes(snapshot, state, now):
-    # Pin the new pair in the first full snapshot of the operating day. The
-    # same pair survives cache eviction and cannot move again mid-day.
-    updated = timestamp(snapshot.get("updated_iso"))
+def daily_minutes(snapshot, state, now, ship="oga", together=None):
+    # Freeze each plan for the whole day, including after cache eviction.
+    updated = checked_at(snapshot, ship)
     start = now.replace(hour=6, minute=0, second=0, microsecond=0)
-    if now >= start and (not updated or updated < start) and state.get("timing"):
-        return list(choose_daytime(state, snapshot))
-    return list(daytime(snapshot))
+    if now >= start and (not updated or updated < start) and state.get("timing" if ship == "oga" else "haha_timing"):
+        return list(choose_daytime(state, snapshot, ship, together))
+    return list(daytime(snapshot, ship))
 
 
 def record_check(state, now, reason, minutes):
@@ -170,13 +189,20 @@ def record_check(state, now, reason, minutes):
         state["probe_day"] = day
 
 
-def plan(snapshot, state, now):
-    if update_needed(snapshot, now):
+def plan(snapshot, state, now, due=None):
+    if due is None:
+        due = due_ships(snapshot, now)
+    if "oga" in due:
         return "regular"
+    # An independent Hahajima check must not consume an Ogasawara decision.
+    return probe_reason(snapshot, state, now) or ("regular" if due else None)
+
+
+def probe_reason(snapshot, state, now):
     day = now.date().isoformat()
     if waiting_for_retry(snapshot, now) or state.get("probe_day") == day:
         return None
-    updated = timestamp(snapshot.get("updated_iso"))
+    updated = checked_at(snapshot, "oga")
     checked = timestamp(state.get("checked"))
     last = max(updated, checked) if checked and checked <= now else updated
     # Reserve the one discretionary read for a known decision. A regular
@@ -205,7 +231,7 @@ def plan(snapshot, state, now):
     return None
 
 
-def learn_delay(state, now, notices, dates):
+def learn_delay(state, now, notices, dates, ship="oga"):
     """Count each new confirmed incident once. Never add checks for late detection."""
     times = []
     for n in notices:
@@ -221,20 +247,63 @@ def learn_delay(state, now, notices, dates):
             times.append(posted.astimezone(JST))
     if not times:
         return
-    published = max(times)  # conservative if multiple sources disagree
+    observations = sorted(set(times)) if ship == "haha" else [max(times)]
+    for posted in observations:
+        record_time(state, posted, ship, weight=2 if ship == "haha" else 1)
+
+
+def record_time(state, published, ship, weight):
+    learned, timing = ("learned", "timing") if ship == "oga" else ("haha_learned", "haha_timing")
     # A single notice may change both ships and later appear on another page.
-    if published <= (timestamp(state.get("learned")) or now-timedelta(days=1)):
+    previous = timestamp(state.get(learned))
+    if previous and published <= previous:
         return
-    state["learned"] = published.isoformat()
+    state[learned] = published.isoformat()
     minute = published.hour*60 + published.minute + int(bool(published.second or published.microsecond))
     wake = ((minute+7)//15)*15+7
     if wake not in WAKES:
         return
-    counts = distribution(state)
-    if sum(counts)>=32:
+    counts = distribution(state, ship)
+    if sum(counts)+weight>32:
         counts = [n//2 for n in counts]
-    counts[WAKES.index(wake)] += 1
-    state["timing"] = bytes(counts).hex()
+    counts[WAKES.index(wake)] += weight
+    state[timing] = bytes(counts).hex()
+
+
+def learn_operator(state, now, data, previous):
+    """A changed sailing table is weaker evidence than an explicit announcement."""
+    today = now.date().isoformat()
+    view = data["confirmed_view"]
+    if "haha" in view["pending_ships"]:
+        return
+    prior = previous.get("confirmed_view") or previous
+    old = {r["direction"]: r for r in prior.get("hahajima_live_rows", []) if r["target_date"] == today}
+    expected = planned_hahajima_times(today) or {}
+    last = checked_at(previous, "haha")
+    times = set()
+    for row in view["hahajima_live_rows"]:
+        direction = row["direction"]
+        if row["target_date"] != today or direction not in expected or row.get("scheduled_rest"):
+            continue
+        if not row.get("cancelled") and (not row.get("departure") or row["departure"] == expected[direction]):
+            continue
+        if re.search(r"条件付|未定|可能性|調整中|おがさわら丸|おが丸", row.get("remarks", "")):
+            continue
+        old_row = old.get(direction, {})
+        if all(row.get(k) == old_row.get(k) for k in ("departure", "cancelled")):
+            continue
+        # Linked changes and already announced legs cannot become independent samples.
+        if any(today in n.get("target_dates", []) and n.get("vessel") in ("both", "haha")
+               and n.get("direction", direction) == direction and
+               (n.get("source") == "official_pair" or n.get("vessel") == "both"
+                or n.get("new_departure") == row.get("departure") or n.get("kind") == "cancelled")
+               for v in (prior, view) for n in v.get("alerts", [])):
+            continue
+        at = timestamp(row.get("published_at"))
+        if at and at.astimezone(JST).date() == now.date() and at <= now and (not last or at > last):
+            times.add(at.astimezone(JST))
+    for at in sorted(times):
+        record_time(state, at, "haha", 1)
 
 
 def observe(state, now, summary, notices, confirmed_change=False):
@@ -261,7 +330,7 @@ def read_state(path):
         data = json.loads(path.read_text())
         if isinstance(data, dict) and all(isinstance(v, (str, type(None))) for v in data.values()):
             keys = ("checked", "slot_day", "slot", "probe_day", "timing", "learned",
-                    "digest", "hint", "decision", "pending")
+                    "digest", "hint", "decision", "pending", "haha_timing", "haha_learned")
             return {key: data[key] for key in keys if key in data}
     except (OSError, ValueError):
         pass

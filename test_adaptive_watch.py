@@ -170,7 +170,7 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(watch.choose_daytime(state,{}),(675,840))
         for i in range(35):
             when = NOW - timedelta(days=35-i) + timedelta(minutes=50)
-            notice = dict(title="ははじま丸の運航変更",posted_iso=when.isoformat(),target_dates=["day"])
+            notice = dict(title="おがさわら丸の運航変更",posted_iso=when.isoformat(),target_dates=["day"])
             watch.learn_delay(state,when,[notice,notice],{"day"})
             before = dict(state)
             watch.learn_delay(state,when+timedelta(hours=2),[notice],{"day"})
@@ -267,7 +267,7 @@ class WatchTests(unittest.TestCase):
                 self.assertEqual(run(text),1)
                 self.assertEqual(path.read_text(),json.dumps(old))
             cache.write_text(json.dumps({"digest":watch.digest(NORMAL),"slot":"727","slot_day":"2026-12-18"}))
-            self.assertEqual(run(EARLY),4)
+            self.assertEqual(run(EARLY),2)  # reuse probe, fetch news, leave Hahajima alone
             saved=json.loads(cache.read_text())
             self.assertNotIn("extra_until",saved)
             self.assertEqual(sum(watch.distribution(saved)),16)
@@ -297,3 +297,121 @@ class WatchTests(unittest.TestCase):
         updater.retain_village_facts(view,prior,previous,"2026-12-19")
         self.assertEqual(view["persisted_overrides"],[revised])
         self.assertEqual(view["alerts"],[])
+
+
+class SeparateSchedules(unittest.TestCase):
+    def test_independent_full_day_with_delayed_and_duplicate_wakeups(self):
+        from schedule_timing import due_ships
+        from schedule_health import inspect_snapshot
+        from collections import defaultdict
+        day = NOW.replace(hour=0, minute=0)
+        state = {"timing": bytes(8*int(t in (607,892)) for t in watch.WAKES).hex(),
+                 "haha_timing": bytes(8*int(t in (547,772)) for t in watch.WAKES).hex()}
+        sources = {v:k for k,v in updater.SOURCES.items()}
+        calls = defaultdict(list)
+        def fetch(url, **kwargs):
+            name = sources[url]
+            calls[name].append(now.strftime("%H:%M"))
+            changed = now.hour >= 12
+            stamp = "2026年12月18日 " + ("12:30" if changed else "06:00") + " 現在"
+            clock = "13:00" if changed else "14:00"
+            return {"ogamaru_next": NORMAL, "ogamaru_info": "<article><h2>乗船のご案内</h2></article>",
+                    "hahajima_status": stamp+' 母島 沖港 <img alt="運航">',
+                    "hahajima_operator": f"<p>{stamp}</p><table><tr><td>{clock}</td><td>母島発</td>"
+                    "<td>ははじま丸</td><td>沖港</td><td>就航</td><td>時刻変更</td></tr></table>"}[name]
+        with TemporaryDirectory() as tmp:
+            path, cache = Path(tmp)/"data.json", Path(tmp)/"state.json"
+            cache.write_text(json.dumps(state))
+            data = {"updated_iso":(day-timedelta(hours=6)).isoformat()}
+            path.write_text(json.dumps(data))
+            with patch.object(updater, "fetch_html", side_effect=fetch), \
+                 patch.object(updater, "datetime", wraps=datetime) as clock, \
+                 patch.dict(os.environ, WATCH_STATE=str(cache), LINE_CHANNEL_ACCESS_TOKEN="", WEBHOOK_URL=""), \
+                 patch.object(sys, "argv", ["updater","--adaptive","--output",str(path)]):
+                for minute in range(7, 1440, 15):
+                    if minute == 547:
+                        continue  # 09:07 is late. Only one backup read at 09:22.
+                    now = day + timedelta(minutes=minute)
+                    due = due_ships(data, now)
+                    if not watch.plan(data, watch.read_state(cache), now):
+                        continue
+                    clock.now.return_value = now
+                    old = data.get("confirmed_view", {})
+                    self.assertEqual(updater.main(), 0)
+                    data = json.loads(path.read_text())
+                    self.assertFalse(due_ships(data, now))
+                    self.assertEqual(updater.main(), 0)
+                    view = data["confirmed_view"]
+                    self.assertEqual(view["pending_ships"], [])
+                    for ship in ("oga","haha"):
+                        key = ship + "_confirmed_iso"
+                        stamp = now.isoformat() if ship in due else old[key]
+                        self.assertEqual(view[key], stamp)
+                        self.assertEqual(data[ship+"_checked_iso"], stamp)
+                    self.assertEqual(view["confirmed_updated_iso"], min(view["oga_confirmed_iso"],view["haha_confirmed_iso"]))
+                    self.assertFalse(inspect_snapshot(data,now)[0])
+                    self.assertEqual(data["check_minutes"], [600,885])
+                    self.assertEqual(data["haha_check_minutes"], [540,765])
+                    self.assertNotIn("timing", path.read_text())
+                    if now.hour >= 12:
+                        self.assertEqual(view["hahajima_live_rows"][0]["departure"], "13:00")
+            for name in ("ogamaru_next","ogamaru_info"):
+                self.assertEqual(calls[name], ["06:07","10:07","14:52","18:07"])
+            for name in ("hahajima_operator","hahajima_status"):
+                self.assertEqual(calls[name], ["06:07","09:22","12:52","18:07"])
+            saved = watch.read_state(cache)
+            self.assertEqual(saved["timing"],state["timing"])
+            self.assertEqual(sum(watch.distribution(saved,"haha")),17)
+            self.assertTrue(saved["haha_learned"].endswith("12:30:00+09:00"))
+
+    def test_weak_operator_evidence_and_independent_timed_notices(self):
+        state = {}
+        for index in range(3):
+            at = NOW.replace(hour=12,minute=30) - timedelta(days=3-index)
+            note = dict(title="ははじま丸の母島発時刻変更", posted_iso=at.isoformat(), target_dates=["day"])
+            watch.learn_delay(state,at,[note,note],{"day"},"haha")
+            if index < 2:
+                self.assertEqual(watch.choose_daytime(state,{},"haha"),(675,840))
+        self.assertEqual(sum(watch.distribution(state,"haha")),6)
+        self.assertEqual(watch.choose_daytime(state,{},"haha"),(675,750))
+        self.assertEqual(watch.choose_daytime(state,{}),(675,840))
+        self.assertNotIn("learned",state)
+        self.assertNotIn("timing",state)
+        row = dict(target_date="2026-12-18",direction="back",departure="14:00",is_alert=True,
+                   cancelled=False,published_at=NOW.isoformat())
+        view = dict(pending_ships=[],hahajima_live_rows=[row],alerts=[])
+        def learn(previous=None):
+            watch.learn_operator(state,NOW,{"confirmed_view":view},previous or {})
+            return sum(watch.distribution(state,"haha"))
+        self.assertEqual(learn(),6)  # no change to planned departure
+        row["departure"] = "13:00"
+        self.assertEqual(learn({"hahajima_live_rows":[dict(row)]}),6)
+        view["alerts"] = [dict(vessel="haha",target_dates=["2026-12-18"],direction="back",source="official_pair")]
+        self.assertEqual(learn(),6)
+        view["alerts"] = []
+        view["pending_ships"] = ["haha"]
+        self.assertEqual(learn(),6)
+        view["pending_ships"] = []
+        self.assertEqual(learn(),7)
+        self.assertEqual(learn(),7)
+
+    def test_haha_budget_for_every_peak_and_same_wake_decision(self):
+        from schedule_timing import due_ships
+        for peak in watch.WAKES:
+            state={"haha_timing":bytes(10*int(t==peak) for t in watch.WAKES).hex()}
+            times = watch.choose_daytime(state,{},"haha")
+            self.assertLessEqual(times[1]-times[0],330)
+            if peak==427:
+                self.assertLess(times[0]+7,450)
+            snapshot={"haha_check_minutes":list(times),"updated_iso":"2026-12-17T18:07:00+09:00"}
+            reads = {"oga":0,"haha":0}
+            for t in range(7,1440,15):
+                now=NOW.replace(hour=t//60,minute=t%60)
+                for ship in due_ships(snapshot,now):
+                    snapshot[ship+"_checked_iso"]=now.isoformat()
+                    reads[ship]+=1
+            self.assertEqual(reads,{"oga":4,"haha":4})
+        data={"updated_iso":"2026-12-18T11:22:00+09:00","haha_check_minutes":[600,765]}
+        now=NOW.replace(hour=12,minute=52)
+        self.assertEqual(due_ships(data,now),{"haha"})
+        self.assertEqual(watch.plan(data,{"decision":"2026-12-18T12:45:00+09:00"},now),"decision")

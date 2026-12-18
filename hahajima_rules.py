@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 from datetime import datetime, timedelta
 
-def planned_hahajima_directions(day):
+def planned_hahajima_times(day):
     """Read the same bounded planned timetable used by the calendar.
 
     Fail closed if its declarations change or the day is outside coverage.
@@ -21,16 +21,21 @@ def planned_hahajima_directions(day):
         if not arrivals or not departures:
             return None
         if day in re.findall(r"'([0-9-]+)'", rests[1]):
-            return set()
+            return {}
         if day in arrivals:
-            return {"out"}
+            return {"out": "12:00"}
         if day in departures:
-            return {"out", "back"}
+            return {"out": "07:30", "back": "12:00"}
         yesterday = (datetime.fromisoformat(day) - timedelta(days=1)).date().isoformat()
-        return {"back"} if yesterday in arrivals else {"out", "back"}
+        return {"back": "14:00"} if yesterday in arrivals else {"out": "07:30", "back": "14:00"}
     except (OSError, ValueError):
         return None
 
+
+
+def planned_hahajima_directions(day):
+    times = planned_hahajima_times(day)
+    return set(times) if times is not None else None
 
 
 def complete_hahajima_report(rows, day):

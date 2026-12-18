@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, date
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-from schedule_timing import JST, latest_slot, acquisition_errors, timestamp, waiting_for_retry
+from schedule_timing import JST, SHIPS, checked_at, latest_slot, acquisition_errors, timestamp, retry_ships
 
 PUBLIC_URL = "https://ogasawara-app.github.io/ogamaru-app/schedule_data.json"
 STALE_MINUTES = 60
@@ -47,13 +47,15 @@ def inspect_snapshot(data, now, prefix="公開"):
             err("future_timestamp", "最終更新日時が未来になっています。")
         else:
             local = now.astimezone(JST)
-            due = latest_slot(local, data)
-            overdue = latest_slot(local - timedelta(minutes=STALE_MINUTES), data)
-            # A newly due run must not hide a missed earlier update during its grace period.
-            if updated < overdue:
-                err("stale", "予定更新時刻から60分以上、更新を確認できません。")
-            elif updated < due:
-                warn("delayed", "予定された更新を待っています。")
+            for ship in SHIPS:
+                stamp = checked_at(data, ship)
+                name = "おが丸" if ship == "oga" else "はは丸"
+                if not stamp or stamp > updated:
+                    err("timestamp", name + "の取得日時が不正です。")
+                elif stamp < latest_slot(local - timedelta(minutes=STALE_MINUTES), data, ship):
+                    err("stale", name + "の予定更新時刻から60分以上、更新を確認できません。")
+                elif stamp < latest_slot(local, data, ship):
+                    warn("delayed", name + "の予定された更新を待っています。")
     sources = data.get("source_status")
     rows = data.get("hahajima_live_rows")
     h = data.get("hahajima_status")
@@ -66,13 +68,13 @@ def inspect_snapshot(data, now, prefix="公開"):
         return errors, warnings
     today = now.astimezone(JST).date()
     daytime = 8 <= now.astimezone(JST).hour < 19
-    fresh_today = updated is not None and updated.astimezone(JST).date() == today
-    if waiting_for_retry(data, now):
-        # Wake-up delay is not evidence of a second failure. The normal stale
-        # check above still detects an entirely missed daytime acquisition.
+    stamp = checked_at(data, "haha")
+    fresh_today = stamp and stamp.astimezone(JST).date() == today
+    waiting = retry_ships(data, now)
+    if waiting:
         warn("delayed", "朝の運航情報は再取得待ちです。")
-    else:
-        for code, message in acquisition_errors(data, today.isoformat(), daytime and fresh_today).items():
+    for code, message in acquisition_errors(data, today.isoformat(), daytime and fresh_today).items():
+        if ("haha" if code.startswith("haha") else "oga") not in waiting:
             err(code, message)
     if sources.get("hahajima_status") != "ok":
         warn("haha_secondary", "はは丸の補助情報源を確認できません。")

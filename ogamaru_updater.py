@@ -30,7 +30,7 @@ from urllib.parse import urljoin
 from urllib.error import URLError, HTTPError
 
 from bs4 import BeautifulSoup
-from schedule_timing import daytime, morning_retry_due, morning_window
+from schedule_timing import SHIPS, checked_at, daytime, due_ships, morning_retry_due, morning_window, timestamp
 import adaptive_watch as watch
 from hahajima_rules import complete_hahajima_report
 
@@ -712,7 +712,7 @@ def retain_village_facts(view, prior, previous, today):
             view["alerts"].append(n)
 
 
-def confirmed_presentation(data, previous, now):
+def confirmed_presentation(data, previous, now, checked=SHIPS):
     prior = previous.get("confirmed_view")
     if not isinstance(prior, dict):
         # Bootstrap from the old format only if its contents pass the same checks.
@@ -724,7 +724,12 @@ def confirmed_presentation(data, previous, now):
     pending = []
     accepted = {}
     haha_partial_safe = False
-    for ship in ("oga", "haha"):
+    for ship in SHIPS:
+        if ship not in checked:
+            accepted[ship] = False
+            if not prior.get(ship + "_confirmed_iso") or ship in prior.get("pending_ships", []):
+                pending.append(ship)
+            continue
         notices = [n for n in all_notices if ship in notice_vessels(n)]
         uncertain = any(ship in notice_vessels(n) for n in unresolved)
         uncertain |= any(not confirmed_notice(n, ship, now) and
@@ -778,12 +783,12 @@ def confirmed_presentation(data, previous, now):
         for key in keys: view["source_status"][key] = (selected.get("source_status") or {}).get(key, "unconfirmed")
         view[ship + "_confirmed_iso"] = data.get("updated_iso") if accepted[ship] else prior.get(ship + "_confirmed_iso")
     # A confirmed cancellation remains actionable even while another change is pending.
-    if not accepted["oga"]:
+    if "oga" in checked and not accepted["oga"]:
         cancellations = {(r["target_date"], r["type"]): r for r in view["cancellations"]}
         for r in data.get("cancellations") or []:
             cancellations[(r["target_date"], r["type"])] = r
         view["cancellations"] = list(cancellations.values())
-    if not accepted["haha"]:
+    if "haha" in checked and not accepted["haha"]:
         # Partial reports may add definite changes, but never erase another leg.
         retained = {r["direction"]: r for r in view["hahajima_live_rows"] if r.get("target_date") == today}
         for r in data.get("hahajima_live_rows") or []:
@@ -799,6 +804,14 @@ def confirmed_presentation(data, previous, now):
         if retained:
             view["hahajima_live_rows"] = list(retained.values())
             view["hahajima_status"] = summarize_hahajima(list(retained.values()), {}, False, {}, now)
+    # A dated standalone notice can still arrive through Ogasawara's news page.
+    # It does not count as checking the Hahajima operator.
+    if "oga" in checked and "haha" not in checked:
+        for n in all_notices:
+            if notice_vessels(n) == {"haha"} and confirmed_notice(n, "haha", now):
+                clean = public_notice(n, now)
+                if clean not in view["alerts"]:
+                    view["alerts"].append(clean)
     retain_village_facts(view, prior, previous, today)
     # Missing information never advances the timestamp shown to the user.
     stamps = [view.get(s + "_confirmed_iso") for s in ("oga", "haha")]
@@ -852,6 +865,12 @@ def public_snapshot(data, now):
     result = {key: data[key] for key in fields if key in data}
     if "check_minutes" in data and "confirmation_schema" not in data:
         result["check_minutes"] = list(daytime(data))
+        if "haha_check_minutes" in data:
+            result["haha_check_minutes"] = list(daytime(data, "haha"))
+        for ship in SHIPS:
+            key = ship + "_checked_iso"
+            if key in data and (stamp := timestamp(data[key])):
+                result[key] = stamp.isoformat()
     if data.get("morning_retry") is True:
         result["morning_retry"] = True
     today = now.date().isoformat()
@@ -1047,86 +1066,102 @@ def main() -> int:
 
     probe = None
     state = {}
+    checked = set(SHIPS)
+    minutes = {ship: list(daytime(prev_data, ship)) for ship in SHIPS}
     if args.adaptive:
         state_path = Path(os.environ["WATCH_STATE"])
         state = watch.read_state(state_path)
-        reason = watch.plan(prev_data, state, now_jst)
+        checked = due_ships(prev_data, now_jst)
+        reason = watch.plan(prev_data, state, now_jst, checked)
         if not reason:
             return 0
-        minutes = watch.daily_minutes(prev_data, state, now_jst)
-        watch.record_check(state, now_jst, reason, minutes)
+        minutes["oga"] = watch.daily_minutes(prev_data, state, now_jst)
+        minutes["haha"] = watch.daily_minutes(prev_data, state, now_jst, "haha", minutes["oga"])
+        if "oga" in checked or reason != "regular":
+            watch.record_check(state, now_jst, reason, minutes["oga"])
         if reason != "regular":
-            # Reuse the single fetch on change. Never persist or log the prose.
             try:
                 probe = parse_ogamaru_next(fetch_html(SOURCES["ogamaru_next"], attempts=1))
             except (OSError, HTTPException, ValueError, LookupError):
                 probe = ""
-            valid = valid_next(probe)
-            if not valid or state.get("digest") == watch.digest(probe):
+            if valid_next(probe) and state.get("digest") != watch.digest(probe):
+                checked.add("oga")
+            elif not checked:
                 state_path.write_text(json.dumps(state))
-                print("Notice check:", "unchanged" if valid else "unavailable")
                 return 0
-            print("Notice changed or first check; gathering supporting information")
 
-    source_status: Dict[str, str] = {}
+    source_status = dict(prev_data.get("source_status") or {})
 
     next_summary = ""
     info_items = []
-    for key, parser_fn in (("ogamaru_next", parse_ogamaru_next), ("ogamaru_info", parse_ogamaru_info)):
+    if "oga" in checked:
+        for key, parser_fn in (("ogamaru_next", parse_ogamaru_next), ("ogamaru_info", parse_ogamaru_info)):
+            try:
+                parsed = (probe if key == "ogamaru_next" and probe is not None
+                          else parser_fn(fetch_html(SOURCES[key])))
+                if key == "ogamaru_next":
+                    next_summary = parsed
+                    valid = valid_next(parsed)
+                else:
+                    info_items = parsed
+                    valid = bool(parsed)
+                source_status[key] = "ok" if valid else "parse_uncertain"
+            except Exception as e:
+                source_status[key] = f"error: {e}"
+                print(f"[WARN] {key}: {e}", file=sys.stderr)
+
+        alerts, unresolved, _ = classify_notices(info_items, now_jst)
+        updates = extract_schedule_updates(next_summary, now_jst) if source_status["ogamaru_next"] == "ok" else []
+        if watch.PENDING.search(watch.compact(next_summary)) or watch.has_decision(next_summary):
+            updates = []
+        change = first_time_change(updates)
+        parsed_override = change.copy() if change else None
+        bind_early_departure(updates, next_summary, now_jst.date().isoformat())
+        # Preserve explicitly cancelled events across source failures; only an explicit
+        # replacement sailing time clears a cancellation for that same event.
+        cancellation_map = {(c["target_date"],c["type"]): c for c in existing_cancellations if isinstance(c,dict) and c.get("target_date") and c.get("type")}
+        for u in updates: cancellation_map.pop((u["target_date"],u["type"]),None)
+        cancellations = extract_cancellations(next_summary, now_jst) if source_status["ogamaru_next"] == "ok" else []
+        for c in cancellations:
+            cancellation_map[(c["target_date"],c["type"])] = c
+        persisted_overrides = merge_persisted_overrides(existing_overrides, updates, now_jst.strftime("%Y-%m-%d"))
+        merged_cancellations = list(cancellation_map.values())
+    else:
+        alerts = prev_data.get("alerts", [])
+        unresolved = prev_data.get("unresolved_notices", [])
+        parsed_override = prev_data.get("parsed_override")
+        persisted_overrides = existing_overrides
+        merged_cancellations = existing_cancellations
+
+    if "haha" in checked:
+        metro_current = False
         try:
-            parsed = (probe if key == "ogamaru_next" and probe is not None
-                      else parser_fn(fetch_html(SOURCES[key])))
-            if key == "ogamaru_next":
-                next_summary = parsed
-                valid = valid_next(parsed)
-            else:
-                info_items = parsed
-                valid = bool(parsed)
-            source_status[key] = "ok" if valid else "parse_uncertain"
+            haha_html = fetch_html(SOURCES["hahajima_status"])
+            haha_status = parse_hahajima_status(haha_html)
+            metro_text = BeautifulSoup(haha_html,"html.parser").get_text(" ",strip=True)
+            metro_current = bool(report_timestamp(metro_text, now_jst)) and haha_status["status"] != "確認不能"
+            source_status["hahajima_status"] = "ok" if metro_current else "stale_or_uncertain"
         except Exception as e:
-            source_status[key] = f"error: {e}"
-            print(f"[WARN] {key}: {e}", file=sys.stderr)
+            print(f"[WARN] ははじま丸運航ページの取得に失敗しました: {e}", file=sys.stderr)
+            haha_status = {"status": "確認不能", "is_alert": "false", "reason": str(e), "source_url": SOURCES["hahajima_status"]}
+            source_status["hahajima_status"] = f"error: {e}"
 
-    metro_current = False
-    try:
-        haha_html = fetch_html(SOURCES["hahajima_status"])
-        haha_status = parse_hahajima_status(haha_html)
-        metro_text = BeautifulSoup(haha_html,"html.parser").get_text(" ",strip=True)
-        metro_current = bool(report_timestamp(metro_text, now_jst)) and haha_status["status"] != "確認不能"
-        source_status["hahajima_status"] = "ok" if metro_current else "stale_or_uncertain"
-    except Exception as e:
-        print(f"[WARN] ははじま丸運航ページの取得に失敗しました: {e}", file=sys.stderr)
-        haha_status = {"status": "確認不能", "is_alert": "false", "reason": str(e), "source_url": SOURCES["hahajima_status"]}
-        source_status["hahajima_status"] = f"error: {e}"
+        try:
+            operator_rows = parse_hahajima_operator(fetch_html(SOURCES["hahajima_operator"]),now_jst)
+            source_status["hahajima_operator"] = "ok" if operator_rows else "stale_or_uncertain"
+        except Exception as e:
+            operator_rows = []
+            source_status["hahajima_operator"] = f"error: {e}"
+        haha_status = summarize_hahajima(operator_rows,haha_status,metro_current,previous_haha,now_jst,
+                                          (prev_data.get("confirmed_view") or prev_data).get("hahajima_live_rows", []))
 
-    try:
-        operator_rows = parse_hahajima_operator(fetch_html(SOURCES["hahajima_operator"]),now_jst)
-        source_status["hahajima_operator"] = "ok" if operator_rows else "stale_or_uncertain"
-    except Exception as e:
-        operator_rows = []
-        source_status["hahajima_operator"] = f"error: {e}"
-    haha_status = summarize_hahajima(operator_rows,haha_status,metro_current,previous_haha,now_jst,
-                                      (prev_data.get("confirmed_view") or prev_data).get("hahajima_live_rows", []))
-
-    alerts, unresolved, _ = classify_notices(info_items, now_jst)
-    updates = extract_schedule_updates(next_summary, now_jst) if source_status["ogamaru_next"] == "ok" else []
-    if watch.PENDING.search(watch.compact(next_summary)) or watch.has_decision(next_summary):
-        updates = []
-    change = first_time_change(updates)
-    parsed_override = change.copy() if change else None
-    bind_early_departure(updates, next_summary, now_jst.date().isoformat())
-    # Preserve explicitly cancelled events across source failures; only an explicit
-    # replacement sailing time clears a cancellation for that same event.
-    cancellation_map = {(c["target_date"],c["type"]): c for c in existing_cancellations if isinstance(c,dict) and c.get("target_date") and c.get("type")}
-    for u in updates: cancellation_map.pop((u["target_date"],u["type"]),None)
-    cancellations = extract_cancellations(next_summary, now_jst) if source_status["ogamaru_next"] == "ok" else []
-    for c in cancellations:
-        cancellation_map[(c["target_date"],c["type"])] = c
-    persisted_overrides = merge_persisted_overrides(existing_overrides, updates, now_jst.strftime("%Y-%m-%d"))
+    else:
+        operator_rows = prev_data.get("hahajima_live_rows", [])
+        haha_status = prev_data.get("hahajima_status", {})
 
     new_data = {
         "schema_version": 2,
-        "cancellations": list(cancellation_map.values()),
+        "cancellations": merged_cancellations,
         "notice_schema": 1,
         "unresolved_notices": unresolved,
         "updated_at": now_jst.strftime("%Y-%m-%d %H:%M JST"),
@@ -1139,16 +1174,24 @@ def main() -> int:
         "persisted_overrides": persisted_overrides,
         "source_status": source_status,
     }
-    # Only the first morning run can arm the retry. An early notice check
-    # must not introduce another attempt even if a supporting source fails.
-    if (morning_retry_due(prev_data, now_jst) or
-            (probe is not None and morning_window(prev_data, now_jst))):
+    if "oga" not in checked:
+        new_data["next_warning"] = prev_data.get("next_warning", False)
+    last = timestamp(prev_data.get("updated_iso"))
+    retry_used = (prev_data.get("morning_retry") and last
+                  and last.astimezone(JST).date() == now_jst.date()
+                  and any(morning_window(prev_data, now_jst, ship) for ship in SHIPS))
+    if (retry_used or morning_retry_due(prev_data, now_jst) or
+            (probe is not None and "oga" in checked and morning_window(prev_data, now_jst))):
         new_data["morning_retry"] = True
-    new_data["check_minutes"] = minutes if args.adaptive else list(daytime(prev_data))
-    new_data["confirmed_view"] = confirmed_presentation(new_data, prev_data, now_jst)
-    add_paired_times(new_data, prev_data, now_jst)
+    for ship, key in (("oga","check_minutes"), ("haha","haha_check_minutes")):
+        new_data[key] = minutes[ship]
+        stamp = now_jst if ship in checked else checked_at(prev_data, ship)
+        new_data[ship + "_checked_iso"] = stamp.isoformat()
+    new_data["confirmed_view"] = confirmed_presentation(new_data, prev_data, now_jst, checked)
+    if "oga" in checked:
+        add_paired_times(new_data, prev_data, now_jst)
     if args.adaptive:
-        if source_status["ogamaru_next"] == "ok":
+        if "oga" in checked and source_status["ogamaru_next"] == "ok":
             changed_time = parsed_override or any("original_date" in u for u in updates)
             confirmed = bool(changed_time or cancellations)
             def key(row):
@@ -1160,11 +1203,14 @@ def main() -> int:
             # Use only dated notices, never the ship's clock or the time of our poll.
             if dates:
                 watch.learn_delay(state, now_jst, [a for a in alerts if "oga" in notice_vessels(a)], dates)
-            else:
-                haha = [a for a in alerts if "haha" in notice_vessels(a) and confirmed_notice(a,"haha",now_jst)]
-                if haha:
-                    watch.learn_delay(state, now_jst, haha, {d for a in haha for d in a["target_dates"]})
             watch.observe(state, now_jst, next_summary, info_items, confirmed)
+        if "oga" in checked and source_status["ogamaru_info"] == "ok":
+            standalone = [a for a in alerts if notice_vessels(a) == {"haha"}
+                          and not re.search(r"おがさわら丸|おが丸", (a.get("title") or "") + (a.get("body") or ""))
+                          and confirmed_notice(a, "haha", now_jst)]
+            watch.learn_delay(state, now_jst, standalone, {d for a in standalone for d in a["target_dates"]}, "haha")
+        if "haha" in checked:
+            watch.learn_operator(state, now_jst, new_data, prev_data)
         state_path.write_text(json.dumps(state))
     new_data = public_snapshot(new_data, now_jst)
     new_fingerprint = compute_fingerprint(new_data)

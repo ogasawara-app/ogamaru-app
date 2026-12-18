@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 from datetime import datetime, timedelta, timezone
-from schedule_timing import update_needed
+from schedule_timing import update_needed, due_ships
 from schedule_health import JST, inspect_pair, inspect_snapshot, pending_publication_since
 
 
@@ -42,6 +42,27 @@ class MorningRetryTests(unittest.TestCase):
         self.before = NOW.replace(hour=7, minute=59)
         self.due = NOW.replace(hour=8, minute=0)
         self.retry = NOW.replace(hour=8, minute=7)
+
+    def test_retry_only_failed_ship_and_watch_each_clock(self):
+        self.assertEqual(due_ships(self.first,self.retry), {"haha"})
+        other = dict(normal(),updated_iso=self.first["updated_iso"])
+        other["source_status"]["ogamaru_next"]="error"
+        self.assertEqual(due_ships(other,self.retry), {"oga"})
+        for ship in ("oga","haha"):
+            data = dict(normal(),haha_check_minutes=[540,765])
+            other = "oga" if ship == "haha" else "haha"
+            data[ship+"_checked_iso"] = NOW.replace(hour=6,minute=7).isoformat()
+            data[other+"_checked_iso"] = data["updated_iso"]
+            errors, _ = inspect_snapshot(data, NOW)
+            self.assertIn("公開:stale",errors)
+            self.assertEqual(due_ships(data,NOW),{ship})
+            data[ship+"_checked_iso"] = NOW.isoformat()
+            self.assertIn("公開:timestamp",inspect_snapshot(data,NOW)[0])
+        # The 07:07 regular slot covers an early retry without another call at 08:07.
+        early = dict(self.first,haha_check_minutes=[420,750])
+        self.assertEqual(due_ships(early,self.due.replace(hour=7)),{"haha"})
+        early["haha_checked_iso"]=self.due.replace(hour=7,minute=7).isoformat()
+        self.assertFalse(due_ships(early,self.retry))
 
     def test_issue_111_replay_with_late_wakeup_and_publication(self):
         first = self.first
