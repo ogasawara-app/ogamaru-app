@@ -27,15 +27,13 @@ assert.equal(run(`getDayInfo('2026-12-01').ogamaru.cancelled`),true);
 assert.equal(run(`getDayInfo('2027-05-10').haha.status`),'unknown');
 assert.equal(run(`escapeHtml('<img>')`),'&lt;img&gt;');
 run(`state.syncOK=true;state.liveData.notice_schema=1;state.liveData.source_status.ogamaru_info='ok';state.liveData.alerts=[{target_dates:['9999-12-01']}];state.liveData.unresolved_notices=[{title:'old undated notice'}];state.liveData.cancellations=[];`);
-assert.equal(run(`ogaNeedsCheck('9999-12-01')`),true);
-assert.equal(run(`ogaNeedsCheck('9999-12-02')`),false);
-assert.equal(run(`ogaNeedsCheck()`),true);
+assert.equal(run("ogaNotices(currentNotices())[0].target_dates.includes('9999-12-01')"),true);
+assert.equal(run("ogaNotices(currentNotices())[0].target_dates.includes('9999-12-02')"),false);
 run(`state.liveData.alerts=[{target_dates:['2000-01-01']}];`);
 assert.equal(run('currentNotices().length'),0);
-assert.equal(run('unresolvedNotices().length'),1);
+assert.equal(run('ogaChangeLines(null,getTodayStr(),ogaNotices(currentNotices()),[]).length'),0);
 run(`state.liveData.unresolved_notices=[];`);
-assert.equal(run('ogaNeedsCheck()'),false);
-console.log('16 frontend assertions passed');
+console.log('Schedule and dated notice assertions passed');
 // Multiple date memo regressions and legacy migration.
 const storage = new Map();
 context.localStorage = {
@@ -83,16 +81,15 @@ console.log('Editor refresh assertions passed');
 
 run(`state.liveData.updated_iso=new Date().toISOString();state.syncOK=true;state.liveData.notice_schema=1;state.liveData.alerts=[];state.liveData.cancellations=[];state.liveData.unresolved_notices=[{title:'11/3-4のははじま丸の運航について',body:'おがさわら丸の運航により再変更となる場合があります'}]`);
 assert.equal(run('noticeShip(state.liveData.unresolved_notices[0])'),'haha');
-assert.equal(run('ogaNeedsCheck()'),false);
-assert.equal(run('unresolvedNotices().length'),1);
+assert.equal(run('ogaNotices(state.liveData.unresolved_notices).length'),0);
 run(`state.liveData.alerts=[{title:'ははじま丸の時刻変更',target_dates:['9999-12-01']}];state.liveData.unresolved_notices=[]`);
-assert.equal(run('ogaNeedsCheck("9999-12-01")'),false);
+assert.equal(run('ogaNotices(currentNotices()).length'),0);
 assert.equal(run('hahaNotices(currentNotices()).length'),1);
 run(`state.liveData.alerts=[{title:'おがさわら丸・ははじま丸の変更',target_dates:['9999-12-01']}]`);
-assert.equal(run('ogaNeedsCheck("9999-12-01")'),true);
+assert.equal(run('ogaNotices(currentNotices()).length'),1);
 assert.equal(run('hahaNotices(currentNotices()).length'),1);
 run(`state.liveData.alerts=[];state.liveData.cancellations=[{target_date:'9999-12-01',type:'dep'}]`);
-assert.equal(run('ogaNeedsCheck()'),true);
+assert.equal(run("explicitCancellation('9999-12-01','dep')"),true);
 assert.equal(run('hahaDateKey(2026,11,3)'),'2026-11-03');
 assert.ok(!html.includes('id="hahajimaList"'));
 assert.ok(!html.includes('data-haha-view='));
@@ -136,10 +133,10 @@ assert.equal(run("hahaMonthCells(2026,11).at(-1).outside"),true);
 assert.equal(run("hahaMonthCells(2026,12)[0].date"),'2026-11-29');
 assert.equal(run("hahaMonthCells(2026,12).at(-1).date"),'2027-01-02');
 assert.equal(run("hahaMonthCells(2027,2).length"),35);
-assert.equal(run("compactHahaTime('11:00発（着時刻未確認）')"),'11:00');
-assert.equal(run("compactHahaTime('14:00 → 16:00')"),'14:00 → 16:00');
-assert.equal(run("compactHahaTime('欠航・運休')"),'欠航・運休');
-assert.ok(run("hahaTimeHtml('11:00発（着時刻未確認）')").includes('title="到着時刻未確認"'));
+const uncertain=run("hahaLegCompactHtml(hahaDepartures({out:'11:00発（着時刻未確認）'})[0])");
+assert.ok(uncertain.includes('aria-label="父島発 11:00発（着時刻未確認）"'));
+assert.ok(uncertain.includes('>11:00</span>'));
+assert.ok(run("hahaLegCompactHtml(hahaDepartures({back:'欠航・運休'})[0])").includes('>欠航</span>'));
 const hahaField={textContent:'',dataset:{},id:'hahaDayMemo'};
 const hahaStatus={textContent:'',classList:{toggle(){}}};
 const hahaCalendar={innerHTML:'',querySelectorAll(){return []}};
@@ -346,8 +343,8 @@ const refreshFixture={updated_iso:'2026-11-30T01:27:00Z',source_status:{},alerts
 let fetchCount=0;
 const refreshContext=vm.createContext({
   AbortController,setTimeout,clearTimeout,
-  state:{liveData:{updated_iso:'2026-11-30T00:17:00Z'},syncOK:false},SCENARIOS:{},
-  refreshCurrentDate(){},getTodayStr(){return '2026-11-30'},ogaNotices(){return []},currentNotices(){return []},nextSummaryWarning(){return false},applyCurrentScenario(){},
+  state:{liveData:{updated_iso:'2026-11-30T00:17:00Z'},syncOK:false},document:{hidden:false},
+  refreshCurrentDate(){},renderActiveTab(){},
   fetch:async()=>{fetchCount++;return {ok:true,json:async()=>refreshFixture,headers:{get(){return null}}}}
 });
 vm.runInContext(refreshSource,refreshContext);
@@ -387,11 +384,12 @@ assert.equal(run("datedHahaAlert({status:'通常運航',target_date:'2026-11-30'
 assert.equal(run("hahaChangeLines(datedLive,'2026-11-30',[futureNotice]).join('|')"),'父島発11:00に変更|12/1 母島発12:00に変更');
 assert.equal(run("hahaChangeLines({status:'通常運航'},'2026-11-30',[futureNotice]).join('|')"),'12/1 母島発12:00に変更');
 assert.equal(run("hahaChangeLines(null,'2026-12-02',[futureNotice]).length"),0);
-assert.equal(run("ogaChangeLines({title:'日付不明の変更',targetDates:[],targetDate:'2026-12-01'},'2026-11-30',[],[])[0]"),'対象日未判定 日付不明の変更');
+assert.equal(run("ogaChangeLines(null,'2026-11-30',[{title:'日付不明の変更',target_dates:[]}],[])[0]"),'対象日未判定 日付不明の変更');
 assert.equal(run("ogaChangeLines(null,'2026-11-30',[],[{date:'2026-12-01',label:'出港',isChanged:true,time:'13:00'}])[0]"),'12/1 父島出港 13:00に変更');
-assert.equal(run("ogaChangeLines({title:'欠航',targetDates:['2026-11-29']},'2026-11-30',[],[]).length"),0);
+assert.equal(run("ogaChangeLines(null,'2026-11-30',[{title:'欠航',target_dates:['2026-11-29']}],[]).length"),0);
 assert.ok(html.includes('const hahaLines=hahaChangeLines(hahaDisplayAlert())'));
-assert.ok(html.includes("targetDates: topAlert ? (topAlert.target_dates || []) : ov ? [ov.target_date] : []"));
+assert.equal(run("ogaChangeLines({target_date:'2026-12-01',type:'dep'},'2026-11-30',[],[{date:'2026-12-01',type:'dep',label:'出港',isChanged:true,time:'13:00'}]).length"),1);
+assert.equal(run("ogaChangeLines({target_date:'2026-12-01',type:'dep'},'2026-11-30',[],[])[0]"),'12/1 運航時刻変更のお知らせ');
 console.log('Dated ferry alerts and month buttons assertions passed');
 
 assert.equal(run("datedHahaAlert({target_date:'2026-11-30',status:'父島発 11:00（変更情報あり）／母島発 15:00（変更情報あり）',is_alert:'true'},'2026-11-30')"),'父島発11:00に変更／母島発15:00に変更');
@@ -426,9 +424,12 @@ assert.equal(run("applyHahaLive(getTodayStr(),{out:'7:30 → 9:30',back:'14:00 �
 console.log('Departure-only and changed-leg display assertions passed');
 
 context.URL=URL;
-// Source identifiers still support deduplication; removed pages render no links.
-assert.equal(run("safeNoticeUrl('javascript:alert(1)')"),'');
-assert.equal(run("safeNoticeUrl('https://www.ogasawarakaiun.co.jp/')"),'https://www.ogasawarakaiun.co.jp/');
+// Distinct days with identical titles or missing URLs must not suppress each other.
+assert.equal(run(`(()=>{
+  const notice={title:'欠航',target_dates:['2026-12-01']};
+  const notices=[notice,{title:'欠航',target_dates:['2026-12-02']}];
+  return ogaChangeLines(null,'2026-11-30',notices,[]).length;
+})()`),2);
 
 assert.equal(manifest.name,'おがカレ');
 assert.equal(manifest.short_name,'おがカレ');
@@ -450,7 +451,7 @@ assert.equal(run("hahaCalendarDetailLegs({out:'7:30 → 9:30',back:'14:00 → 16
 assert.equal((html.match(/>最新は公式情報へ<\/a>/g)||[]).length,0);
 assert.ok(html.includes('grid-auto-rows: minmax(48px, 1fr)'));
 assert.ok(html.includes('hahaCalendarDetailLegs(h).map'));
-assert.ok(html.includes('hahaDepartures(h).map(hahaLegCompactHtml)'));
+assert.ok(html.includes('legs.map(hahaLegCompactHtml)'));
 assert.ok(html.includes('overflow-y-auto'));
 console.log('Calendar viewport layout and changed-only detail assertions passed');
 

@@ -24,7 +24,7 @@ import time
 import unicodedata
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 from urllib.request import Request, urlopen
 from urllib.parse import urljoin
 from urllib.error import URLError, HTTPError
@@ -32,7 +32,7 @@ from urllib.error import URLError, HTTPError
 from bs4 import BeautifulSoup
 from schedule_timing import daytime, morning_retry_due, morning_window
 import adaptive_watch as watch
-from hahajima_rules import planned_hahajima_directions, complete_hahajima_report
+from hahajima_rules import complete_hahajima_report
 
 JST = timezone(timedelta(hours=9))
 
@@ -427,10 +427,8 @@ def extract_cancellations(text, now_jst):
     return results
 
 
-def extract_schedule_override(text: str, now_jst: datetime) -> Optional[Dict[str, str]]:
-    updates = extract_schedule_updates(text, now_jst)
-    changed = [u for u in updates if u["new_time"] != ("11:00" if u["type"] == "arr" else "15:00")]
-    return changed[0] if changed else None
+def first_time_change(updates):
+    return next((u for u in updates if u["new_time"] != ("11:00" if u["type"] == "arr" else "15:00")), None)
 
 
 def bind_early_departure(updates, summary, today):
@@ -1013,7 +1011,7 @@ def run_test_mode() -> int:
     assert parse_hahajima_status(broken_html)["status"] == "確認不能"
 
     # 4) Time override parser
-    ov1 = extract_schedule_override("12月1日の父島出港時刻を15時00分から13時00分に変更します。", now_jst)
+    ov1 = first_time_change(extract_schedule_updates("12月1日の父島出港時刻を15時00分から13時00分に変更します。", now_jst))
     assert ov1 == {"target_date": "2026-12-01", "type": "dep", "new_time": "13:00"}
 
     print("ALL STRICT TESTS PASSED!")
@@ -1114,13 +1112,16 @@ def main() -> int:
     updates = extract_schedule_updates(next_summary, now_jst) if source_status["ogamaru_next"] == "ok" else []
     if watch.PENDING.search(watch.compact(next_summary)) or watch.has_decision(next_summary):
         updates = []
+    change = first_time_change(updates)
+    parsed_override = change.copy() if change else None
     bind_early_departure(updates, next_summary, now_jst.date().isoformat())
-    parsed_override = extract_schedule_override(next_summary, now_jst) if updates else None
     # Preserve explicitly cancelled events across source failures; only an explicit
     # replacement sailing time clears a cancellation for that same event.
     cancellation_map = {(c["target_date"],c["type"]): c for c in existing_cancellations if isinstance(c,dict) and c.get("target_date") and c.get("type")}
     for u in updates: cancellation_map.pop((u["target_date"],u["type"]),None)
-    for c in (extract_cancellations(next_summary, now_jst) if source_status["ogamaru_next"] == "ok" else []): cancellation_map[(c["target_date"],c["type"])]=c
+    cancellations = extract_cancellations(next_summary, now_jst) if source_status["ogamaru_next"] == "ok" else []
+    for c in cancellations:
+        cancellation_map[(c["target_date"],c["type"])] = c
     persisted_overrides = merge_persisted_overrides(existing_overrides, updates, now_jst.strftime("%Y-%m-%d"))
 
     new_data = {
@@ -1149,12 +1150,12 @@ def main() -> int:
     if args.adaptive:
         if source_status["ogamaru_next"] == "ok":
             changed_time = parsed_override or any("original_date" in u for u in updates)
-            confirmed = bool(changed_time or extract_cancellations(next_summary, now_jst))
+            confirmed = bool(changed_time or cancellations)
             def key(row):
                 return tuple(row.get(k) for k in ("type","original_date","target_date","new_time"))
             old = {key(r) for r in existing_overrides}
             fresh = [u for u in updates if (u.get("original_date") or u == parsed_override) and key(u) not in old]
-            fresh += [c for c in extract_cancellations(next_summary, now_jst) if c not in existing_cancellations]
+            fresh += [c for c in cancellations if c not in existing_cancellations]
             dates = {d for u in fresh for d in (u["target_date"], u.get("original_date")) if d}
             # Use only dated notices, never the ship's clock or the time of our poll.
             if dates:

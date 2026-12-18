@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="105" />
+  <meta name="ogacale-release" content="106" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -833,10 +833,6 @@
       '2027-03-03', '2027-03-04', '2027-03-10', '2027-03-16', '2027-03-22', '2027-03-23', '2027-03-29',
       '2027-04-04', '2027-04-05', '2027-04-11', '2027-04-17', '2027-04-23', '2027-04-29'
     ]);
-    const SCENARIOS = {
-      none: null,
-      live: null
-    };
 
     // =========================================================================
     // 2. App State & Dynamic JST Helpers
@@ -859,10 +855,6 @@
       return `${String(jst.getHours()).padStart(2, '0')}:${String(jst.getMinutes()).padStart(2, '0')}`;
     }
 
-    function getJstHour() {
-      return getJstNow().getHours();
-    }
-
     const INITIAL_TODAY = getTodayStr();
     const [initY, initM] = INITIAL_TODAY.split('-').map(Number);
 
@@ -876,7 +868,6 @@
     const state = {
       tab: 'home',
       simDate: INITIAL_TODAY,
-      scenario: 'none',
       homeEventKey: null,
       calYear: (initY === 2026 && initM >= 11) || (initY === 2027 && initM <= 4) ? initY : 2026,
       calMonth: (initY === 2026 && initM >= 11) || (initY === 2027 && initM <= 4) ? initM : 11,
@@ -1054,16 +1045,6 @@
       document.getElementById('memoFullDialog').close();
       refreshMemoViews(date);
     }
-    // Keep the unconfirmed arrival state in the underlying data. Compact UI
-    // shows just the known departure; never invent an arrival time.
-    function compactHahaTime(value) {
-      return String(value || '').replace('（着時刻未確認）','').replace(/^(\d{1,2}:\d{2})発$/,'$1');
-    }
-    function hahaTimeHtml(value) {
-      const v = String(value || '');
-      return v.includes('着時刻未確認') ? '<span title="到着時刻未確認" aria-label="'+escapeHtml(v)+'">'+escapeHtml(compactHahaTime(v))+'</span>' : escapeHtml(v);
-    }
-
     // A leg always retains its origin, irrespective of the departure order.
     function hahaDepartures(haha) {
       return [
@@ -1301,9 +1282,6 @@
       if (![1,2].includes(data?.notice_schema)) return [];
       return (data.alerts || []).filter(n => n.target_dates?.some(d => d >= getTodayStr()) && !completedHahaNotice(n,data));
     }
-    function unresolvedNotices(data = state.liveData) {
-      return [1,2].includes(data?.notice_schema) ? (data.unresolved_notices || []) : (data?.alerts || []);
-    }
     // Explicit ship in headline takes precedence over contextual references in body.
     function noticeShip(n) {
       if(n?.vessel)return n.vessel;
@@ -1318,22 +1296,6 @@
     }
     function ogaNotices(items) { return items.filter(n => noticeShip(n) !== 'haha'); }
     function hahaNotices(items) { return items.filter(n => ['haha','both'].includes(noticeShip(n))); }
-    function pendingNoticeCount() { return unresolvedNotices().length; }
-    function nextSummaryWarning(data = state.liveData) {
-      if(typeof data?.next_warning==='boolean')return data.next_warning;
-      return /欠航|運休|変更|遅延|繰り上げ|繰り下げ|未定|条件付|延発|抜港/.test(data?.next_summary || '');
-    }
-    function ogaNeedsCheck(date = null) {
-      if (!ogaConfirmed()) return true;
-      const d = state.liveData;
-      if (![1,2].includes(d?.notice_schema)) return true;
-      if (!date) return Boolean(ogaNotices(currentNotices(d)).length || ogaNotices(unresolvedNotices(d)).length || nextSummaryWarning(d) || d.cancellations?.some(c => c.target_date >= getTodayStr()));
-      return nextSummaryWarning(d) || ogaNotices(currentNotices(d)).some(n => n.target_dates.includes(date)) ||
-        Boolean(d.cancellations?.some(c => c.target_date === date));
-    }
-    function safeNoticeUrl(value) {
-      try { const u = new URL(value); return ['https:', 'http:'].includes(u.protocol) ? u.href : ''; } catch (_) { return ''; }
-    }
     function escapeHtml(value) {
       return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
@@ -1342,18 +1304,22 @@
       return state.liveData?.schema_version === 2 && Array.isArray(state.liveData.cancellations) &&
         state.liveData.cancellations.some(c => c.target_date === date && c.type === type);
     }
+    function validOverride(row) {
+      return validOperationDate(row?.target_date) && ['arr','dep'].includes(row.type) &&
+        typeof row.new_time==='string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(row.new_time);
+    }
+    function currentOverride() {
+      const data=state.liveData, row=data?.parsed_override;
+      return data?.schema_version===2 && validOverride(row) && row.target_date>=getTodayStr() ? row : null;
+    }
     function getActiveOverridesMap() {
-      const map = {};
-      if (state.liveData?.schema_version === 2 && Array.isArray(state.liveData.persisted_overrides)) {
-        for (const item of state.liveData.persisted_overrides) {
-          if (item && /^\d{4}-\d{2}-\d{2}$/.test(item.target_date) && ['arr','dep'].includes(item.type) && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(item.new_time)) {
-            map[`${item.target_date}_${item.type}`] = item.new_time;
-          }
+      const data=state.liveData, map={};
+      if(data?.schema_version!==2)return map;
+      const rows=Array.isArray(data.persisted_overrides)?data.persisted_overrides:[];
+      for(const item of [...rows,currentOverride()]){
+        if(validOverride(item)){
+          map[`${item.target_date}_${item.type}`]=item.new_time;
         }
-      }
-      const activeChange = SCENARIOS[state.scenario];
-      if (state.liveData?.schema_version === 2 && activeChange && activeChange.targetDate && activeChange.type && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(activeChange.newTime)) {
-        map[`${activeChange.targetDate}_${activeChange.type}`] = activeChange.newTime;
       }
       return map;
     }
@@ -1363,8 +1329,7 @@
     function activeVoyages() {
       const rows = state.liveData?.persisted_overrides;
       if (state.liveData?.schema_version !== 2 || !Array.isArray(rows)) return BASE_VOYAGES;
-      const moves = rows.filter(r => r?.type === 'dep' && r.original_date &&
-        /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(r.new_time));
+      const moves = rows.filter(r => r?.type === 'dep' && r.original_date && validOverride(r));
       if (!moves.length) return BASE_VOYAGES;
       return BASE_VOYAGES.map(v => {
         const match = moves.filter(r => r.original_date === v.chichiDep && v.stayDates.includes(r.target_date));
@@ -1372,14 +1337,18 @@
         const date = match[0].target_date;
         const arrival=match[0].tokyo_arrival,clock=match[0].tokyo_time;
         const known=validOperationDate(arrival)&&arrival>date&&arrival<=v.tokyoArr&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(clock);
-        return {...v, chichiDep:date, moved:true, tokyoArr:known?arrival:null, tokyoTime:known?clock:null, stayDates:v.stayDates.filter(d => d < date)};
+        return {...v, chichiDep:date, movedFrom:v.chichiDep, tokyoArr:known?arrival:null, tokyoTime:known?clock:null, stayDates:v.stayDates.filter(d => d < date)};
       });
     }
 
-    function getEventsList() {
-      const overrides = getActiveOverridesMap();
+    // Build once per render. Never cache across syncs, date changes or tab switches.
+    function sailingPlan() {
+      return {overrides:getActiveOverridesMap(), voyages:activeVoyages()};
+    }
+
+    function getEventsList({overrides,voyages}=sailingPlan()) {
       const events = [];
-      for (const v of activeVoyages()) {
+      for (const v of voyages) {
         let arrTime = v.arrTime;
         let arrChanged = false;
         const ovArr = overrides[`${v.chichiArr}_arr`];
@@ -1402,7 +1371,7 @@
         const ovDep = overrides[`${v.chichiDep}_dep`];
         if (ovDep) {
           depTime = ovDep;
-          depChanged = Boolean(v.moved || ovDep !== v.depTime);
+          depChanged = Boolean(v.movedFrom || ovDep !== v.depTime);
         }
         events.push({
           date: v.chichiDep,
@@ -1418,10 +1387,9 @@
       return events;
     }
 
-    function getDayInfo(dateStr) {
-      const overrides = getActiveOverridesMap();
+    function getDayInfo(dateStr, {overrides,voyages}=sailingPlan()) {
       let ogamaru = { role: 'none', label: '', time: '', isChanged: false, voyage: null };
-      for (const v of activeVoyages()) {
+      for (const v of voyages) {
         if (v.chichiArr === dateStr) {
           const ovArr = overrides[`${dateStr}_arr`];
           ogamaru = { role: 'arr', label: '父島入港', time: ovArr || v.arrTime, isChanged: Boolean(ovArr && ovArr !== v.arrTime), voyage: v };
@@ -1433,7 +1401,7 @@
         }
         if (v.chichiDep === dateStr) {
           const ovDep = overrides[`${dateStr}_dep`];
-          ogamaru = { role: 'dep', label: '父島出港', time: ovDep || v.depTime, isChanged: Boolean(v.moved || (ovDep && ovDep !== v.depTime)), voyage: v };
+          ogamaru = { role: 'dep', label: '父島出港', time: ovDep || v.depTime, isChanged: Boolean(v.movedFrom || (ovDep && ovDep !== v.depTime)), voyage: v };
           break;
         }
         if (v.tokyoDep === dateStr) {
@@ -1467,10 +1435,9 @@
       return { ogamaru, haha };
     }
 
-    function getShipStatus(dateStr) {
+    function getShipStatus(dateStr, {overrides,voyages}=sailingPlan()) {
       const nowTime = getJstTimeStr();
-      const overrides = getActiveOverridesMap();
-      for (const v of activeVoyages()) {
+      for (const v of voyages) {
         const arrT = overrides[`${v.chichiArr}_arr`] || v.arrTime;
         const depT = overrides[`${v.chichiDep}_dep`] || v.depTime;
 
@@ -1484,7 +1451,7 @@
         if (v.chichiDep === dateStr) {
           return nowTime < depT ? `父島停泊中（本日${depT}出港）` : '航海中（父島 → 東京）';
         }
-        if (v.moved && !v.tokyoArr && dateStr > v.chichiDep && dateStr <= BASE_VOYAGES.find(b => b.id === v.id).tokyoArr) return '父島出港後（東京着時刻未確認）';
+        if (v.movedFrom && !v.tokyoArr && dateStr > v.chichiDep && dateStr <= BASE_VOYAGES.find(b => b.id === v.id).tokyoArr) return '父島出港後（東京着時刻未確認）';
         if (v.tokyoArr === dateStr) {
           return nowTime < (v.tokyoTime||'15:00') ? '航海中（父島 → 東京）' : '東京（竹芝）停泊中';
         }
@@ -1526,7 +1493,8 @@
     }
     function hahaChangeLines(h,today=getTodayStr(),notices=hahaNotices(currentNotices())) {
       const lines=[];
-      if(datedHahaAlert(h,today))lines.push({date:h.target_date||'',text:datedHahaAlert(h,today)});
+      const text=datedHahaAlert(h,today);
+      if(text)lines.push({date:h.target_date||'',text});
       for(const n of notices){
         const dates=(n.target_dates||[]).filter(d=>validOperationDate(d)&&d>=today).sort();
         if(!dates.length||completedHahaNotice(n,state.liveData,today)||coveredHahaNotice(n,h,today))continue;
@@ -1535,24 +1503,18 @@
       }
       return [...new Set(lines.sort((a,b)=>a.date.localeCompare(b.date)).map(x=>x.text))];
     }
-    function activeOgaDates(change) {
-      if(!change)return [];
-      return Array.isArray(change.targetDates)?change.targetDates:[change.targetDate].filter(Boolean);
-    }
-    function ogaChangeLines(change,today=getTodayStr(),notices=ogaNotices(currentNotices()),events=getEventsList()) {
+    function ogaChangeLines(override=currentOverride(),today=getTodayStr(),notices=ogaNotices(currentNotices()),events=getEventsList()) {
       const lines=[];
       for(const n of notices){
-        if(change&&compactNoticeTitle(n)===change.title&&safeNoticeUrl(n.url)===change.url)continue;
-        const dates=(n.target_dates||[]).filter(d=>validOperationDate(d)&&d>=today).sort();
-        if(!dates.length)continue;
-        lines.push({date:dates[0],text:withOperationDate(dates,today,compactNoticeChange(n))});
+        const targets=(n.target_dates||[]).filter(validOperationDate);
+        const dates=targets.filter(d=>d>=today).sort();
+        if(targets.length&&!dates.length)continue;
+        lines.push({date:dates[0]||'9999',text:withOperationDate(dates,today,compactNoticeChange(n))});
       }
-      if(change){
-        const dates=activeOgaDates(change).filter(d=>validOperationDate(d)&&d>=today).sort();
-        // An expired dated notice must not be presented as a new unknown-date notice.
-        if(dates.length||!activeOgaDates(change).some(validOperationDate)){
-            lines.push({date:dates[0]||'9999',text:withOperationDate(dates,today,dates.length?compactNoticeTitle(change):(change.title||'運航変更あり'))});
-        }
+      // Keep the fallback for dates outside the timetable, without duplicating a known event.
+      if(override && !notices.length && validOperationDate(override.target_date) && override.target_date>=today &&
+          !events.some(e=>e.date===override.target_date && e.type===override.type && (e.isChanged||e.cancelled))){
+        lines.push({date:override.target_date,text:withOperationDate([override.target_date],today,'運航時刻変更のお知らせ')});
       }
       for(const ev of events){
         if(!validOperationDate(ev.date)||ev.date<today||!(ev.isChanged||ev.cancelled) )continue;
@@ -1570,8 +1532,9 @@
       const hahaDot=document.getElementById('hahaStatusDot');
       const hahaText=document.getElementById('hahaStatusMainText');
       renderUpdateTimestamp();
-      const activeChange=SCENARIOS[state.scenario];
-      const ogaLines=ogaChangeLines(activeChange,state.simDate,ogaNotices(currentNotices()),events);
+      const notices=ogaNotices(currentNotices());
+      const ov=currentOverride();
+      const ogaLines=ogaChangeLines(ov,state.simDate,notices,events);
       const hahaLines=hahaChangeLines(hahaDisplayAlert());
       const hasOgaAlert=ogaLines.length>0;
       const hasHahaAlert=hahaLines.length>0;
@@ -1584,8 +1547,8 @@
         ogaDot.className='w-2.5 h-2.5 rounded-full bg-rose-600 shrink-0 mt-1.5 animate-pulse';
         ogaText.textContent=(!ogaConfirmed()?'前回：':'')+ogaLines.join('\n');
         ogaText.className='text-xs sm:text-sm font-extrabold text-rose-950';
-        ogaDetailText.textContent=activeChange?.desc||'';
-        ogaDetailText.classList.toggle('hidden',!activeChange?.desc);
+        ogaDetailText.textContent=ov&&!notices.length?'公式サイトで詳細をご確認ください。':'';
+        ogaDetailText.classList.toggle('hidden',!ogaDetailText.textContent);
       }
       if(hasHahaAlert) {
         hahaDot.className='w-2.5 h-2.5 rounded-full bg-rose-600 shrink-0 mt-1.5 animate-pulse';
@@ -1741,19 +1704,20 @@
       summary.className='text-sm sm:text-base font-extrabold '+color;
       summary.classList.toggle('hidden',!summary.textContent);
       document.getElementById('nextTimeContainer').classList.toggle('hidden',!center?.isChanged);
-      document.getElementById('nextTimeChanged').textContent='時刻変更';
+      document.getElementById('nextTimeChanged').textContent=center?.type==='dep' && center.voyage?.movedFrom ? '出港日変更' : '時刻変更';
     }
 
     function renderHome() {
       refreshCurrentDate();
-      const allEvents = getEventsList();
+      const plan=sailingPlan();
+      const allEvents = getEventsList(plan);
       const events = allEvents.filter(e => !e.cancelled);
       const today = state.simDate;
       const timeline=homeTimeline(events,today,getJstTimeStr(),state.homeEventKey);
       const {prev,center,after,browsing}=timeline;
       if(state.homeEventKey&&!browsing)state.homeEventKey=null;
       document.getElementById('homeTodayDate').textContent=fmtDateShort(today)+fmtWeekday(today);
-      document.getElementById('shipStatusText').textContent=getShipStatus(today).replace(/・本日\d{1,2}:\d{2}(?:入港|出港)/g,'').replace(/（本日(?:\d{1,2}:\d{2})?(?:入港|出港)）/g,'');
+      document.getElementById('shipStatusText').textContent=getShipStatus(today,plan).replace(/・本日\d{1,2}:\d{2}(?:入港|出港)/g,'').replace(/（本日(?:\d{1,2}:\d{2})?(?:入港|出港)）/g,'');
       document.getElementById('shipStatusText').title='予定ダイヤに基づく位置の推定です';
       for(const [ev,prefix] of [[prev,'prev'],[after,'after']]){
         const box=document.getElementById(prefix+'EventBox');
@@ -1795,13 +1759,13 @@
       grid.innerHTML = '';
 
       // Read once per render, never keep a stale copy across edits or tabs.
-      const memos=readMemos();
+      const memos=readMemos(), plan=sailingPlan();
       function appendCalCell(cellDate, isOutsideMonth) {
         const cy = cellDate.getFullYear();
         const cm = cellDate.getMonth() + 1;
         const cd = cellDate.getDate();
         const dateStr = `${cy}-${String(cm).padStart(2, '0')}-${String(cd).padStart(2, '0')}`;
-        const info = getDayInfo(dateStr);
+        const info = getDayInfo(dateStr,plan);
         const isSelected = state.selectedDate === dateStr;
         const isToday = state.simDate === dateStr;
 
@@ -1873,7 +1837,7 @@
 
       // Render Selected Day Detail
       const detailEl = document.getElementById('calDetailCard');
-      const selInfo = getDayInfo(state.selectedDate);
+      const selInfo = getDayInfo(state.selectedDate,plan);
       const og = selInfo.ogamaru;
       const ha = selInfo.haha;
 
@@ -1881,14 +1845,16 @@
       let ogBadge = '';
       if (og.role === 'arr') {
         ogText = og.isChanged
-          ? `<span class="font-extrabold text-rose-700">父島 入港 ${og.time}着</span> <span class="text-xs text-slate-400">（通常 11:00）</span>`
+          ? `<span class="font-extrabold text-rose-700">父島 入港 ${og.time}着</span> <span class="text-xs text-slate-400">（通常 ${og.voyage.arrTime}）</span>`
           : `父島 入港（${og.time}着）`;
         ogBadge = `<span class="px-2 py-0.5 rounded-md ${og.isChanged ? 'bg-rose-600 text-white' : 'bg-sky-600 text-white'} text-[11px] font-bold">${og.isChanged ? '時間変更' : '入港日'}</span>`;
       } else if (og.role === 'dep') {
+        const moved=og.voyage.movedFrom;
+        const previous=moved ? '変更前 '+fmtDateShort(moved) : '通常';
         ogText = og.isChanged
-          ? `<span class="font-extrabold text-rose-700">父島 出港 ${og.time}発</span> <span class="text-xs text-slate-400">（通常 15:00）</span>`
+          ? `<span class="font-extrabold text-rose-700">父島 出港 ${og.time}発</span> <span class="text-xs text-slate-400">（${previous} ${og.voyage.depTime}）</span>`
           : `父島 出港（${og.time}発）`;
-        ogBadge = `<span class="px-2 py-0.5 rounded-md ${og.isChanged ? 'bg-rose-600 text-white' : 'bg-amber-500 text-white'} text-[11px] font-bold">${og.isChanged ? '時間変更' : '出港日'}</span>`;
+        ogBadge = `<span class="px-2 py-0.5 rounded-md ${og.isChanged ? 'bg-rose-600 text-white' : 'bg-amber-500 text-white'} text-[11px] font-bold">${moved ? '出港日変更' : og.isChanged ? '時間変更' : '出港日'}</span>`;
       } else if (og.role === 'stay') {
         ogText = state.selectedDate === getTodayStr() ? '父島 停泊中' : '父島泊';
         ogBadge = '<span class="px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 text-[11px] font-bold">父島泊</span>';
@@ -2003,23 +1969,24 @@
       const el = document.getElementById('hahaCalendar');
       const month = hahaDateKey(y,m,1).slice(0,7);
       const cells = hahaMonthCells(y,m);
-      const memos=readMemos();
+      const memos=readMemos(), plan=sailingPlan();
       if (!cells.some(cell=>cell.date===state.hahaSelected)) state.hahaSelected = state.simDate.startsWith(month) ? state.simDate : month+'-01';
       let html = '<div class="haha-calendar-grid grid grid-cols-7 gap-1 text-center">';
       html += WEEKDAYS.map((w,i)=>'<div class="text-[11px] font-bold '+(i===0?'text-rose-500':i===6?'text-sky-600':'text-slate-500')+'">'+w+'</div>').join('');
       for(const cell of cells) {
-        const {date,day,outside}=cell, info=getDayInfo(date), h=info.haha;
+        const {date,day,outside}=cell, info=getDayInfo(date,plan), h=info.haha;
         const today=date===state.simDate, selected=date===state.hahaSelected;
         const memo=getMemo(date,memos);
         const dateColor=today?'text-teal-800':parseDate(date).getDay()===0?'text-rose-500':parseDate(date).getDay()===6?'text-sky-600':'text-slate-700';
-        const changes=h.liveChanged?hahaDepartures(h).filter(leg=>leg.changed):[];
+        const legs=hahaDepartures(h);
+        const changes=h.liveChanged?legs.filter(leg=>leg.changed):[];
         const changeLabel=changes.length?' はは丸変更 '+changes.map(leg=>leg.origin+'発 '+(leg.time||leg.value)).join(' '):'';
         html += '<button type="button" data-haha-day="'+date+'" '+(changes.length?'data-ha-change="true" ':'')+'aria-label="'+date+(today?' 今日':'')+escapeHtml(changeLabel)+'" aria-pressed="'+selected+'" class="relative min-w-0 overflow-hidden rounded-lg border h-[76px] flex flex-col items-center justify-start pt-1 px-0.5 text-center '+(h.liveChanged?'border-rose-500 bg-rose-50 ':today?'border-teal-600 bg-teal-100 ':'border-slate-100 ')+(selected?'ring-2 ring-teal-600 ':'')+(today?'border-2 ':'')+(outside?'opacity-40 ':'')+'"><div class="font-bold text-xs leading-none '+dateColor+'">'+day+'</div>'+(today?'<span class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-emerald-500" title="今日"></span>':'');
         if(h.status==='rest'||h.status==='unknown') html+='<div class="text-[10px] text-slate-500 mt-1">'+(h.status==='rest'?'運休':'未収録')+'</div>';
-        else html+=hahaDepartures(h).map(hahaLegCompactHtml).join('') || '<div class="text-[10px] text-slate-500">便なし</div>';
+        else html+=legs.map(hahaLegCompactHtml).join('') || '<div class="text-[10px] text-slate-500">便なし</div>';
         html+='<span data-memo-date="'+date+'" title="'+escapeHtml(memo)+'" class="mt-auto mb-0.5 w-full text-center truncate text-[9px] leading-tight text-purple-700">'+escapeHtml(memoPreview(memo))+'</span></button>';
       }
-      const info=getDayInfo(state.hahaSelected), h=info.haha;
+      const info=getDayInfo(state.hahaSelected,plan), h=info.haha;
       html+='</div>';
       let detail='<div class="font-bold text-sm text-slate-800">'+fmtDateShort(state.hahaSelected)+fmtWeekday(state.hahaSelected)+'</div>';
       detail+=h.status==='rest'?'運休日':h.status==='unknown'?'ダイヤ未収録':(hahaCalendarDetailLegs(h).map(leg=>'<div>'+hahaLegDetailHtml(leg)+'</div>').join('') || '便なし');
@@ -2226,11 +2193,6 @@
       if (state.tab === 'home') renderHome();
       else if (state.tab === 'calendar') renderCalendar();
       else if (state.tab === 'hahajima') renderHahajima();
-    }
-
-    function applyCurrentScenario() {
-      state.scenario = state.liveData && SCENARIOS.live ? 'live' : 'none';
-      if (!document.hidden) renderActiveTab();
     }
 
     function updateTimestampText(data) {
@@ -2634,39 +2596,17 @@
     async function fetchScheduleData() {
       refreshCurrentDate();
       try {
-        let {data, online} = await readScheduleResponse();
+        const {data, online} = await readScheduleResponse();
         if (!validScheduleSnapshot(data)) throw new Error('invalid_data');
         if (state.liveData && Date.parse(data.updated_iso) < Date.parse(state.liveData.updated_iso)) throw new Error('older_data');
         const presentation = data.confirmed_view;
         state.liveData = presentation ? {...data, ...presentation} : data;
         state.syncOK = online;
-        data = state.liveData;
-        const ov = data.schema_version === 2 && data.parsed_override?.target_date >= getTodayStr() ? data.parsed_override : null;
-        const topAlert = ogaNotices(currentNotices(data))[0] || null;
-        if (topAlert || ov) {
-          SCENARIOS.live = {
-            id: 'live',
-            targetDate: ov ? ov.target_date : '',
-            type: ov ? ov.type : '',
-            newTime: ov ? ov.new_time : '',
-            oldTime: '',
-            title: topAlert ? compactNoticeTitle(topAlert) : (ov ? `${ov.target_date} 運航時刻変更のお知らせ` : '運航変更・欠航情報（要確認）'),
-            desc: topAlert ? compactNoticeChange(topAlert) : '公式サイトで詳細をご確認ください。',
-            publishedDate: topAlert?.published_date || null,
-            targetDates: topAlert ? (topAlert.target_dates || []) : ov ? [ov.target_date] : [],
-            url: safeNoticeUrl(topAlert?.url || 'https://www.ogasawarakaiun.co.jp/info/?page_id=9'),
-            updatedAt: data.updated_at || '不明'
-          };
-        } else {
-          SCENARIOS.live = null;
-        }
-        applyCurrentScenario();
-        return state.syncOK;
       } catch (err) {
         state.syncOK = false;
-        applyCurrentScenario();
-        return false;
       }
+      if (!document.hidden) renderActiveTab();
+      return state.syncOK;
     }
     document.getElementById('calPrevMonth').addEventListener('click',()=>changeOgaMonth(-1));
     document.getElementById('calNextMonth').addEventListener('click',()=>changeOgaMonth(1));

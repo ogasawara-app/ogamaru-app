@@ -1,11 +1,12 @@
 import unittest
 from datetime import datetime
 from ogamaru_updater import *
+from hahajima_rules import planned_hahajima_directions
 
 NOW = datetime(2026, 11, 28, tzinfo=JST)
 class RegressionTests(unittest.TestCase):
     def test_tokyo_not_chichi(self):
-        self.assertIsNone(extract_schedule_override('12月1日の東京出港時刻を11時00分から13時00分に変更します。', NOW))
+        self.assertIsNone(first_time_change(extract_schedule_updates('12月1日の東京出港時刻を11時00分から13時00分に変更します。', NOW)))
     def test_multi_date(self):
         data = extract_schedule_updates('次のおがさわら丸の運航は、11/27(金) 東京 11時00分発、12/1(火) 父島 15時00分発 の予定です。', NOW)
         self.assertEqual(data, [{'target_date':'2026-12-01','type':'dep','new_time':'15:00'}])

@@ -72,17 +72,18 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
     for (const tab of ['calendar','hahajima','home']){
       const counts=await mp.evaluate(tab=>{
         switchTab(tab);
-        const read=readMemos, events=getEventsList, home=renderHome;
-        const calls=[0,0,0];
+        const read=readMemos, events=getEventsList, home=renderHome, plan=sailingPlan;
+        const calls=[0,0,0,0];
         try {
           readMemos=()=>{calls[0]++;return read();};
-          getEventsList=()=>{calls[1]++;return events();};
+          getEventsList=(...args)=>{calls[1]++;return events(...args);};
+          sailingPlan=()=>{calls[3]++;return plan();};
           renderHome=()=>{calls[2]++;return home();};
-          applyCurrentScenario();
+          renderActiveTab();
           return calls;
-        } finally {readMemos=read;getEventsList=events;renderHome=home;}
+        } finally {readMemos=read;getEventsList=events;renderHome=home;sailingPlan=plan;}
       },tab);
-      assert.deepEqual(counts,{calendar:[1,0,0],hahajima:[1,0,0],home:[0,1,1]}[tab]);
+      assert.deepEqual(counts,{calendar:[1,0,0,1],hahajima:[1,0,0,1],home:[0,1,1,1]}[tab]);
     }
     await mc.close();
     // Long dates must leave visible space on both sides, even before web fonts load.
@@ -177,6 +178,8 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
         row.original_date=original; row.target_date=moved;
         renderCalendar();
         const btn=cell(moved),clock=btn.querySelector('.oga-dep-time');
+        const detail=document.getElementById('calDetailCard').innerText;
+        const movedLabel=detail.includes('出港日変更') && detail.includes('変更前 12月20日 15:00');
         const badge=clock.previousElementSibling;
         const fits=badge.classList.contains('bg-rose-600') &&
           badge.getBoundingClientRect().bottom<=clock.getBoundingClientRect().top &&
@@ -186,9 +189,9 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
         const old=cell(original).innerText.replace(/\s/g,'');
         state.liveData.cancellations=[{target_date:moved,type:'dep'}];
         renderCalendar();
-        return [revised,normal,early,old,fits,cell(moved).innerText.replace(/\s/g,'')];
+        return [revised,normal,early,old,fits,movedLabel,cell(moved).innerText.replace(/\s/g,'')];
       });
-      assert.deepEqual(cells,['20出港13:30','20出港','19出港15:00荷物','20',true,'19欠航情報荷物']);
+      assert.deepEqual(cells,['20出港13:30','20出港','19出港15:00荷物','20',true,true,'19欠航情報荷物']);
     }
     await dc.close();
     console.log('Home dates retain 10px side margins across nine widths and three font settings');
@@ -453,7 +456,7 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       // Freeze the date and data during interactive timeline checks.
       await page.evaluate(()=>{
         getTodayStr=()=> '2026-12-01';getJstTimeStr=()=> '07:24';
-        state.homeEventKey=null;state.liveData=null;state.syncOK=false;state.scenario='none';
+        state.homeEventKey=null;state.liveData=null;state.syncOK=false;
         renderHome();
       });
       assert.equal(await page.locator('#nextDate').textContent(),'12月1日');
@@ -509,7 +512,7 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       // The current official holiday is a normal rest day, even with legacy false-alert data.
       await page.evaluate(()=>{
         getTodayStr=()=> '2026-12-02';
-        state.homeEventKey=null;state.scenario='none';state.syncOK=true;
+        state.homeEventKey=null;state.syncOK=true;
         state.liveData={schema_version:2,notice_schema:1,updated_iso:new Date().toISOString(),alerts:[],source_status:{hahajima_operator:'ok'},hahajima_status:{target_date:'2026-12-02',status:'父島発 変更情報あり／母島発 変更情報あり',is_alert:'true'},hahajima_live_rows:['out','back'].map(direction=>({target_date:'2026-12-02',direction,departure:null,cancelled:false,is_alert:true,status:'---',remarks:'運休日'}))};
         switchTab('home');
       });

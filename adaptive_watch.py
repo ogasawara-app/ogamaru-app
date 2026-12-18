@@ -260,9 +260,9 @@ def read_state(path):
     try:
         data = json.loads(path.read_text())
         if isinstance(data, dict) and all(isinstance(v, (str, type(None))) for v in data.values()):
-            for key in ("forecast", "overview_forecast", "bulletin", "bulletin_checked", "extra_until", "limit_day"):
-                data.pop(key,None)
-            return data
+            keys = ("checked", "slot_day", "slot", "probe_day", "timing", "learned",
+                    "digest", "hint", "decision", "pending")
+            return {key: data[key] for key in keys if key in data}
     except (OSError, ValueError):
         pass
     return {}
