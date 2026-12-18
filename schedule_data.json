@@ -1,7 +1,11 @@
 {
   "schema_version": 2,
-  "updated_at": "2026-12-18 12:28 JST",
-  "updated_iso": "2026-12-18T12:28:58.670997+09:00",
+  "updated_at": "2026-12-18 14:05 JST",
+  "updated_iso": "2026-12-18T14:05:23.068247+09:00",
+  "check_minutes": [
+    675,
+    840
+  ],
   "notice_schema": 2,
   "next_warning": true,
   "alerts": [
@@ -41,9 +45,9 @@
   "confirmed_view": {
     "confirmation_schema": 1,
     "pending_ships": [],
-    "confirmed_updated_iso": "2026-12-18T12:28:58.670997+09:00",
-    "oga_confirmed_iso": "2026-12-18T12:28:58.670997+09:00",
-    "haha_confirmed_iso": "2026-12-18T12:28:58.670997+09:00",
+    "confirmed_updated_iso": "2026-12-18T14:05:23.068247+09:00",
+    "oga_confirmed_iso": "2026-12-18T14:05:23.068247+09:00",
+    "haha_confirmed_iso": "2026-12-18T14:05:23.068247+09:00",
     "notice_schema": 2,
     "next_warning": true,
     "alerts": [
@@ -89,9 +93,9 @@
         "direction": "back",
         "departure": "14:00",
         "cancelled": false,
-        "is_alert": false,
+        "is_alert": true,
         "scheduled_rest": false,
-        "published_at": "2026-12-18T09:55:00+09:00",
+        "published_at": "2026-12-18T12:30:00+09:00",
         "source_url": "https://www.tokaikisen.co.jp/schedule/",
         "status": "就航",
         "remarks": ""
@@ -100,9 +104,9 @@
     "hahajima_status": {
       "target_date": "2026-12-18",
       "source_url": "https://www.tokaikisen.co.jp/schedule/",
-      "published_at": "2026-12-18T09:55:00+09:00",
-      "is_alert": "false",
-      "status": "通常運航"
+      "published_at": "2026-12-18T12:30:00+09:00",
+      "is_alert": "true",
+      "status": "母島発 14:00（変更情報あり）"
     }
   },
   "source_status": {
@@ -117,9 +121,9 @@
       "direction": "back",
       "departure": "14:00",
       "cancelled": false,
-      "is_alert": false,
+      "is_alert": true,
       "scheduled_rest": false,
-      "published_at": "2026-12-18T09:55:00+09:00",
+      "published_at": "2026-12-18T12:30:00+09:00",
       "source_url": "https://www.tokaikisen.co.jp/schedule/",
       "status": "就航",
       "remarks": ""
@@ -128,9 +132,9 @@
   "hahajima_status": {
     "target_date": "2026-12-18",
     "source_url": "https://www.tokaikisen.co.jp/schedule/",
-    "published_at": "2026-12-18T09:55:00+09:00",
-    "is_alert": "false",
-    "status": "通常運航"
+    "published_at": "2026-12-18T12:30:00+09:00",
+    "is_alert": "true",
+    "status": "母島発 14:00（変更情報あり）"
   },
-  "fingerprint": "7199fba0f5a04d25e9744f9f24343e6a4aa63f9de76d30b5c65d2d904bc2a977"
+  "fingerprint": "0a2e7559ab9bd6fe00e968bc7635dd6d9c07d829ccd1e8efceefd71072741a14"
 }
