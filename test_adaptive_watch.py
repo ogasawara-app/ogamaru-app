@@ -138,6 +138,31 @@ class WatchTests(unittest.TestCase):
         for body in ("12月19日父島発午前3時00分に変更","12月20日父島発15時00分に変更",note["body"]*2):
             self.assertFalse(updater.matches_early_notice(dict(note,body=body), moves, NOW))
 
+    def test_paired_return_requires_same_day_and_time(self):
+        html = """<div class="newsList"><p class="newsDate">2026/12/18</p><div class="newsLoop">
+            <p class="newsTitle"><a href="?p=123">運航変更 12/20(日)父島15:00発は、1日早発となります（12/18 11:00発表）</a></p></div></div>"""
+        item = updater.parse_ogamaru_info(html)[0]
+        self.assertEqual(item["posted_iso"],"2026-12-18T11:00:00+09:00")
+        notice = updater.classify_notices([item],NOW)[0][0]
+        self.assertEqual(notice["target_dates"],["2026-12-20"])
+        move = dict(type="dep",target_date="2026-12-19",original_date="2026-12-20",new_time="15:00")
+        self.assertTrue(updater.matches_early_notice(notice,[move],NOW))
+        body = ("12月20日15:00父島発⇒12月19日15:00父島発。東京着⇒12月20日15:00東京着。"
+                "ははじま丸の運航変更 12月19日 14:00母島発→16:00父島着 ⇒ 12:00母島発→14:00父島着")
+        tokyo, leg = updater.paired_times(body,move,NOW)
+        self.assertEqual(tokyo,dict(tokyo_arrival="2026-12-20",tokyo_time="15:00"))
+        self.assertEqual((leg["new_departure"],leg["new_arrival"]),("12:00","14:00"))
+        for other in [body*2,body+"未定",body.replace("15:00父島発","13:00父島発")]:
+            self.assertEqual(updater.paired_times(other,move,NOW),({},None))
+
+    def test_relay_schedules_one_confirmation(self):
+        state = {"bulletin":NOW.replace(hour=11,minute=20).isoformat()}
+        now = NOW.replace(hour=11,minute=22)
+        self.assertEqual(watch.plan({"updated_iso":NOW.isoformat()},state,now),"bulletin")
+        self.assertIsNone(watch.plan({"updated_iso":now.isoformat()},state,now))
+        with patch.object(watch,"urlopen",side_effect=URLError("offline")):
+            self.assertIsNone(watch.relay_stamp(now))
+
     def test_weather(self):
         area = {"area": {"code":"130040"}, "waves":["２メートル 後 ４．５メートル"]}
         report = {"reportDatetime": NOW.isoformat(), "timeSeries":[{"areas":[area],"timeDefines":[NOW.isoformat()]}]}

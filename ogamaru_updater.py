@@ -118,7 +118,7 @@ def notice_clock(raw, title, day):
 def parse_ogamaru_info(html: str) -> List[Dict[str, Any]]:
     soup = BeautifulSoup(html, "html.parser")
     items: List[Dict[str, Any]] = []
-    articles = soup.select("article, .post, .info-list li, .news-list li")
+    articles = soup.select("article, .post, .info-list li, .news-list li, .newsList:has(.newsTitle)")
     if not articles:
         for a in soup.select("a[href*='?p='], a[href*='/info/']"):
             title = a.get_text(" ", strip=True)
@@ -138,10 +138,10 @@ def parse_ogamaru_info(html: str) -> List[Dict[str, Any]]:
         title = title_el.get_text(" ", strip=True) if title_el else art.get_text(" ", strip=True)[:80]
         link_el = (title_el if title_el and title_el.name == "a" else title_el.select_one("a[href]") if title_el else None) or art.select_one("a[href]")
         url = urljoin(SOURCES["ogamaru_info"], link_el["href"]) if link_el else SOURCES["ogamaru_info"]
-        date_el = art.select_one("time, .entry-date, .post-date, .published")
+        date_el = art.select_one("time, .entry-date, .post-date, .published, .newsDate")
         raw_date = (date_el.get("datetime") or date_el.get_text(" ", strip=True)) if date_el else None
         published = notice_date(raw_date)
-        body_text = art.get_text(" ", strip=True)
+        body_text = "" if "newsList" in art.get("class", []) else art.get_text(" ", strip=True)
         matched = [kw for kw in ALERT_KEYWORDS if kw in title or kw in body_text]
         items.append({
             "title": title,
@@ -570,6 +570,9 @@ def classify_notices(items, now_jst):
         dates = set()
         ambiguous = False
         title = item.get("title") or ""
+        if item.get("posted_iso"):
+            # The clock in parentheses dates the announcement, not the voyage.
+            title = re.sub(r"\(\d{1,2}[/月]\d{1,2}日?\s*\d{1,2}:\d{2}発表\)", "", unicodedata.normalize("NFKC",title))
         # A dated sailing headline provides context even if it says only "について".
         title_context = bool(re.search(SHIP_RE, title))
         for i, clause in enumerate(re.split(r"[。！？\n]", title + "。" + (item.get("body") or ""))):
@@ -630,6 +633,14 @@ def matches_early_notice(notice, moves, now):
     """A dated blog headline can corroborate, but cannot create, a move."""
     title = unicodedata.normalize("NFKC", notice.get("title") or "")
     text = title + "。" + (notice.get("body") or "")
+    if notice.get("source") == "official_info" and "ははじま丸" not in title:
+        original = re.search(DATE_RE + r"\s*父島\s*\d{1,2}:\d{2}発は、?1日早発となります", title)
+        if original and not re.search(r"可能性|未定|検討|欠航|取消|再変更", text):
+            old = resolve_date(*original.groups(), now)
+            return bool(old and notice.get("target_dates") == [old] and any(
+                u.get("original_date") == old and
+                (datetime.fromisoformat(old)-datetime.fromisoformat(u["target_date"])).days == 1
+                for u in moves))
     if (not re.search(r"おがさわら丸|おが丸", title) or
             re.search(r"欠航|運休|中止|未定|可能性|検討|取り消|取消|調整中|見合わせ", text)):
         return False
@@ -665,6 +676,68 @@ def matches_early_notice(notice, moves, now):
     return False
 
 
+def paired_times(html, move, now):
+    """Only accept an explicit before/after pair matching the next-sailing page."""
+    text = watch.compact(BeautifulSoup(html, "html.parser").get_text(" ",strip=True))
+    if re.search(r"未定|検討中|欠航|再変更|変更の可能性",text):
+        return {}, None
+    def day(d):
+        dt = datetime.fromisoformat(d)
+        return rf"0?{dt.month}月0?{dt.day}日(?:\(.\))?"
+    target = move["target_date"]
+    clock = r"((?:[01]?\d|2[0-3]):[0-5]\d)"
+    pair = day(move["original_date"]) + clock + "父島発⇒" + day(target) + clock + "父島発"
+    sailings = re.findall(pair,text)
+    if len(sailings)!=1 or sailings[0][1].zfill(5)!=move["new_time"]:
+        return {}, None
+    arrival = {}
+    tokyo = re.findall(r"東京着⇒" + DATE_RE + clock + r"東京着",text)
+    if len(tokyo)==1:
+        y,m,d,at=tokyo[0]
+        dst=resolve_date(y,m,d,now)
+        if dst and target < dst <= move["original_date"]:
+            arrival = {"tokyo_arrival":dst, "tokyo_time":at.zfill(5)}
+    leg = day(target)+r"[^。日]{0,85}?"+clock+"母島発→"+clock+"父島着⇒"+clock+"母島発→"+clock+"父島着"
+    returns = re.findall(leg, text.split("ははじま丸の運航変更")[-1])
+    if "ははじま丸の運航変更" not in text or len(returns)!=1:
+        return arrival, None
+    old,_,dep,arr = (v.zfill(5) for v in returns[0])
+    if not dep < old or not dep < arr:
+        return arrival, None
+    return arrival, dict(source="official_pair", vessel="haha", target_dates=[target],
+                         kind="time_change",confirmed_ships=["haha"],is_alert=True,direction="back",
+                         old_departure=old,new_departure=dep,new_arrival=arr)
+
+
+def add_paired_times(data, previous, now):
+    view = data["confirmed_view"]
+    for move in view["persisted_overrides"]:
+        if not move.get("original_date") or move["target_date"] < now.date().isoformat():
+            continue
+        for prior in previous.get("confirmed_view",{}).get("persisted_overrides",[]):
+            if prior.get("tokyo_arrival") and all(move.get(k)==prior.get(k) for k in ("original_date","target_date","new_time")):
+                move.update(tokyo_arrival=prior["tokyo_arrival"],tokyo_time=prior["tokyo_time"])
+        if move.get("tokyo_arrival") or "oga" in view["pending_ships"]:
+            continue
+        urls = {n["url"] for n in data["alerts"] if n.get("source")=="official_info" and
+                re.fullmatch(r"https://www\.ogasawarakaiun\.co\.jp/info/\?p=\d+", n.get("url",""))
+                and matches_early_notice(n,[move],now)}
+        if len(urls)!=1:
+            continue
+        try:
+            arrival, leg = paired_times(fetch_html(urls.pop()), move, now)
+        except (OSError, HTTPException, ValueError, LookupError):
+            continue
+        move.update(arrival)
+        if not leg or any(r.get("target_date")==move["target_date"] and r.get("direction")=="back"
+                          for r in view["hahajima_live_rows"]):
+            continue
+        same = [a for a in view["alerts"] if "haha" in notice_vessels(a)
+                and move["target_date"] in a.get("target_dates",[]) and a.get("direction")!="out"]
+        if all(a.get("source")=="village" and a.get("new_departure")==leg["new_departure"] for a in same):
+            view["alerts"]=[a for a in view["alerts"] if a not in same]+[leg]
+
+
 def retain_village_facts(view, prior, previous, today):
     """Keep verified municipal facts only until the operator catches up or revises."""
     for move in prior.get("persisted_overrides", []):
@@ -681,7 +754,7 @@ def retain_village_facts(view, prior, previous, today):
             and not r.get("original_date") and r in previous.get("persisted_overrides", []) else r
             for r in view["persisted_overrides"]]
     for n in prior.get("alerts", []):
-        if n.get("source") != "village" or n.get("vessel") != "haha" or len(n.get("target_dates", [])) != 1:
+        if n.get("source") not in ("village","official_pair") or n.get("vessel") != "haha" or len(n.get("target_dates", [])) != 1:
             continue
         target = n["target_dates"][0]
         def same_leg(row):
@@ -690,6 +763,9 @@ def retain_village_facts(view, prior, previous, today):
                        for row in view["hahajima_live_rows"])
         replaced |= any(a != n and a.get("vessel") == "haha" and a.get("direction") == n.get("direction")
                         and target in a.get("target_dates", []) and a.get("new_departure") for a in view["alerts"])
+        if n.get("new_arrival") and any(same_leg(r) and not r.get("cancelled") and r.get("departure")==n.get("new_departure")
+                                        for r in view["hahajima_live_rows"]):
+            replaced = False
         view["alerts"] = [a for a in view["alerts"] if a != n]
         if target >= today and not replaced:
             view["alerts"].append(n)
@@ -849,7 +925,7 @@ def public_snapshot(data, now):
             clean["target_dates"] = [d for d in dates if d >= today]
             result[key].append(clean)
     for key in ("persisted_overrides","cancellations"):
-        fields = ("target_date", "type", "new_time", "original_date") if key == "persisted_overrides" else ("target_date", "type")
+        fields = ("target_date", "type", "new_time", "original_date", "tokyo_arrival", "tokyo_time") if key == "persisted_overrides" else ("target_date", "type")
         result[key] = []
         for row in data.get(key, []):
             if max(row.get("target_date", ""), row.get("original_date", "")) < today:
@@ -1045,7 +1121,9 @@ def main() -> int:
             except (OSError, HTTPException, ValueError, LookupError):
                 probe = ""
             valid = valid_next(probe)
-            if not valid or state.get("digest") == watch.digest(probe):
+            if not valid or (reason != "bulletin" and state.get("digest") == watch.digest(probe)):
+                if reason == "bulletin":
+                    state["bulletin_checked"] = state.get("bulletin")
                 state_path.write_text(json.dumps(state))
                 print("Notice check:", "unchanged" if valid else "unavailable")
                 return 0
@@ -1143,6 +1221,7 @@ def main() -> int:
             (probe is not None and prev_data.get("morning_retry") and 6 <= now_jst.hour < 10)):
         new_data["morning_retry"] = True
     new_data["confirmed_view"] = confirmed_presentation(new_data, prev_data, now_jst)
+    add_paired_times(new_data, prev_data, now_jst)
     if args.adaptive:
         if source_status["ogamaru_next"] == "ok":
             changed_time = parsed_override or any("original_date" in u for u in updates)
