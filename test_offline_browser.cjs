@@ -275,6 +275,19 @@ async function main(){
   await before.goto(origin+'/baseline/index.html');await after.goto(origin+'/ogamaru-app/index.html');
   await loaded(before);await loaded(after);
   assert.equal(await after.evaluate(()=>ogaConfirmed()),true,'Operator confirmation is independent of the retired feed');
+  // At 844px only the home card's flexible spacing and notice padding change.
+  // Model those on v107, retaining pixel comparisons for all three tabs.
+  if(originalCache==='ogamaru-app-v107'){
+    await before.addStyleTag({content:`
+      #view-home:not(.hidden) { height: 100%; }
+      #homeTimelineCard {
+        display: flex; flex-direction: column; justify-content: space-evenly;
+        flex: 0 1 clamp(420px, 57dvh, 520px); gap: 8px; padding-block: 8px;
+      }
+      #homeTodayGroup { margin-bottom: 0; }
+      #view-home #operationStatusBox { padding-block: 12px; }
+    `});
+  }
   for(const width of [320,390,768]){
     if(width!==320 && originalCache==='ogamaru-app-v93'){
       await before.reload();
