@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-from schedule_timing import JST, update_needed, timestamp, waiting_for_retry
+from schedule_timing import JST, UPDATE_HOURS, update_needed, timestamp, waiting_for_retry
 
 JMA = "https://www.jma.go.jp/bosai/forecast/data/"
 DAY_START, DAY_END = 6, 21
@@ -174,21 +174,68 @@ def plan(snapshot, state, now):
     def active(key):
         end = timestamp(state.get(key))
         return end is not None and now < end
-    if active("pending"):
-        interval = 30
-    elif DAY_START <= now.hour < DAY_END and (active("forecast") or active("overview_forecast")):
-        interval = 60
-    elif DAY_START <= now.hour < DAY_END and near_departure(snapshot, now):
-        interval = 120
-    else:
-        return None
-    # Wall-clock buckets tolerate scheduler jitter without replaying missed checks.
+    # The regular slots and the explicit decision above always take priority.
+    # Only a short follow-up window deserves half-hourly polling.
+    follow = decision and decision <= now < decision + timedelta(hours=2)
     minute = now.hour * 60 + now.minute
-    slot = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(
-        minutes=minute - minute % interval)
+    if follow:
+        interval = 30
+    elif not DAY_START <= now.hour < DAY_END:
+        return None
+    elif active("pending") and (not decision or decision <= now):
+        interval = 60
+    else:
+        # Most timed notices cluster near noon. Save the morning check for
+        # bad weather, when even a same-day cancellation is possible.
+        if active("forecast") or active("overview_forecast"):
+            slots = [h * 60 for h in (8, 11, 12, 13)]
+        elif near_departure(snapshot, now):
+            slots = [12 * 60]
+        else:
+            slots = []
+        extra = timestamp(state.get("extra_until"))
+        if extra and now < extra:
+            slots.append(extra.hour * 60 + extra.minute)
+        # Permit scheduler jitter, but do not chase expired or duplicate slots.
+        due = max((t for t in slots if 0 <= minute - t < 60), default=None)
+        if due is None:
+            return None
+        slot = now.replace(hour=due // 60, minute=due % 60, second=0, microsecond=0)
+        if last < slot and now - last >= timedelta(minutes=30):
+            return "probe"
+        return None
+    slot = now.replace(minute=now.minute - now.minute % interval, second=0, microsecond=0)
     if last < slot and now - last >= timedelta(minutes=interval * .75):
         return "probe"
     return None
+
+
+def learn_delay(state, now, notices, dates):
+    """One temporary daily slot, based only on a newly observed, dated change."""
+    times = []
+    for n in notices:
+        if not dates.intersection(n.get("target_dates") or []):
+            continue
+        text = compact((n.get("title") or "") + "。" + (n.get("body") or ""))
+        if (not re.search(r"おがさわら丸|おが丸", text)
+                or not re.search(r"欠航|運休|早発|延発|変更|繰り?上げ|繰り?下げ|遅延", text)
+                or PENDING.search(text)):
+            continue
+        posted = timestamp(n.get("posted_iso"))
+        if posted:
+            times.append(posted.astimezone(JST))
+    if not times:
+        return
+    published = max(times)  # conservative if multiple sources disagree
+    lag = now - published
+    if not timedelta(hours=1) <= lag < timedelta(hours=24):
+        return
+    if DAY_START <= published.hour < DAY_END:
+        # Round up to the next 15-minute bucket. The runner wakes at :07/:22/...
+        at = published.replace(second=0, microsecond=0)
+        at += timedelta(minutes=(-at.minute) % 15)
+        if at.hour < DAY_END and not (at.hour in UPDATE_HOURS and at.minute < 30):
+            state["extra_until"] = (at + timedelta(days=31)).isoformat()
 
 
 def observe(state, now, summary, notices, confirmed_change=False):
