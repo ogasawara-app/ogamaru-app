@@ -267,6 +267,25 @@ def report_timestamp(text, now):
     except ValueError:
         return None
 
+def today_operator_remarks(remarks, now):
+    """A daily row can carry an advisory for another sailing date."""
+    keep = []
+    for part in re.split(r"[。\n;]", remarks):
+        clause = re.sub(r"\s+", "", part).lstrip("※")
+        date = re.match(DATE_RE, clause)
+        target = resolve_date(*date.groups(), now) if date else None
+        # Only discard an unambiguous, separately dated advisory. Keep
+        # ranges, mixed dates, undated warnings and the row's own status.
+        if not re.search(r"本日|今日|当日", clause):
+            if target and target != now.date().isoformat() and not re.search(
+                    DATE_RE + r"|\d+日|から|まで|[〜~・\-]", clause[date.end():]):
+                continue
+            if not date and re.match(r"^(?:明日|明後日|あす|あさって)", clause) and not re.search(DATE_RE, clause):
+                continue
+        keep.append(part)
+    return "。".join(keep).strip("。 ")
+
+
 def parse_hahajima_operator(html, now):
     soup = BeautifulSoup(html, "html.parser")
     records = {}
@@ -287,7 +306,7 @@ def parse_hahajima_operator(html, now):
                 break
         if not published: continue
         raw_status = cells[4]
-        remarks = " ".join(cells[5:]).strip()
+        remarks = today_operator_remarks(" ".join(cells[5:]).strip(), now)
         # Strip only a complete decorative wrapper; keep cancellation/change text.
         rest_status = re.sub(r"^(?:【\s*(運休日)\s*】|\[\s*(運休日)\s*\])$", "運休日", raw_status)
         rest_remarks = re.sub(r"^(?:【\s*(運休日)\s*】|\[\s*(運休日)\s*\])$", "運休日", remarks)
