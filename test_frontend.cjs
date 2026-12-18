@@ -545,7 +545,9 @@ assert.equal(run("Boolean(applyHahaLive('2026-11-30',{status:'regular',out:'7:30
 assert.equal(run("activeHahaStatus(elapsedStatus,elapsedData,'2026-11-30','14:59').is_alert"),'true');
 assert.equal(run("activeHahaStatus(elapsedStatus,elapsedData,'2026-11-30','15:00').is_alert"),'false');
 
-assert.ok(!html.slice(html.indexOf('id="hahaLiveBanner"'),html.indexOf('id="hahaCalendar"')).includes('<a '));
+assert.ok(!html.includes('hahaLiveBanner') && !html.includes('hahaBannerText'));
+const hahaHeader=html.slice(html.indexOf('id="view-hahajima"'),html.indexOf('id="hahaCalendar"'));
+assert.ok(hahaHeader.includes('母＝母島発') && !hahaHeader.includes('運航状況') && !hahaHeader.includes('<a '));
 assert.ok(!html.includes('母＝母島発</span>　時刻順'));
 
  // Calendar dates follow the Japanese date across a month boundary.
