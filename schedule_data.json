@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "updated_at": "2026-12-18 11:06 JST",
-  "updated_iso": "2026-12-18T11:06:21.747032+09:00",
+  "updated_at": "2026-12-18 11:15 JST",
+  "updated_iso": "2026-12-18T11:15:10.884987+09:00",
   "notice_schema": 2,
   "next_warning": false,
   "alerts": [],
@@ -18,18 +18,37 @@
   "confirmed_view": {
     "confirmation_schema": 1,
     "pending_ships": [],
-    "confirmed_updated_iso": "2026-12-18T11:06:21.747032+09:00",
-    "oga_confirmed_iso": "2026-12-18T11:06:21.747032+09:00",
-    "haha_confirmed_iso": "2026-12-18T11:06:21.747032+09:00",
+    "confirmed_updated_iso": "2026-12-18T11:15:10.884987+09:00",
+    "oga_confirmed_iso": "2026-12-18T11:15:10.884987+09:00",
+    "haha_confirmed_iso": "2026-12-18T11:15:10.884987+09:00",
     "notice_schema": 2,
     "next_warning": false,
-    "alerts": [],
+    "alerts": [
+      {
+        "vessel": "haha",
+        "target_dates": [
+          "2026-12-19"
+        ],
+        "published_date": "2026-12-18",
+        "source": "village",
+        "is_alert": true,
+        "confirmed_ships": [
+          "haha"
+        ],
+        "direction": "back",
+        "old_departure": "14:00",
+        "new_departure": "12:00",
+        "kind": "time_change"
+      }
+    ],
     "unresolved_notices": [],
     "persisted_overrides": [
       {
-        "target_date": "2026-12-20",
+        "target_date": "2026-12-19",
         "type": "dep",
-        "new_time": "15:00"
+        "new_time": "15:00",
+        "original_date": "2026-12-20",
+        "source": "village"
       }
     ],
     "cancellations": [],
