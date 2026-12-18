@@ -213,6 +213,10 @@
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
+    @media (max-width: 350px) {
+      #calendarGrid > button:has(.oga-dep-time) { padding-inline: 0; }
+      .oga-dep-time { font-size: 10px; }
+    }
     #mainScroll[data-calendar-layout="haha"] #hahaCalendar {
       display: flex;
       flex: 1 1 auto;
