@@ -129,6 +129,15 @@ class WatchTests(unittest.TestCase):
         for conflict in ("午後2時00分 発", "変更の可能性", "欠航"):
             self.assertFalse(updater.matches_early_notice(dict(note,body=conflict), moves, NOW))
 
+    def test_early_feed_clock_corroborates_the_same_move_only(self):
+        moves = updater.extract_schedule_updates(EARLY, NOW)
+        updater.bind_early_departure(moves, EARLY, NOW.date().isoformat())
+        note = dict(title="おが丸早発",target_dates=["2026-12-19","2026-12-20"],
+                    body="12月19日（土） 父島発 午後３時００分 に変更")
+        self.assertTrue(updater.matches_early_notice(note, moves, NOW))
+        for body in ("12月19日父島発午前3時00分に変更","12月20日父島発15時00分に変更",note["body"]*2):
+            self.assertFalse(updater.matches_early_notice(dict(note,body=body), moves, NOW))
+
     def test_weather(self):
         area = {"area": {"code":"130040"}, "waves":["２メートル 後 ４．５メートル"]}
         report = {"reportDatetime": NOW.isoformat(), "timeSeries":[{"areas":[area],"timeDefines":[NOW.isoformat()]}]}

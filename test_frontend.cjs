@@ -345,6 +345,7 @@ assert.ok(!refreshSource.includes('manualRefreshBtn'));
 const refreshFixture={updated_iso:'2026-11-30T01:27:00Z',source_status:{},alerts:[]};
 let fetchCount=0;
 const refreshContext=vm.createContext({
+  readBulletin(){},showBulletin(){},
   AbortController,setTimeout,clearTimeout,
   state:{liveData:{updated_iso:'2026-11-30T00:17:00Z'},syncOK:false},SCENARIOS:{},
   refreshCurrentDate(){},getTodayStr(){return '2026-11-30'},ogaNotices(){return []},currentNotices(){return []},nextSummaryWarning(){return false},applyCurrentScenario(){},
@@ -679,3 +680,19 @@ assert.equal(run("getDayInfo('2026-12-19').haha.out"),"7:30 → 9:30");
 assert.equal(run("getDayInfo('2026-12-20').haha.back"),"12:00 → 14:00");
 run("getTodayStr=()=> '2026-12-19';state.liveData.hahajima_live_rows=[{target_date:'2026-12-19',direction:'back',cancelled:true}]");
 assert.equal(run("getDayInfo('2026-12-19').haha.back"),"欠航・運休");
+
+// A bulletin may precede the confirmed timetable. It must never duplicate it.
+{
+  const note={id:'1234567890',published:Date.parse('2026-12-18T11:20:00+09:00'),
+    oga:{old:'2026-12-20',target:'2026-12-19',at:'15:00'},haha:{target:'2026-12-19',at:'12:00'}};
+  const show=(n,d={},age=60000)=>run("bulletinText("+JSON.stringify(n)+","+JSON.stringify(d)+","+(note.published+age)+",'2026-12-18')");
+  assert.match(show(note),/父島発 15:00.*母島発 12:00/);
+  assert.equal(show(note,{persisted_overrides:[{type:'dep',original_date:note.oga.old}],
+    alerts:[{vessel:'haha',target_dates:[note.haha.target]}]}),'');
+  assert.equal(show(note,{cancellations:[{type:'dep',target_date:note.oga.old}],
+    hahajima_live_rows:[{direction:'back',target_date:note.haha.target,cancelled:true}]}),'');
+  assert.equal(show({...note,id:'../'}),'');
+  assert.equal(show(note,{},49*3600000),'');
+  assert.match(show({...note,oga:null,haha:null}),/詳細/);
+  assert.equal(show({...note,oga:{...note.oga,at:'29:61'},haha:null}),'');
+}
