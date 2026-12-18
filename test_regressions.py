@@ -169,6 +169,25 @@ class HahajimaOperatorTests(unittest.TestCase):
         h=summarize_hahajima(rows,{'status':'通常運航','is_alert':'false'},True,{},self.now)
         self.assertEqual(h['is_alert'],'true')
         self.assertIn('11:00',h['status'])
+    def test_dated_remarks_do_not_change_today(self):
+        now = datetime(2026,12,18,14,5,tzinfo=JST)
+        def parse(note, status="就航", clock="14:00"):
+            html = self.fixture(time=clock,status=status,remarks=note).replace(
+                "2026年11月30日（月）6:38","2026年12月18日（金）12:30").replace("父島発","父島行")
+            return parse_hahajima_operator(html,now)
+        future = "12/19（土）母島12:00発に変更になります。"
+        for note in [future,"１２月１９日 母島発を変更","明日は欠航","1/1は運休"]:
+            with self.subTest(note=note):
+                rows = parse(note)
+                self.assertEqual(rows[0]["departure"],"14:00")
+                self.assertFalse(rows[0]["is_alert"])
+                self.assertEqual(summarize_hahajima(rows,{},False,{},now)["status"],"通常運航")
+        for note in ["12/18 母島発を変更", "12/17〜12/19 欠航", "本日は条件付。" + future,
+                     future+"本日は時刻変更", "12/19は欠航、本日は条件付", "時刻変更"]:
+            with self.subTest(note=note):
+                self.assertTrue(parse(note)[0]["is_alert"])
+        self.assertTrue(parse(future, "欠航")[0]["cancelled"])
+        self.assertEqual(parse(future, clock="13:00")[0]["departure"],"13:00")
     def test_old_page_not_current(self):
         self.assertEqual(parse_hahajima_operator(self.fixture(day=29),self.now),[])
         self.assertEqual(summarize_hahajima([],{'status':'通常運航'},False,{},self.now)['status'],'確認不能')

@@ -93,7 +93,7 @@
         "direction": "back",
         "departure": "14:00",
         "cancelled": false,
-        "is_alert": true,
+        "is_alert": false,
         "scheduled_rest": false,
         "published_at": "2026-12-18T12:30:00+09:00",
         "source_url": "https://www.tokaikisen.co.jp/schedule/",
@@ -105,8 +105,8 @@
       "target_date": "2026-12-18",
       "source_url": "https://www.tokaikisen.co.jp/schedule/",
       "published_at": "2026-12-18T12:30:00+09:00",
-      "is_alert": "true",
-      "status": "母島発 14:00（変更情報あり）"
+      "is_alert": "false",
+      "status": "通常運航"
     }
   },
   "source_status": {
@@ -121,7 +121,7 @@
       "direction": "back",
       "departure": "14:00",
       "cancelled": false,
-      "is_alert": true,
+      "is_alert": false,
       "scheduled_rest": false,
       "published_at": "2026-12-18T12:30:00+09:00",
       "source_url": "https://www.tokaikisen.co.jp/schedule/",
@@ -133,8 +133,8 @@
     "target_date": "2026-12-18",
     "source_url": "https://www.tokaikisen.co.jp/schedule/",
     "published_at": "2026-12-18T12:30:00+09:00",
-    "is_alert": "true",
-    "status": "母島発 14:00（変更情報あり）"
+    "is_alert": "false",
+    "status": "通常運航"
   },
-  "fingerprint": "0a2e7559ab9bd6fe00e968bc7635dd6d9c07d829ccd1e8efceefd71072741a14"
+  "fingerprint": "957a647a3866be94e72646d2d02508b8f084dfeceb7bb95e86f09f8edb74205e"
 }
