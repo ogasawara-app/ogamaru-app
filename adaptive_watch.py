@@ -4,10 +4,8 @@ import json
 import os
 import re
 import unicodedata
-from http.client import HTTPException
 from datetime import datetime, timedelta
 from pathlib import Path
-from urllib.request import Request, urlopen
 
 from schedule_timing import JST, UPDATE_HOURS, update_needed, timestamp, waiting_for_retry
 
@@ -155,14 +153,11 @@ def plan(snapshot, state, now):
     updated = timestamp(snapshot.get("updated_iso"))
     checked = timestamp(state.get("checked"))
     last = max(updated, checked) if checked and checked <= now else updated
-    bulletin = timestamp(state.get("bulletin"))
-    if bulletin and bulletin != timestamp(state.get("bulletin_checked")) and updated < bulletin <= now and now-bulletin < timedelta(hours=12):
-        return "bulletin"
     decision = timestamp(state.get("decision"))
     if decision and last < decision <= now:
         return "decision"
     # Ordinary discretionary reads have a shared daily budget, including
-    # pending follow-ups. A bulletin or an explicit deadline takes priority.
+    # pending follow-ups. An explicit deadline takes priority.
     day = now.date().isoformat()
     if state.get("limit_day") == day or now-last < timedelta(minutes=30):
         return None
@@ -251,7 +246,7 @@ def read_state(path):
     try:
         data = json.loads(path.read_text())
         if isinstance(data, dict) and all(isinstance(v, (str, type(None))) for v in data.values()):
-            for key in ("forecast", "overview_forecast"):
+            for key in ("forecast", "overview_forecast", "bulletin", "bulletin_checked"):
                 data.pop(key,None)
             return data
     except (OSError, ValueError):
@@ -259,32 +254,11 @@ def read_state(path):
     return {}
 
 
-def relay_stamp(now):
-    # One anonymous read from the shared cache. Never accept times or URLs
-    # from a bulletin as instructions to change the schedule.
-    try:
-        url = "https://ogacale-analytics.ogasawara-app.workers.dev/sailing"
-        with urlopen(Request(url,headers={"User-Agent":"OgaCalendar/1.0"}),timeout=4) as response:
-            item = json.loads(response.read(2048)).get("notice")
-        if isinstance(item,dict) and isinstance(item.get("published"),int):
-            stamp = datetime.fromtimestamp(item["published"]/1000, JST)
-            if now-timedelta(hours=12) < stamp <= now:
-                return stamp.isoformat()
-    except (OSError, HTTPException, ValueError, OverflowError, AttributeError):
-        pass
-    return None
-
-
 if __name__ == "__main__":
     snapshot = json.loads(Path("schedule_data.json").read_text())
     path = Path(os.environ["WATCH_STATE"])
     state = read_state(path)
     now = datetime.now(JST)
-    if not update_needed(snapshot, now) and not waiting_for_retry(snapshot, now):
-        stamp = relay_stamp(now)
-        if stamp and timestamp(snapshot.get("updated_iso")) and timestamp(stamp) > timestamp(snapshot["updated_iso"]):
-            state["bulletin"] = stamp
-            path.write_text(json.dumps(state))
     reason = plan(snapshot, state, now)
     with open(os.environ["GITHUB_OUTPUT"], "a") as out:
         print("needed=" + str(bool(reason)).lower(), file=out)

@@ -4,15 +4,6 @@ from ogamaru_updater import *
 
 NOW = datetime(2026, 11, 28, tzinfo=JST)
 class RegressionTests(unittest.TestCase):
-    def test_legacy_atom(self):
-        xml = '<feed xmlns="http://purl.org/atom/ns#"><entry><title>運航変更のお知らせ</title><link rel="alternate" href="https://example.org/"/></entry></feed>'
-        items, err = parse_ogamaru_blog_atom(xml)
-        self.assertIsNone(err)
-        self.assertTrue(items[0]['is_alert'])
-    def test_modern_atom(self):
-        items, err = parse_ogamaru_blog_atom('<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>お知らせ</title></entry></feed>')
-        self.assertIsNone(err)
-        self.assertEqual(len(items), 1)
     def test_tokyo_not_chichi(self):
         self.assertIsNone(extract_schedule_override('12月1日の東京出港時刻を11時00分から13時00分に変更します。', NOW))
     def test_multi_date(self):
@@ -126,9 +117,7 @@ class NoticeTests(unittest.TestCase):
         a,u,p = classify_notices([self.item('11月10日の父島出港便は欠航です。',published=None)],NOW)
         self.assertEqual(a+p,[]); self.assertEqual(len(u),1)
     def test_published_not_modified(self):
-        xml = '<feed xmlns="http://purl.org/atom/ns#"><entry><title>運航変更</title><issued>2026-11-09T12:00:00+09:00</issued><modified>2026-11-28T12:00:00+09:00</modified><summary>11月10日の父島出港便は欠航です。</summary></entry></feed>'
-        items,err = parse_ogamaru_blog_atom(xml)
-        self.assertIsNone(err); self.assertEqual(items[0]['published_date'],'2026-11-09'); self.assertEqual(items[0]['modified_date'],'2026-11-28')
+        items=[dict(self.item("11月10日の父島出港便は欠航です。",published="2026-11-09"),modified_date="2026-11-28")]
         self.assertEqual(len(classify_notices(items,NOW)[2]),1)
 
 class RangeTests(unittest.TestCase):
@@ -244,7 +233,7 @@ class ConfirmedPresentationTests(unittest.TestCase):
     now = datetime(2026,12,9,18,0,tzinfo=JST)
     def fixture(self):
         return {'updated_iso':self.now.isoformat(),'next_summary':'12/14(月) 父島 15時00分発 の予定です。',
-                'source_status':{'ogamaru_next':'ok','ogamaru_info':'ok','ogamaru_blog_feed':'ogamaru_blog_feed: ok (2 items)','hahajima_operator':'ok'},
+                'source_status':{'ogamaru_next':'ok','ogamaru_info':'ok','hahajima_operator':'ok'},
                 'alerts':[],'unresolved_notices':[],'cancellations':[], 'persisted_overrides':[],
                 'hahajima_status':{'target_date':'2026-12-09','status':'通常運航','is_alert':'false'},
                 'hahajima_live_rows':[{'direction':'out','target_date':'2026-12-09','departure':'11:00','is_alert':False,'cancelled':False},
@@ -316,7 +305,7 @@ class OneWayConfirmationTests(unittest.TestCase):
         for day, direction in [('2026-12-11','out'),('2026-12-12','back')]:
             now=datetime.fromisoformat(day+'T15:00:00+09:00')
             rows=[self.row(day,direction)]
-            data={'updated_iso':now.isoformat(), 'source_status':{'ogamaru_next':'ok','ogamaru_info':'ok','ogamaru_blog_feed':'ogamaru_blog_feed: ok (2 items)','hahajima_operator':'ok'},
+            data={'updated_iso':now.isoformat(), 'source_status':{'ogamaru_next':'ok','ogamaru_info':'ok','hahajima_operator':'ok'},
                   'hahajima_live_rows':rows, 'hahajima_status':summarize_hahajima(rows,{},False,{},now)}
             view=confirmed_presentation(data,{},now)
             self.assertEqual(view['pending_ships'],[])
@@ -378,7 +367,7 @@ class HahajimaRecoveryTests(unittest.TestCase):
         prior=previous.get('confirmed_view',previous)
         h=summarize_hahajima(rows,{},False,prior.get('hahajima_status',{}),now,prior.get('hahajima_live_rows',[]))
         data={'schema_version':2,'updated_iso':now.isoformat(),
-              'source_status':{'ogamaru_next':'ok','ogamaru_info':'ok','ogamaru_blog_feed':'ogamaru_blog_feed: ok (2 items)','hahajima_operator':'ok','hahajima_status':'ok'},
+              'source_status':{'ogamaru_next':'ok','ogamaru_info':'ok','hahajima_operator':'ok','hahajima_status':'ok'},
               'hahajima_status':h,'hahajima_live_rows':rows}
         data['confirmed_view']=confirmed_presentation(data,previous,now)
         return public_snapshot(data,now)

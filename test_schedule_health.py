@@ -20,7 +20,6 @@ def normal():
         "updated_iso": (NOW - timedelta(minutes=20)).isoformat(),
         "source_status": {
             "ogamaru_next": "ok", "ogamaru_info": "ok",
-            "ogamaru_blog_feed": "ogamaru_blog_feed_http: ok (5 items)",
             "hahajima_operator": "ok", "hahajima_status": "ok"
         },
         "hahajima_status": {"target_date": "2026-11-30", "status": "通常運航", "is_alert": "false"},
@@ -83,8 +82,15 @@ class MorningRetryTests(unittest.TestCase):
         self.first['persisted_overrides'] = [{'type':'dep', 'target_date':'2026-11-30','new_time':'25:45'}]
         self.assertEqual(set(inspect_snapshot(self.first, self.due)[0]), {'公開:oga_time'})
 
+    def test_retired_feed_never_triggers_morning_retry(self):
+        data = dict(normal(),updated_iso=self.first['updated_iso'])
+        for old in ({}, {"ogamaru_blog_feed": "error"}):
+            data['source_status'].update(old)
+            self.assertFalse(update_needed(data, self.due))
+            self.assertFalse(inspect_snapshot(data, self.due)[0])
+
     def test_other_primary_feeds_retry_only_in_morning(self):
-        for key in ('ogamaru_next', 'ogamaru_info', 'ogamaru_blog_feed'):
+        for key in ('ogamaru_next', 'ogamaru_info'):
             first = dict(normal(), updated_iso=self.first['updated_iso'])
             first['source_status'][key] = 'error'
             self.assertFalse(inspect_snapshot(first, self.before)[0])
@@ -149,10 +155,10 @@ class HealthTests(unittest.TestCase):
 
     def test_bad_sources_and_conflict(self):
         data = normal()
-        data["source_status"].update(ogamaru_next="error: private detail", ogamaru_blog_feed="error", hahajima_operator="error")
+        data["source_status"].update(ogamaru_next="error: private detail", hahajima_operator="error")
         data["hahajima_status"]["status"] = "東海汽船と補助情報に相違あり（要確認）"
         e, _ = inspect_snapshot(data, NOW)
-        for code in ("ogamaru_next", "blog", "haha_operator", "haha_conflict"):
+        for code in ("ogamaru_next", "haha_operator", "haha_conflict"):
             self.assertIn("公開:" + code, e)
         self.assertNotIn("private detail", str(e))
 

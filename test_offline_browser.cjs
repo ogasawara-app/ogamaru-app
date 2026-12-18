@@ -261,9 +261,20 @@ async function main(){
   await visual.route('**/fonts.googleapis.com/**',r=>r.fulfill({body:fs.readFileSync(path.join(root,'assets/fonts/fonts-v1.css'),'utf8').replaceAll('url(./',`url(${origin}/ogamaru-app/assets/fonts/`),contentType:'text/css'}));
   await visual.route('**/static.cloudflareinsights.com/**',r=>r.abort());
   const before=await visual.newPage(),after=await visual.newPage();
+  // v103 requires the retired feed status for its "confirmed" label. Supply
+  // only that baseline page with its previous status. Exercise the new page
+  // and the upgrade checks above with the actual feed-free snapshot.
+  if(originalCache==='ogamaru-app-v103' && !('ogamaru_blog_feed' in good.source_status)){
+    const previous=JSON.parse(execFileSync('git',['show',`${base}:schedule_data.json`],{encoding:'utf8'}));
+    const source_status={...good.source_status,ogamaru_blog_feed:previous.source_status.ogamaru_blog_feed};
+    await before.route('**/schedule_data.json*',route=>route.fulfill({json:{
+      ...good,source_status,confirmed_view:{...good.confirmed_view,source_status}
+    }}));
+  }
   for(const p of [before,after])await p.clock.setFixedTime(new Date(now));
   await before.goto(origin+'/baseline/index.html');await after.goto(origin+'/ogamaru-app/index.html');
   await loaded(before);await loaded(after);
+  assert.equal(await after.evaluate(()=>ogaConfirmed()),true,'Operator confirmation is independent of the retired feed');
   for(const width of [320,390,768]){
     if(width!==320 && originalCache==='ogamaru-app-v93'){
       await before.reload();

@@ -72,10 +72,6 @@ class WatchTests(unittest.TestCase):
         self.assertIsNone(updater.notice_clock(day, "12/17 12:00発表", day))
         self.assertEqual(updater.notice_clock(day, "変更（12/18 11:00発表）", day),
                          day+"T11:00:00+09:00")
-        feed = '<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>おがさわら丸の運航変更</title><published>2026-12-18T02:30:00Z</published></entry></feed>'
-        item = updater.parse_ogamaru_blog_atom(feed)[0][0]
-        self.assertEqual(item["posted_iso"],"2026-12-18T02:30:00+00:00")
-        self.assertNotIn("posted_iso",json.dumps(updater.public_snapshot({"alerts":[item]},NOW)))
 
     def test_only_follow_up_close_to_a_decision(self):
         deadline = "2026-12-17T21:15:00+09:00"
@@ -124,7 +120,7 @@ class WatchTests(unittest.TestCase):
         self.assertIsNone(watch.plan({"updated_iso": NOW.replace(day=19).isoformat()}, state,
                                      NOW.replace(day=19, hour=11, minute=45)))
 
-    def test_blog_corroboration_requires_a_matching_official_move(self):
+    def test_notice_corroboration_requires_a_matching_official_move(self):
         moves = updater.extract_schedule_updates(EARLY, NOW)
         note = {"title":"おがさわら丸は12月19日父島発に変更になります",
                 "target_dates":["2026-12-19","2026-12-20"]}
@@ -134,7 +130,7 @@ class WatchTests(unittest.TestCase):
         for conflict in ("午後2時00分 発", "変更の可能性", "欠航"):
             self.assertFalse(updater.matches_early_notice(dict(note,body=conflict), moves, NOW))
 
-    def test_early_feed_clock_corroborates_the_same_move_only(self):
+    def test_early_notice_clock_corroborates_the_same_move_only(self):
         moves = updater.extract_schedule_updates(EARLY, NOW)
         updater.bind_early_departure(moves, EARLY, NOW.date().isoformat())
         note = dict(title="おが丸早発",target_dates=["2026-12-19","2026-12-20"],
@@ -160,13 +156,11 @@ class WatchTests(unittest.TestCase):
         for other in [body*2,body+"未定",body.replace("15:00父島発","13:00父島発")]:
             self.assertEqual(updater.paired_times(other,move,NOW),({},None))
 
-    def test_relay_schedules_one_confirmation(self):
+    def test_old_relay_state_cannot_trigger_fetch(self):
         state = {"bulletin":NOW.replace(hour=11,minute=20).isoformat()}
         now = NOW.replace(hour=11,minute=22)
-        self.assertEqual(watch.plan({"updated_iso":NOW.isoformat()},state,now),"bulletin")
-        self.assertIsNone(watch.plan({"updated_iso":now.isoformat()},state,now))
-        with patch.object(watch,"urlopen",side_effect=URLError("offline")):
-            self.assertIsNone(watch.relay_stamp(now))
+        self.assertIsNone(watch.plan({"updated_iso":NOW.isoformat()},state,now))
+        self.assertTrue(all("livedoor" not in url for url in updater.SOURCES.values()))
 
     def test_new_post_times_shift_one_slot_without_extra_polling(self):
         state = {}
@@ -236,8 +230,7 @@ class WatchTests(unittest.TestCase):
             def run(text, hour=12):
                 replies = {updater.SOURCES["ogamaru_next"]:text, updater.SOURCES["ogamaru_info"]:
                            '<article><time datetime="2026-12-18T10:45:00+09:00"></time>'
-                           '<h2>おがさわら丸は12月19日父島発に変更になります</h2></article>', updater.SOURCES["ogamaru_blog_feed"]:
-                           '<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>お知らせ</title></entry></feed>'}
+                           '<h2>おがさわら丸は12月19日父島発に変更になります</h2></article>'}
                 with patch.object(updater,"fetch_html",side_effect=lambda url, **kw: replies.get(url,"")) as fetch, \
                      patch.object(updater,"datetime",wraps=datetime) as clock, \
                      patch.dict(os.environ,WATCH_STATE=str(cache), LINE_CHANNEL_ACCESS_TOKEN="", WEBHOOK_URL=""), \
@@ -245,13 +238,15 @@ class WatchTests(unittest.TestCase):
                     clock.now.return_value = NOW.replace(hour=hour)
                     self.assertEqual(updater.main(),0)
                     self.assertEqual(sum(c.args[0]==updater.SOURCES["ogamaru_next"] for c in fetch.call_args_list),1)
+                    allowed = {updater.SOURCES[k] for k in ("ogamaru_next","ogamaru_info","hahajima_status","hahajima_operator")}
+                    self.assertTrue(all(c.args[0] in allowed for c in fetch.call_args_list))
                     return fetch.call_count
             for text in [NORMAL,"<p>メンテナンス中</p>"]:
                 cache.write_text(json.dumps({"digest":watch.digest(NORMAL)}))
                 self.assertEqual(run(text),1)
                 self.assertEqual(path.read_text(),json.dumps(old))
             cache.write_text(json.dumps({"digest":watch.digest(NORMAL)}))
-            self.assertGreater(run(EARLY),1)
+            self.assertEqual(run(EARLY),4)
             self.assertEqual(json.loads(cache.read_text())["extra_until"], "2027-01-18T10:45:00+09:00")
             data = json.loads(path.read_text())
             moves = data["confirmed_view"]["persisted_overrides"]

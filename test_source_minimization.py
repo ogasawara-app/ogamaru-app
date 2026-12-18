@@ -14,7 +14,6 @@ def make_snapshot():
         'updated_at': '2026-11-30 14:59 JST',
         'next_summary': '12月1日 父島出港時刻を15時00分から13時00分に変更します。',
         'source_status': {'ogamaru_next': 'ok', 'ogamaru_info': 'ok',
-                          'ogamaru_blog_feed': 'ogamaru_blog_feed: ok (2 items)',
                           'hahajima_operator': 'ok', 'hahajima_status': 'ok'},
         'alerts': [{'title': '11月30日ははじま丸の父島発時刻変更について',
                     'body': '父島発を11時00分（母島着13時00分）に変更します。原文保存禁止の目印。',
