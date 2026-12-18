@@ -98,13 +98,21 @@ class MorningRetryTests(unittest.TestCase):
 
     def test_retry_never_runs_or_only_first_attempt_was_late(self):
         late = self.due + timedelta(hours=1)
-        self.assertIn('公開:retry_missing', inspect_snapshot(self.first, late)[0])
+        # Even an hour-long scheduling delay must not stand in for a failed retry.
+        for hour, minute in [(9,8), (9,59), (10,0), (10,59)]:
+            check = late.replace(hour=hour, minute=minute)
+            errors, warnings = inspect_snapshot(self.first, check)
+            self.assertFalse(errors)
+            self.assertIn('公開:delayed', warnings)
+        self.assertIn('公開:stale', inspect_snapshot(self.first, late.replace(hour=11))[0])
+        next_slot = dict(self.first, updated_iso=late.replace(hour=10,minute=7).isoformat())
+        self.assertIn('公開:haha_unknown', inspect_snapshot(next_slot, late.replace(hour=10,minute=8))[0])
         self.assertTrue(update_needed(self.first, late))
         recovered = dict(normal(), updated_iso=late.isoformat(), morning_retry=True)
         self.assertFalse(inspect_pair(self.first, recovered, late, late)['errors'])
         self.assertIn('公開:deploy_lag', inspect_pair(self.first, recovered, late+timedelta(minutes=21), late)['errors'])
         delayed = dict(self.first, updated_iso=self.retry.isoformat())
-        self.assertNotIn('公開:retry_missing', inspect_snapshot(delayed, late)[0])
+        self.assertFalse(inspect_snapshot(delayed, late)[0])
         self.assertTrue(update_needed(delayed, late))
 
 
