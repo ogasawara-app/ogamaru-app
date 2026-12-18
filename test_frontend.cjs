@@ -596,7 +596,7 @@ assert.ok(!html.includes('id="homeTimelineLabel"')&&!html.includes('id="homeRetu
 assert.ok(html.includes('id="homeTodayReset"'));
 assert.ok(!html.includes('公式発表の記録（運航実績ではありません）'));
 assert.ok(!html.includes('>過去の変更</summary>'));
-assert.ok(html.includes('#homeTimelineCard { padding-top: clamp('));
+assert.match(html,/#homeTimelineCard\s*\{[^}]*justify-content:\s*space-evenly;[^}]*flex:\s*0 1 clamp\(/);
 console.log('Simplified home labels, history heading and responsive spacing assertions passed');
 
 assert.ok(!html.includes('収録済みの過去の予定ダイヤです。'));

@@ -110,6 +110,31 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       });
       assert.deepEqual(failures,[],`Home date overflow at ${width}px`);
     }
+    // A moved departure adds a badge to today's card while both change rows are visible.
+    await dp.evaluate(()=>{
+      const date='2026-12-19';
+      getTodayStr=()=>date;
+      getJstTimeStr=()=>'08:30';
+      state.liveData={schema_version:2,notice_schema:2,cancellations:[],
+        persisted_overrides:[{target_date:date,original_date:'2026-12-20',type:'dep',new_time:'15:00'}],
+        alerts:[{vessel:'haha',confirmed_ships:['haha'],target_dates:[date],is_alert:true,
+          direction:'back',kind:'time_change',old_departure:'14:00',new_departure:'12:00',new_arrival:'14:00'}]};
+      switchTab('home');
+    });
+    for(const [width,height] of [[412,820],[390,740],[375,667],[360,640],[320,568]]){
+      await dp.setViewportSize({width,height});
+      const fit=await dp.evaluate(async()=>{
+        refreshAppViewport();
+        await document.fonts.ready;
+        const main=document.getElementById('mainScroll');
+        const rect=id=>document.getElementById(id).getBoundingClientRect();
+        const rows=['nextTimeChanged','screenNav','syncWarningNote','ogaStatusMainText','hahaStatusMainText','homeStartupSettings'].map(rect);
+        return {scroll:main.scrollHeight-main.clientHeight,
+          visible:rows.every((r,i)=>r.height>0 && r.bottom<=innerHeight && (!i || r.top>=rows[i-1].bottom)),
+          contained:rect('operationStatusBox').bottom<=main.getBoundingClientRect().bottom};
+      });
+      assert.deepEqual(fit,{scroll:0,visible:true,contained:true},'Home with both changes at '+width+'x'+height);
+    }
     // Check both transitions and every distinct card in one complete voyage.
     const cases=[
       ['16','10:00','明日12月17日(木)11:00入港',0],
