@@ -215,8 +215,8 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(self.replay(18,state.copy()),["06:07","08:07","11:22","14:07","18:07"])
         with TemporaryDirectory() as tmp:
             path=Path(tmp)/"state.json"
-            path.write_text(json.dumps({"forecast":"old","overview_forecast":"old","digest":"value"}))
-            self.assertEqual(watch.read_state(path),{"digest":"value"})
+            path.write_text(json.dumps({**state,"forecast":"old","overview_forecast":"old","obsolete":"old","digest":"value"}))
+            self.assertEqual(watch.read_state(path),{"pending":state["pending"],"digest":"value"})
 
     def test_no_burst_on_error(self):
         for err, attempts in [(URLError("timeout"),1),

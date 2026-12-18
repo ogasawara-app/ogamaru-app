@@ -4,7 +4,18 @@ import subprocess
 import unittest
 from unittest.mock import patch
 from urllib.parse import urlsplit
-from scripts import check_browser
+from scripts import check_browser, check_published
+
+
+class PublicationTests(unittest.TestCase):
+    def test_same_version_does_not_hide_old_files(self):
+        root = check_published.ROOT
+        html = (root / 'index.html').read_bytes()
+        with patch.object(check_published, 'read_public', side_effect=lambda name: (root / name).read_bytes()):
+            self.assertIsNone(check_published.verify_files(html))
+            self.assertTrue(check_published.verify_files(html + b'old'))
+        with patch.object(check_published, 'read_public', return_value=b'old'):
+            self.assertEqual(check_published.verify_files(html), 'sw.js')
 
 
 class BrowserRunnerTests(unittest.TestCase):

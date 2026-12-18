@@ -7,7 +7,7 @@ const prefix=app.split('// 5. Event Listeners & Init')[0];
 const sync=app.slice(app.indexOf('    // Reject malformed snapshots'),app.indexOf("    document.getElementById('calPrevMonth').addEventListener"));
 const timers=new Map();let timerId=0;
 const context=vm.createContext({console,AbortController,document:{addEventListener(){}},setTimeout(fn){timers.set(++timerId,fn);return timerId;},clearTimeout(id){timers.delete(id);}});
-vm.runInContext(prefix+'\n'+sync+`\nrefreshCurrentDate=()=>{};applyCurrentScenario=()=>{getEventsList();currentNotices();hahaDisplayAlert();};globalThis.run=s=>eval(s);`,context);
+vm.runInContext(prefix+'\n'+sync+`\nrefreshCurrentDate=()=>{};renderActiveTab=()=>{getEventsList();currentNotices();hahaDisplayAlert();};globalThis.run=s=>eval(s);`,context);
 const run=context.run;
 const good=JSON.parse(fs.readFileSync('schedule_data.json','utf8'));
 delete good.confirmed_view; // Legacy-format tests mutate the observation itself.
@@ -54,7 +54,7 @@ async function main(){
   run("getTodayStr=()=> '2026-12-09'");
   const pending={...good,updated_iso:newTime,next_summary:'12/14 父島出港変更・時刻未定',alerts:[{title:'運航変更あり（要確認）',target_dates:['2026-12-14']}],confirmed_view:view};
   context.fetch=async()=>respond(pending);assert.equal(await run('syncScheduleData()'),true);
-  assert.equal(run('SCENARIOS.live'),null);
+  assert.equal(run('currentOverride()'),null);
   assert.equal(run('currentNotices().length'),0);
   assert.equal(run("getDayInfo('2026-12-11').ogamaru.time"),'14:30');
   assert.ok(run("getDayInfo('2026-12-09').haha.out").startsWith('11:00'));
