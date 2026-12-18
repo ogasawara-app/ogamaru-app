@@ -415,12 +415,12 @@ assert.ok(exampleDetails[1].includes('14:00'));
 assert.ok(exampleDetails[1].includes('haha-origin'));
 for(const render of ['hahaLegCompactHtml','hahaLegDetailHtml']){
   const changed=run(`hahaDepartures({back:'12:00',changedDirections:['back']}).map(${render})[0]`);
-  assert.ok(changed.includes('text-rose-700') && !changed.includes('haha-origin'));
+  assert.ok(changed.includes(render==='hahaLegCompactHtml'?'bg-rose-600 text-white':'text-rose-700') && !changed.includes('haha-origin'));
 }
 assert.ok(!exampleDetails[1].includes('16:00'));
 assert.ok(!exampleDetails[1].includes('変更'));
 assert.ok(!exampleDetails[1].includes('text-rose-700'));
-assert.ok(run("hahaDepartures(departureExample).map(hahaLegCompactHtml)[0]").includes('text-rose-700'));
+assert.ok(run("hahaDepartures(departureExample).map(hahaLegCompactHtml)[0]").includes('bg-rose-600 text-white'));
 assert.ok(run("hahaDepartures({out:'欠航・運休',changedDirections:['out']}).map(hahaLegDetailHtml)[0]").includes('欠航・運休'));
 run("state.syncOK=true;state.liveData.updated_iso=new Date().toISOString();state.liveData.source_status.hahajima_operator='ok';state.liveData.hahajima_status={target_date:getTodayStr(),is_alert:'true',status:'父島発11:00に変更'};state.liveData.hahajima_live_rows=[{target_date:getTodayStr(),direction:'out',departure:'11:00',is_alert:true,cancelled:false},{target_date:getTodayStr(),direction:'back',departure:'14:00',is_alert:false,cancelled:false}]");
 assert.equal(run("applyHahaLive(getTodayStr(),{out:'7:30 → 9:30',back:'14:00 → 16:00'}).changedDirections.join(',')"),'out');
@@ -704,11 +704,11 @@ assert.equal(run("getDayInfo('2026-12-19').haha.back"),"12:00 → 14:00");
 assert.equal(run("getJstTimeStr=()=> '14:55';getShipStatus('2026-12-20')"),"航海中（父島 → 東京）");
 assert.equal(run("getJstTimeStr=()=> '15:05';getShipStatus('2026-12-20')"),"東京（竹芝）停泊中");
 
-// The main grid shows only the affected departure. The detail keeps both legs.
-const changedReturn=run("hahaDepartures(getDayInfo('2026-12-19').haha).filter(l=>l.changed)");
-assert.equal(changedReturn.length,1);
-assert.equal(changedReturn[0].short,'母');
-assert.equal(run("calendarHahaSummary('2026-12-19',hahaDepartures(getDayInfo('2026-12-19').haha)[1])"),'はは丸変更　12/19 母島発 14:00 → 12:00');
-assert.equal(run("calendarHahaSummary('2026-12-19',hahaDepartures({out:'欠航・運休',changedDirections:['out']})[0])"),'はは丸変更　12/19 父島発 欠航');
-assert.equal(run("calendarHahaSummary('2026-12-19',hahaDepartures({back:'11:30',changedDirections:['back']})[0])"),'はは丸変更　12/19 母島発 11:30に変更');
-assert.equal(run("getDayInfo('2026-12-19').ogamaru.voyage.originalDep"),'2026-12-20');
+
+// The changed departure badge is confined to the Hahajima calendar.
+assert.ok(!html.includes('calHahaChanges'));
+assert.ok(!app.slice(app.indexOf('function renderCalendar()'),app.indexOf('function compactNoticeTitle(')).includes('hahaLegCompactHtml'));
+const returnDay=run("hahaDepartures(getDayInfo('2026-12-19').haha).map(hahaLegCompactHtml)");
+assert.ok(returnDay[0].includes('7:30') && returnDay[0].includes('text-sky-800') && !returnDay[0].includes('ha-change-time'));
+assert.ok(returnDay[1].includes('母島発 12:00') && returnDay[1].includes('bg-rose-600 text-white rounded ha-change-time'));
+assert.ok(!run("hahaDepartures(getDayInfo('2026-12-20').haha).map(hahaLegCompactHtml).join('')").includes('ha-change-time'));
