@@ -4,6 +4,7 @@ import json
 import os
 import re
 import unicodedata
+from http.client import HTTPException
 from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -13,11 +14,11 @@ from schedule_timing import JST, update_needed, timestamp, waiting_for_retry
 JMA = "https://www.jma.go.jp/bosai/forecast/data/"
 DAY_START, DAY_END = 6, 21
 PENDING = re.compile(
-    r"未定|検討中|調整中|決まり次第|協議中|見合わせ|判断予定|変更.{0,10}(?:可能性|場合|おそれ)"
+    r"未定|検討中|調整中|決まり次第|協議中|見合わせ|判断予定|判断しま|判断いた|判断する|可否を|変更.{0,10}(?:可能性|場合|おそれ)"
     r"|(?:欠航|繰り?上げ|遅延|運休).{0,8}(?:可能性|場合|おそれ)|条件付|変更を検討")
 DECISION = re.compile(
-    r"(?:(?:(?P<year>\d{4})年)?(?P<month>\d{1,2})[月/])?(?P<day>\d{1,2})日(?:\(.{1,3}?\))?"
-    r"|明後日|あさって|明日|あす|本日|今日")
+    r"(?:(?:(?P<year>\d{4})年)?(?P<month>\d{1,2})[月/])?(?P<day>\d{1,2})(?:日|(?=\())(?:\(.{1,3}?\))?"
+    r"|(?P<slash>\d{1,2}/\d{1,2})(?!\d)|明後日|あさって|明日|あす|本日|今日")
 CLOCK = re.compile(r"(?<!\d)(午前|午後)?(\d{1,2})(?:時(?:(\d{1,2})分|半)?|:(\d{2}))(?!\d)")
 ACTION = r"(?:判断|決定|発表|お知らせ|ご案内|更新|公表|決め|決ま)"
 
@@ -30,16 +31,26 @@ def digest(summary):
     return hashlib.sha256(compact(summary).encode()).hexdigest()
 
 
+def decision_clock(before, after):
+    if re.match(r"(?:出港|発(?!表)|着|入港|便)", after):
+        return False
+    return bool(re.match(r"(?:頃|ごろ|過ぎ|以降|まで|前後|を目[安途])?(?:に|の|を|改めて|再度|最終|運航の可否を|予定|、)*" + ACTION, after)
+                or re.search(ACTION + r"(?:時刻|日時|予定|は|を|:|、|本日|明日){1,6}$", before))
+
+
+def has_decision(text):
+    text = compact(text)
+    return any(decision_clock(text[:m.start()], text[m.end():]) for m in CLOCK.finditer(text))
+
+
 def decision_at(text, now):
     """Accept a decision clock, never a sailing time or an unrelated article date."""
     candidates = []
-    for clause in re.split(r"[。\n!]", compact(text)):
+    for raw in re.split(r"[。\n!]", text):
+        clause = compact(raw)
         for m in CLOCK.finditer(clause):
             before, after = clause[:m.start()], clause[m.end():]
-            if re.match(r"(?:出港|発(?!表)|着|入港|便)", after):
-                continue
-            if not (re.match(r"(?:頃|ごろ|過ぎ|以降|まで|前後|を目[安途])?(?:に|の|を|改めて|再度|最終|運航の可否を|予定|、)*" + ACTION, after)
-                    or re.search(ACTION + r"(?:時刻|日時|予定|は|を|:|、|本日|明日){1,6}$", before)):
+            if not decision_clock(before, after):
                 continue
             ampm, hour, minute, colon = m.groups()
             hour = int(hour)
@@ -53,7 +64,11 @@ def decision_at(text, now):
                 dates = list(DECISION.finditer(before))
                 if dates and re.fullmatch(r"(?:の|、|に|\(.{1,3}\))*", before[dates[-1].end():]):
                     day = dates[-1]
-                    if day["day"]:
+                    if day["slash"]:
+                        month, number = map(int, day["slash"].split("/"))
+                        target = target.replace(year=now.year + (now.month == 12 and month == 1),
+                                                month=month, day=number)
+                    elif day["day"]:
                         month = int(day["month"] or now.month)
                         year = int(day["year"] or (now.year + (now.month == 12 and month == 1)))
                         target = target.replace(year=year, month=month, day=int(day["day"]))
@@ -139,7 +154,7 @@ def weather(state, now, agent):
                 signal = parse(json.loads(resp.read(500000)), now)
             if signal is not None:
                 state[kind] = (now + timedelta(hours=12)).isoformat() if signal else None
-        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        except (OSError, HTTPException, ValueError, TypeError, KeyError, AttributeError, OverflowError):
             # Keep previous signal up to its expiry. Weather is not a ferry source.
             print(f"JMA {kind} unavailable; use other triggers")
 
@@ -148,7 +163,7 @@ def plan(snapshot, state, now):
     if update_needed(snapshot, now):
         return "regular"
     # Do not consume or reset the single 8 o'clock retry, or issue an early alarm.
-    if waiting_for_retry(snapshot, now) or (snapshot.get("morning_retry") and now.hour < 10):
+    if waiting_for_retry(snapshot, now):
         return None
     updated = timestamp(snapshot.get("updated_iso"))
     checked = timestamp(state.get("checked"))
@@ -168,19 +183,22 @@ def plan(snapshot, state, now):
     else:
         return None
     # Wall-clock buckets tolerate scheduler jitter without replaying missed checks.
-    slot = now.replace(minute=0, second=0, microsecond=0) + timedelta(
-        minutes=(now.minute // interval) * interval - (now.hour * 60 % interval))
+    minute = now.hour * 60 + now.minute
+    slot = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(
+        minutes=minute - minute % interval)
     if last < slot and now - last >= timedelta(minutes=interval * .75):
         return "probe"
     return None
 
 
-def observe(state, now, summary, notices):
+def observe(state, now, summary, notices, confirmed_change=False):
     """Persist only timing, a comparison digest and expiry times, never prose."""
     hints = [summary] + [(n.get("title") or "") + "。" + (n.get("body") or "")
                          for n in notices if n.get("published_date") in {
                              now.date().isoformat(), (now.date()-timedelta(days=1)).isoformat()}
                          and re.search(r"おがさわら丸|おが丸|父島出港", n.get("title") or "")]
+    if confirmed_change:
+        hints = [summary]  # An older, tentative article must not restart the watch.
     state["digest"] = digest(summary)
     key = digest("。".join(hints))
     if state.get("hint") == key:

@@ -15,6 +15,7 @@
 
 import argparse
 import hashlib
+from http.client import HTTPException
 import json
 import os
 import re
@@ -84,7 +85,7 @@ def parse_ogamaru_next(html: str) -> str:
     soup = BeautifulSoup(html, "html.parser")
     main = soup.select_one("article, .entry-content, main, #main") or soup.body
     text = main.get_text(" ", strip=True) if main else soup.get_text(" ", strip=True)
-    return re.sub(r"\s+", " ", text)[:400]
+    return unicodedata.normalize("NFKC", re.sub(r"\s+", " ", text))[:4000]
 
 
 def notice_date(value):
@@ -438,6 +439,8 @@ def extract_schedule_updates(text: str, now_jst: datetime) -> List[Dict[str, str
             kind, tail = change.groups()
             if not re.search(r"変更|繰り上げ|繰り下げ|延発|遅延|戻|復旧", tail) or re.search(r"欠航|運休|未定|可能性|場合|検討", tail):
                 continue
+            if watch.has_decision(tail):
+                continue
             times = re.findall(TIME_RE, tail)
             after = re.search(r"(?:から|→|⇒)\s*" + TIME_RE, tail)
             if after and len(times) == 2:
@@ -607,6 +610,33 @@ def confirmed_notice(n, ship, now):
                 or re.search(r"(?:全便|父島発|母島発)(?:便)?(?:は|を)?\s*欠航(?:です|します|となります|決定|。|$)", text))
 
 
+def matches_early_notice(notice, moves, now):
+    """A dated blog headline can corroborate, but cannot create, a move."""
+    title = unicodedata.normalize("NFKC", notice.get("title") or "")
+    text = title + "。" + (notice.get("body") or "")
+    if (not re.search(r"おがさわら丸|おが丸", title) or
+            re.search(r"欠航|運休|中止|未定|可能性|検討|取り消|取消|調整中|見合わせ", text)):
+        return False
+    match = re.search(DATE_RE + r"\s*(?:の)?父島(?:発|出港)に(?:変更|繰り?上げ)", title)
+    if not match:
+        return False
+    date = resolve_date(*match.groups(), now)
+    for move in moves:
+        if not move.get("original_date") or date != move["target_date"]:
+            continue
+        if not set(notice.get("target_dates") or []) <= {date, move["original_date"]}:
+            continue
+        # Conflicting explicitly stated sailing times require further review.
+        clocks = re.findall(r"(?:(午前|午後)\s*)?(\d{1,2})[:時](\d{2})分?\s*(?:発|出港)",
+                            unicodedata.normalize("NFKC", text))
+        for ap, h, m in clocks:
+            hour = int(h) if not ap else int(h) % 12 + (12 if ap == "午後" else 0)
+            if f"{hour:02d}:{m}" != move["new_time"]:
+                return False
+        return True
+    return False
+
+
 def confirmed_presentation(data, previous, now):
     prior = previous.get("confirmed_view")
     if not isinstance(prior, dict):
@@ -622,12 +652,14 @@ def confirmed_presentation(data, previous, now):
     for ship in ("oga", "haha"):
         notices = [n for n in all_notices if ship in notice_vessels(n)]
         uncertain = any(ship in notice_vessels(n) for n in unresolved)
-        uncertain |= any(not confirmed_notice(n, ship, now) for n in notices)
+        uncertain |= any(not confirmed_notice(n, ship, now) and
+                         not (ship == "oga" and matches_early_notice(n, data.get("persisted_overrides", []), now))
+                         for n in notices)
         if ship == "oga":
             summary = data.get("next_summary") or ""
             facts = extract_schedule_updates(summary, now) + extract_cancellations(summary, now)
             uncertain |= bool(re.search(CHANGE_RE, summary) and not facts)
-            uncertain |= bool(re.search(r"未定|可能性|検討|調整中", summary) or watch.PENDING.search(watch.compact(summary)))
+            uncertain |= bool(re.search(r"未定|可能性|検討|調整中", summary) or watch.PENDING.search(watch.compact(summary)) or watch.has_decision(summary))
             ready = (status.get("ogamaru_next") == "ok" and status.get("ogamaru_info") == "ok"
                      and bool(re.fullmatch(r"ogamaru_blog_feed(?:_http)?: ok \(\d+ items\)", status.get("ogamaru_blog_feed", ""))))
         else:
@@ -942,7 +974,7 @@ def main() -> int:
             # Reuse the single fetch on change. Never persist or log the prose.
             try:
                 probe = parse_ogamaru_next(fetch_html(SOURCES["ogamaru_next"]))
-            except (OSError, ValueError):
+            except (OSError, HTTPException, ValueError, LookupError):
                 probe = ""
             valid = valid_next(probe)
             if not valid or state.get("digest") == watch.digest(probe):
@@ -1012,7 +1044,7 @@ def main() -> int:
     info_items += blog_items
     alerts, unresolved, _ = classify_notices(info_items, now_jst)
     updates = extract_schedule_updates(next_summary, now_jst) if source_status["ogamaru_next"] == "ok" else []
-    if watch.PENDING.search(watch.compact(next_summary)):
+    if watch.PENDING.search(watch.compact(next_summary)) or watch.has_decision(next_summary):
         updates = []
     bind_early_departure(updates, next_summary, now_jst.date().isoformat())
     parsed_override = extract_schedule_override(next_summary, now_jst) if updates else None
@@ -1039,12 +1071,15 @@ def main() -> int:
         "source_status": source_status,
     }
     # Persist the attempt even if both observations have the same failure.
-    if morning_retry_due(prev_data, now_jst):
+    if (morning_retry_due(prev_data, now_jst) or
+            (probe is not None and prev_data.get("morning_retry") and 6 <= now_jst.hour < 10)):
         new_data["morning_retry"] = True
     new_data["confirmed_view"] = confirmed_presentation(new_data, prev_data, now_jst)
     if args.adaptive:
         if source_status["ogamaru_next"] == "ok":
-            watch.observe(state, now_jst, next_summary, info_items)
+            changed_time = parsed_override or any("original_date" in u for u in updates)
+            confirmed = bool(changed_time or extract_cancellations(next_summary, now_jst))
+            watch.observe(state, now_jst, next_summary, info_items, confirmed)
         state_path.write_text(json.dumps(state))
     new_data = public_snapshot(new_data, now_jst)
     new_fingerprint = compute_fingerprint(new_data)
@@ -1061,10 +1096,10 @@ def main() -> int:
         line_token = os.environ.get("LINE_CHANNEL_ACCESS_TOKEN", "").strip()
         webhook_url = os.environ.get("WEBHOOK_URL", "").strip()
 
-        if line_token:
+        if line_token and probe is None:
             ok = send_line_broadcast(msg, line_token)
             print(f"[INFO] LINE通知送信: {'成功' if ok else '失敗'}")
-        if webhook_url:
+        if webhook_url and probe is None:
             ok = send_webhook(msg, webhook_url)
             print(f"[INFO] Webhook通知送信: {'成功' if ok else '失敗'}")
 

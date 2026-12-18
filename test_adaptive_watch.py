@@ -56,6 +56,22 @@ class WatchTests(unittest.TestCase):
         self.assertIsNone(state["pending"])
         self.assertIsNone(state["decision"])
 
+    def test_decision_is_not_a_new_departure_time(self):
+        for text in ("12月20日の父島出港時刻を変更するかは13時00分に判断します。",
+                     "12月20日の父島出港時刻の変更は14時00分に発表します。"):
+            self.assertEqual(updater.extract_schedule_updates(text, NOW), [])
+        target = watch.decision_at("12/19(土)12:30頃に発表します", NOW)
+        self.assertEqual(target, NOW.replace(day=19, hour=12, minute=30))
+
+    def test_confirmed_change_ends_watch(self):
+        article = {"title":"おがさわら丸の運航について", "body":"変更の可能性があります",
+                   "published_date":"2026-12-18"}
+        state = {}
+        watch.observe(state, NOW, NORMAL, [article])
+        self.assertTrue(state["pending"])
+        watch.observe(state, NOW, EARLY, [article], confirmed_change=True)
+        self.assertIsNone(state["pending"])
+
     def test_no_sliding_or_raw_data(self):
         state = {}
         watch.observe(state, NOW, "12月20日父島出港は未定。明日9時に判断", [])
@@ -65,6 +81,16 @@ class WatchTests(unittest.TestCase):
         self.assertNotIn("出港", json.dumps(state, ensure_ascii=False))
         self.assertIsNone(watch.plan({"updated_iso": NOW.replace(day=19).isoformat()}, state,
                                      NOW.replace(day=19, minute=45)))
+
+    def test_blog_corroboration_requires_a_matching_official_move(self):
+        moves = updater.extract_schedule_updates(EARLY, NOW)
+        note = {"title":"おがさわら丸は12月19日父島発に変更になります",
+                "target_dates":["2026-12-19","2026-12-20"]}
+        self.assertFalse(updater.matches_early_notice(note, moves, NOW))
+        updater.bind_early_departure(moves, EARLY, NOW.date().isoformat())
+        self.assertTrue(updater.matches_early_notice(note, moves, NOW))
+        for conflict in ("午後2時00分 発", "変更の可能性", "欠航"):
+            self.assertFalse(updater.matches_early_notice(dict(note,body=conflict), moves, NOW))
 
     def test_weather(self):
         area = {"area": {"code":"130040"}, "waves":["２メートル 後 ４．５メートル"]}
@@ -92,7 +118,7 @@ class WatchTests(unittest.TestCase):
         self.assertIsNone(watch.plan(data, state, now.replace(hour=7)))
         self.assertEqual(watch.plan(data, state, now.replace(hour=8)), "regular")
         data.update(updated_iso=now.replace(hour=8).isoformat(), morning_retry=True)
-        self.assertIsNone(watch.plan(data, state, now.replace(hour=9)))
+        self.assertEqual(watch.plan(data, state, now.replace(hour=9)), "probe")
         self.assertEqual(watch.plan(data, state, NOW), "regular")
         self.assertIsNone(watch.plan({"updated_iso": NOW.isoformat()},
                                     {"checked":NOW.replace(hour=11,minute=59).isoformat()}, NOW.replace(hour=12)))
