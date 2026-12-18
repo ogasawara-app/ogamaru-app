@@ -107,6 +107,9 @@ def near_departure(snapshot, now):
 # Aggregate distribution for 15 timed notices. Keys are the first possible
 # scheduler wake after publication (JST minutes). No dates or article text.
 SEED = {487:1, 607:1, 637:1, 667:3, 682:1, 712:3, 727:2, 772:1, 847:1, 1057:1}
+# Hahajima only. One operator report (06:38) and two approximate local
+# notices (~07:00, ~09:00). Each counts half as much as a timed announcement.
+HAHA_SEED = {412:1, 427:1, 547:1}
 # Mirror the existing :07/:22/:37/:52 runner; no new wake-ups.
 WAKES = range(367, 1087, 15)
 MIN_GAIN = 5  # minutes saved per announcement, not per day
@@ -118,7 +121,8 @@ def distribution(state, ship="oga"):
         values = list(bytes.fromhex(counts))
         if 0 < sum(values) <= 32:
             return values
-    return [SEED.get(t, 0) for t in WAKES] if ship == "oga" else [0]*len(WAKES)
+    seed = SEED if ship == "oga" else HAHA_SEED
+    return [seed.get(t, 0) for t in WAKES]
 
 
 def best_probe(bins, slots):
@@ -136,7 +140,7 @@ def choose_daytime(state, snapshot, ship="oga", together=None):
     bins = [(t,n) for t,n in zip(WAKES, distribution(state, ship)) if n]
     total = sum(n for _,n in bins)
     haha = ship == "haha"
-    if haha and total < 6:  # three timed notices or six weaker operator reports
+    if haha and total < 6:  # three timed notices or equivalent weaker evidence
         return current
     morning, afternoon = (HAHA_MORNING, HAHA_AFTERNOON) if haha else (MORNING, AFTERNOON)
     def cost(pair):
