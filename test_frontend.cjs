@@ -671,3 +671,11 @@ assert.equal(run("getEventsList().filter(e=>e.type==='dep' && e.date==='2026-12-
 assert.equal(run("getEventsList().some(e=>e.date==='2026-12-20')"),false);
 run("state.liveData.persisted_overrides=[]");
 assert.equal(run("getDayInfo('2026-12-20').ogamaru.role"),"dep");
+
+run(`getTodayStr=()=> '2026-12-18';state.liveData={schema_version:2,confirmation_schema:1,notice_schema:2,
+ alerts:[{vessel:'haha',target_dates:['2026-12-19'],confirmed_ships:['haha'],direction:'back',old_departure:'14:00',new_departure:'12:00',kind:'time_change'}]}`);
+assert.equal(run("getDayInfo('2026-12-19').haha.back"),"12:00発（着時刻未確認）");
+assert.equal(run("getDayInfo('2026-12-19').haha.out"),"7:30 → 9:30");
+assert.equal(run("getDayInfo('2026-12-20').haha.back"),"12:00 → 14:00");
+run("getTodayStr=()=> '2026-12-19';state.liveData.hahajima_live_rows=[{target_date:'2026-12-19',direction:'back',cancelled:true}]");
+assert.equal(run("getDayInfo('2026-12-19').haha.back"),"欠航・運休");

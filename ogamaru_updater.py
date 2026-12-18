@@ -653,6 +653,36 @@ def matches_early_notice(notice, moves, now):
     return False
 
 
+def retain_village_facts(view, prior, previous, today):
+    """Keep verified municipal facts only until the operator catches up or revises."""
+    for move in prior.get("persisted_overrides", []):
+        old = move.get("original_date")
+        if move.get("source") != "village" or not old or old < today:
+            continue
+        dates = {old, move["target_date"]}
+        if any(c["type"] == "dep" and c["target_date"] in dates for c in view["cancellations"]):
+            view["persisted_overrides"] = [r for r in view["persisted_overrides"] if r != move]
+            continue
+        # Replace only the exact stale observation that preceded the broadcast.
+        view["persisted_overrides"] = [
+            move if r.get("type") == "dep" and r.get("target_date") == old
+            and not r.get("original_date") and r in previous.get("persisted_overrides", []) else r
+            for r in view["persisted_overrides"]]
+    for n in prior.get("alerts", []):
+        if n.get("source") != "village" or n.get("vessel") != "haha" or len(n.get("target_dates", [])) != 1:
+            continue
+        target = n["target_dates"][0]
+        def same_leg(row):
+            return row.get("direction") == n.get("direction") and row.get("target_date") == target
+        replaced = any(same_leg(row) and (row.get("departure") or row.get("cancelled") or row.get("scheduled_rest"))
+                       for row in view["hahajima_live_rows"])
+        replaced |= any(a != n and a.get("vessel") == "haha" and a.get("direction") == n.get("direction")
+                        and target in a.get("target_dates", []) and a.get("new_departure") for a in view["alerts"])
+        view["alerts"] = [a for a in view["alerts"] if a != n]
+        if target >= today and not replaced:
+            view["alerts"].append(n)
+
+
 def confirmed_presentation(data, previous, now):
     prior = previous.get("confirmed_view")
     if not isinstance(prior, dict):
@@ -738,6 +768,7 @@ def confirmed_presentation(data, previous, now):
         if retained:
             view["hahajima_live_rows"] = list(retained.values())
             view["hahajima_status"] = summarize_hahajima(list(retained.values()), {}, False, {}, now)
+    retain_village_facts(view, prior, previous, today)
     # Missing information never advances the timestamp shown to the user.
     stamps = [view.get(s + "_confirmed_iso") for s in ("oga", "haha")]
     view["confirmed_updated_iso"] = (prior.get("confirmed_updated_iso") if pending else min(stamps) if all(stamps) else None)
@@ -804,8 +835,14 @@ def public_snapshot(data, now):
             result[key].append(clean)
     for key in ("persisted_overrides","cancellations"):
         fields = ("target_date", "type", "new_time", "original_date") if key == "persisted_overrides" else ("target_date", "type")
-        result[key] = [{k: row[k] for k in fields if k in row}
-                       for row in data.get(key, []) if max(row.get("target_date", ""), row.get("original_date", "")) >= today]
+        result[key] = []
+        for row in data.get(key, []):
+            if max(row.get("target_date", ""), row.get("original_date", "")) < today:
+                continue
+            clean = {k: row[k] for k in fields if k in row}
+            if row.get("source") == "village" and clean.get("original_date"):
+                clean["source"] = "village"
+            result[key].append(clean)
     override = data.get("parsed_override")
     result["parsed_override"] = ({k: override[k] for k in ("target_date", "type", "new_time") if k in override}
                                  if override and override.get("target_date", "") >= today else None)

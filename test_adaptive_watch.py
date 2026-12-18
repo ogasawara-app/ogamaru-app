@@ -195,3 +195,20 @@ class WatchTests(unittest.TestCase):
             self.assertFalse(updater.public_snapshot(data,NOW.replace(day=21))["persisted_overrides"])
             self.assertEqual(updater.merge_persisted_overrides(moves,old["persisted_overrides"],"2026-12-18"),
                              old["persisted_overrides"])
+
+    def test_village_facts_until_operator_revision(self):
+        old = {"type":"dep","target_date":"2026-12-20","new_time":"15:00"}
+        move = dict(old, target_date="2026-12-19", original_date=old["target_date"], source="village")
+        back = dict(vessel="haha",source="village",direction="back",target_dates=["2026-12-19"],new_departure="12:00")
+        prior = dict(alerts=[back],persisted_overrides=[move])
+        previous = dict(persisted_overrides=[old])
+        view = dict(previous,alerts=[],cancellations=[],hahajima_live_rows=[])
+        updater.retain_village_facts(view,prior,previous,"2026-12-18")
+        self.assertEqual(view["persisted_overrides"],[move])
+        self.assertEqual(view["alerts"],[back])
+        self.assertEqual(previous["persisted_overrides"],[old])
+        revised = dict(old,new_time="13:00")
+        view.update(persisted_overrides=[revised],hahajima_live_rows=[dict(direction="back",target_date="2026-12-19",cancelled=True)])
+        updater.retain_village_facts(view,prior,previous,"2026-12-19")
+        self.assertEqual(view["persisted_overrides"],[revised])
+        self.assertEqual(view["alerts"],[])
