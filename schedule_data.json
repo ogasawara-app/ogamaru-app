@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "updated_at": "2026-12-18 18:20 JST",
-  "updated_iso": "2026-12-18T18:20:18.710045+09:00",
+  "updated_at": "2026-12-19 06:10 JST",
+  "updated_iso": "2026-12-19T06:10:26.399631+09:00",
   "check_minutes": [
     675,
     840
@@ -10,8 +10,8 @@
     675,
     840
   ],
-  "oga_checked_iso": "2026-12-18T18:20:18.710045+09:00",
-  "haha_checked_iso": "2026-12-18T18:20:18.710045+09:00",
+  "oga_checked_iso": "2026-12-19T06:10:26.399631+09:00",
+  "haha_checked_iso": "2026-12-19T06:10:26.399631+09:00",
   "notice_schema": 2,
   "next_warning": true,
   "alerts": [
@@ -51,9 +51,9 @@
   "confirmed_view": {
     "confirmation_schema": 1,
     "pending_ships": [],
-    "confirmed_updated_iso": "2026-12-18T18:20:18.710045+09:00",
-    "oga_confirmed_iso": "2026-12-18T18:20:18.710045+09:00",
-    "haha_confirmed_iso": "2026-12-18T18:20:18.710045+09:00",
+    "confirmed_updated_iso": "2026-12-19T06:10:26.399631+09:00",
+    "oga_confirmed_iso": "2026-12-19T06:10:26.399631+09:00",
+    "haha_confirmed_iso": "2026-12-19T06:10:26.399631+09:00",
     "notice_schema": 2,
     "next_warning": true,
     "alerts": [
@@ -91,26 +91,38 @@
       "ogamaru_next": "ok",
       "ogamaru_info": "ok",
       "hahajima_operator": "ok",
-      "hahajima_status": "ok"
+      "hahajima_status": "stale_or_uncertain"
     },
     "hahajima_live_rows": [
       {
-        "target_date": "2026-12-18",
-        "direction": "back",
-        "departure": "14:00",
+        "target_date": "2026-12-19",
+        "direction": "out",
+        "departure": "07:30",
         "cancelled": false,
         "is_alert": false,
         "scheduled_rest": false,
-        "published_at": "2026-12-18T16:18:00+09:00",
+        "published_at": "2026-12-19T06:08:00+09:00",
+        "source_url": "https://www.tokaikisen.co.jp/schedule/",
+        "status": "就航",
+        "remarks": ""
+      },
+      {
+        "target_date": "2026-12-19",
+        "direction": "back",
+        "departure": "12:00",
+        "cancelled": false,
+        "is_alert": false,
+        "scheduled_rest": false,
+        "published_at": "2026-12-19T06:08:00+09:00",
         "source_url": "https://www.tokaikisen.co.jp/schedule/",
         "status": "就航",
         "remarks": ""
       }
     ],
     "hahajima_status": {
-      "target_date": "2026-12-18",
+      "target_date": "2026-12-19",
       "source_url": "https://www.tokaikisen.co.jp/schedule/",
-      "published_at": "2026-12-18T16:18:00+09:00",
+      "published_at": "2026-12-19T06:08:00+09:00",
       "is_alert": "false",
       "status": "通常運航"
     }
@@ -118,29 +130,41 @@
   "source_status": {
     "ogamaru_next": "ok",
     "ogamaru_info": "ok",
-    "hahajima_status": "ok",
+    "hahajima_status": "stale_or_uncertain",
     "hahajima_operator": "ok"
   },
   "hahajima_live_rows": [
     {
-      "target_date": "2026-12-18",
-      "direction": "back",
-      "departure": "14:00",
+      "target_date": "2026-12-19",
+      "direction": "out",
+      "departure": "07:30",
       "cancelled": false,
       "is_alert": false,
       "scheduled_rest": false,
-      "published_at": "2026-12-18T16:18:00+09:00",
+      "published_at": "2026-12-19T06:08:00+09:00",
+      "source_url": "https://www.tokaikisen.co.jp/schedule/",
+      "status": "就航",
+      "remarks": ""
+    },
+    {
+      "target_date": "2026-12-19",
+      "direction": "back",
+      "departure": "12:00",
+      "cancelled": false,
+      "is_alert": false,
+      "scheduled_rest": false,
+      "published_at": "2026-12-19T06:08:00+09:00",
       "source_url": "https://www.tokaikisen.co.jp/schedule/",
       "status": "就航",
       "remarks": ""
     }
   ],
   "hahajima_status": {
-    "target_date": "2026-12-18",
+    "target_date": "2026-12-19",
     "source_url": "https://www.tokaikisen.co.jp/schedule/",
-    "published_at": "2026-12-18T16:18:00+09:00",
+    "published_at": "2026-12-19T06:08:00+09:00",
     "is_alert": "false",
     "status": "通常運航"
   },
-  "fingerprint": "19204cb62084b23bfce6881f979187814ecd63fd056fd09e22d23f7932cebc78"
+  "fingerprint": "68a8be507d6e0c1abf4d499805365526b864b39d74b6fda454abd3626ce3c30b"
 }
