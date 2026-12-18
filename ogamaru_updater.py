@@ -30,7 +30,7 @@ from urllib.parse import urljoin
 from urllib.error import URLError, HTTPError
 
 from bs4 import BeautifulSoup
-from schedule_timing import morning_retry_due
+from schedule_timing import daytime, morning_retry_due, morning_window
 import adaptive_watch as watch
 from hahajima_rules import planned_hahajima_directions, complete_hahajima_report
 
@@ -852,6 +852,8 @@ def public_snapshot(data, now):
     fields = ("schema_version", "updated_at", "updated_iso", "confirmation_schema",
               "pending_ships", "confirmed_updated_iso", "oga_confirmed_iso", "haha_confirmed_iso")
     result = {key: data[key] for key in fields if key in data}
+    if "check_minutes" in data and "confirmation_schema" not in data:
+        result["check_minutes"] = list(daytime(data))
     if data.get("morning_retry") is True:
         result["morning_retry"] = True
     today = now.date().isoformat()
@@ -1053,7 +1055,8 @@ def main() -> int:
         reason = watch.plan(prev_data, state, now_jst)
         if not reason:
             return 0
-        watch.record_check(state, now_jst, reason)
+        minutes = watch.daily_minutes(prev_data, state, now_jst)
+        watch.record_check(state, now_jst, reason, minutes)
         if reason != "regular":
             # Reuse the single fetch on change. Never persist or log the prose.
             try:
@@ -1135,10 +1138,12 @@ def main() -> int:
         "persisted_overrides": persisted_overrides,
         "source_status": source_status,
     }
-    # Persist the attempt even if both observations have the same failure.
+    # Only the first morning run can arm the retry. An early notice check
+    # must not introduce another attempt even if a supporting source fails.
     if (morning_retry_due(prev_data, now_jst) or
-            (probe is not None and prev_data.get("morning_retry") and 6 <= now_jst.hour < 10)):
+            (probe is not None and morning_window(prev_data, now_jst))):
         new_data["morning_retry"] = True
+    new_data["check_minutes"] = minutes if args.adaptive else list(daytime(prev_data))
     new_data["confirmed_view"] = confirmed_presentation(new_data, prev_data, now_jst)
     add_paired_times(new_data, prev_data, now_jst)
     if args.adaptive:

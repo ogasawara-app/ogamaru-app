@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, date
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-from schedule_timing import JST, UPDATE_HOURS, acquisition_errors, timestamp, waiting_for_retry
+from schedule_timing import JST, latest_slot, acquisition_errors, timestamp, waiting_for_retry
 
 PUBLIC_URL = "https://ogasawara-app.github.io/ogamaru-app/schedule_data.json"
 STALE_MINUTES = 60
@@ -47,10 +47,8 @@ def inspect_snapshot(data, now, prefix="公開"):
             err("future_timestamp", "最終更新日時が未来になっています。")
         else:
             local = now.astimezone(JST)
-            slots = [local.replace(hour=h, minute=0, second=0, microsecond=0) for h in UPDATE_HOURS]
-            slots += [slot - timedelta(days=1) for slot in slots]
-            due = max(slot for slot in slots if slot <= local)
-            overdue = max(slot for slot in slots if slot + timedelta(minutes=STALE_MINUTES) <= local)
+            due = latest_slot(local, data)
+            overdue = latest_slot(local - timedelta(minutes=STALE_MINUTES), data)
             # A newly due run must not hide a missed earlier update during its grace period.
             if updated < overdue:
                 err("stale", "予定更新時刻から60分以上、更新を確認できません。")
@@ -71,7 +69,7 @@ def inspect_snapshot(data, now, prefix="公開"):
     fresh_today = updated is not None and updated.astimezone(JST).date() == today
     if waiting_for_retry(data, now):
         # Wake-up delay is not evidence of a second failure. The normal stale
-        # check above still detects an entirely missed 10:00 acquisition.
+        # check above still detects an entirely missed daytime acquisition.
         warn("delayed", "朝の運航情報は再取得待ちです。")
     else:
         for code, message in acquisition_errors(data, today.isoformat(), daytime and fresh_today).items():

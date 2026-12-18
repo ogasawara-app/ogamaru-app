@@ -56,7 +56,7 @@ class MorningRetryTests(unittest.TestCase):
         self.assertFalse(inspect_pair(first, recovered, now, now)['errors'])
         self.assertFalse(inspect_pair(recovered, recovered, now)['errors'])
         self.assertFalse(update_needed(recovered, now + timedelta(minutes=20)))
-        self.assertTrue(update_needed(recovered, self.due.replace(hour=10)))
+        self.assertTrue(update_needed(recovered, self.due.replace(hour=11, minute=15)))
 
     def test_retry_failure_notifies_once_and_never_rearms(self):
         again = dict(self.first, updated_iso=self.retry.isoformat(), morning_retry=True)
@@ -65,7 +65,7 @@ class MorningRetryTests(unittest.TestCase):
         for now in (self.retry, self.retry.replace(minute=47), self.retry.replace(hour=9, minute=59)):
             self.assertFalse(update_needed(again, now))
             self.assertIn('公開:haha_unknown', inspect_snapshot(again, now)[0])
-        self.assertTrue(update_needed(again, self.due.replace(hour=10)))
+        self.assertTrue(update_needed(again, self.due.replace(hour=11, minute=15)))
         self.assertTrue(update_needed(again, self.due + timedelta(days=1)))
 
     def test_only_acquisition_failures_wait(self):
@@ -96,8 +96,8 @@ class MorningRetryTests(unittest.TestCase):
             self.assertFalse(inspect_snapshot(first, self.before)[0])
             self.assertTrue(update_needed(first, self.due))
             self.assertFalse(inspect_snapshot(first, self.due)[0])
-            for hour in (10, 14, 18):
-                later = self.due.replace(hour=hour)
+            for hour in (11, 14, 18):
+                later = self.due.replace(hour=hour, minute=22)
                 first['updated_iso'] = later.isoformat()
                 self.assertFalse(update_needed(first, later + timedelta(minutes=30)))
                 self.assertTrue(inspect_snapshot(first, later)[0])
@@ -105,14 +105,14 @@ class MorningRetryTests(unittest.TestCase):
     def test_retry_never_runs_or_only_first_attempt_was_late(self):
         late = self.due + timedelta(hours=1)
         # Even an hour-long scheduling delay must not stand in for a failed retry.
-        for hour, minute in [(9,8), (9,59), (10,0), (10,59)]:
+        for hour, minute in [(9,8), (9,59), (10,0), (10,59), (11,14), (12,14)]:
             check = late.replace(hour=hour, minute=minute)
             errors, warnings = inspect_snapshot(self.first, check)
             self.assertFalse(errors)
             self.assertIn('公開:delayed', warnings)
-        self.assertIn('公開:stale', inspect_snapshot(self.first, late.replace(hour=11))[0])
-        next_slot = dict(self.first, updated_iso=late.replace(hour=10,minute=7).isoformat())
-        self.assertIn('公開:haha_unknown', inspect_snapshot(next_slot, late.replace(hour=10,minute=8))[0])
+        self.assertIn('公開:stale', inspect_snapshot(self.first, late.replace(hour=12,minute=15))[0])
+        next_slot = dict(self.first, updated_iso=late.replace(hour=11,minute=22).isoformat())
+        self.assertIn('公開:haha_unknown', inspect_snapshot(next_slot, late.replace(hour=11,minute=23))[0])
         self.assertTrue(update_needed(self.first, late))
         recovered = dict(normal(), updated_iso=late.isoformat(), morning_retry=True)
         self.assertFalse(inspect_pair(self.first, recovered, late, late)['errors'])
@@ -147,11 +147,17 @@ class HealthTests(unittest.TestCase):
     def test_missed_previous_slot_stays_stale_during_next_grace(self):
         data = normal()
         data['updated_iso'] = NOW.replace(hour=6, minute=5).isoformat()
-        for hour, minute in ((11, 0), (13, 59), (14, 0), (14, 59)):
+        for hour, minute in ((12, 15), (13, 59), (14, 0), (14, 59)):
             self.assertIn('公開:stale', inspect_snapshot(data, NOW.replace(hour=hour, minute=minute))[0])
-        data['updated_iso'] = NOW.replace(hour=10, minute=5).isoformat()
+        data['updated_iso'] = NOW.replace(hour=11, minute=22).isoformat()
         self.assertNotIn('公開:stale', inspect_snapshot(data, NOW.replace(hour=14, minute=59))[0])
         self.assertIn('公開:stale', inspect_snapshot(data, NOW.replace(hour=15, minute=0))[0])
+
+    def test_monitor_respects_moved_slots(self):
+        data = dict(normal(), check_minutes=[615,900], updated_iso=NOW.replace(hour=10,minute=22).isoformat())
+        self.assertEqual(inspect_snapshot(data,NOW), ({},{}))
+        self.assertIn("公開:delayed", inspect_snapshot(data,NOW.replace(hour=15))[1])
+        self.assertIn("公開:stale", inspect_snapshot(data,NOW.replace(hour=16,minute=0))[0])
 
     def test_bad_sources_and_conflict(self):
         data = normal()

@@ -52,8 +52,8 @@ class MorningAcquisitionTests(unittest.TestCase):
                  patch.dict(os.environ, {'LINE_CHANNEL_ACCESS_TOKEN':'','WEBHOOK_URL':''}), \
                  patch.object(updater, 'datetime', wraps=datetime) as clock:
                 data = {}
-                for hour in (6, 8, 10):
-                    now = datetime(2026, 12, 18, hour, 7, tzinfo=JST)
+                for hour, minute in ((6,7), (8,7), (11,22)):
+                    now = datetime(2026, 12, 18, hour, minute, tzinfo=JST)
                     self.assertTrue(update_needed(data, now))
                     clock.now.return_value = now
                     self.assertEqual(updater.main(), 0)

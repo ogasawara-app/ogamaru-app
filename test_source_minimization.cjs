@@ -29,6 +29,16 @@ run("state.liveData={notice_schema:2,updated_iso:'2026-11-30T18:00:00+09:00'}");
 for(const [now,expected] of [['2026-12-01T05:59:00+09:00',true],['2026-12-01T06:59:59+09:00',true],['2026-12-01T07:00:00+09:00',false],['2026-12-01T10:01:00+09:00',false]]) {
   ctx.stamp=Date.parse(now);run('Date.now=()=>stamp');assert.equal(run('dataFresh()'),expected,now);
 }
+// Dynamic daytime minutes use the same one-hour grace as the monitor.
+for(const [pair,updated,due] of [[[615,900],'10:22','16:00'],[[675,840],'06:07','12:15'],[[0,0],'06:07','12:15']]){
+  ctx.pair=pair;
+  ctx.updated='2026-12-01T'+updated+':00+09:00';
+  run('state.liveData={notice_schema:2,check_minutes:pair,updated_iso:updated}');
+  ctx.stamp=Date.parse('2026-12-01T'+due+':00+09:00')-1;
+  assert.equal(run('dataFresh()'),true);
+  ctx.stamp+=1;
+  assert.equal(run('dataFresh()'),false);
+}
 console.log('Python-to-JavaScript minimized snapshot, changed direction, two-hour expiry, ambiguity and overnight freshness passed');
 // Real parser -> repeated partial updates -> public JSON -> rendered day state.
 const recoveryCases=JSON.parse(execFileSync('python',['-c',`

@@ -5,7 +5,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 JST = timezone(timedelta(hours=9))
-UPDATE_HOURS = (6, 10, 14, 18)
+# Minute gates precede the existing :07/:22/:37/:52 runner by seven minutes.
+# Daytime slots are published once for all readers, including the monitor.
+DEFAULT_DAYTIME = (675, 840)  # 11:15, 14:00 JST
+MORNING = range(570, 691, 15)
+AFTERNOON = range(810, 931, 15)
 RETRY_HOUR = 8
 
 
@@ -17,11 +21,29 @@ def timestamp(value):
         return None
 
 
-def latest_slot(now):
+def daytime(snapshot):
+    pair = snapshot.get("check_minutes") if isinstance(snapshot, dict) else None
+    if (isinstance(pair, list) and len(pair) == 2 and all(type(x) is int for x in pair)
+            and pair[0] in MORNING and pair[1] in AFTERNOON and pair[1]-pair[0] <= 330):
+        return tuple(pair)
+    return DEFAULT_DAYTIME
+
+
+def gates(snapshot):
+    return (360, *daytime(snapshot), 1080)
+
+
+def latest_slot(now, snapshot=None):
     local = now.astimezone(JST)
-    slots = [local.replace(hour=h, minute=0, second=0, microsecond=0) for h in UPDATE_HOURS]
-    slots += [slot - timedelta(days=1) for slot in slots]
-    return max(slot for slot in slots if slot <= local)
+    midnight = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    minute = local.hour * 60 + local.minute
+    last = max((m for m in gates(snapshot) if m <= minute), default=1080-1440)
+    return midnight + timedelta(minutes=last)
+
+
+def morning_window(snapshot, when):
+    t = when.astimezone(JST)
+    return 360 <= t.hour*60+t.minute < daytime(snapshot)[0]
 
 
 def acquisition_errors(data, today, check_haha=True):
@@ -53,13 +75,14 @@ def waiting_for_retry(snapshot, now):
     if not updated or snapshot.get("morning_retry") is True:
         return False
     local = updated.astimezone(JST)
-    return (local.date() == now.astimezone(JST).date() and 6 <= local.hour < 10
+    return (local.date() == now.astimezone(JST).date() and morning_window(snapshot, local)
             and bool(acquisition_errors(snapshot, local.date().isoformat())))
 
 
 def morning_retry_due(snapshot, now):
-    # At 10:00 the regular acquisition takes over, even if no earlier wake-up ran.
-    return RETRY_HOUR <= now.astimezone(JST).hour < 10 and waiting_for_retry(snapshot, now)
+    # The learned morning slot takes over if the retry never ran.
+    return (RETRY_HOUR <= now.astimezone(JST).hour and morning_window(snapshot, now)
+            and waiting_for_retry(snapshot, now))
 
 
 def update_needed(snapshot, now):
@@ -69,7 +92,7 @@ def update_needed(snapshot, now):
     updated = timestamp(snapshot.get('updated_iso'))
     if updated and updated > now + timedelta(minutes=5):
         raise ValueError('Schedule acquisition timestamp is in the future')
-    if updated is None or updated < latest_slot(now):
+    if updated is None or updated < latest_slot(now, snapshot):
         return True
     return morning_retry_due(snapshot, now)
 
@@ -81,7 +104,7 @@ def main():
     needed = update_needed(snapshot, now)
     with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
         output.write('needed=' + str(needed).lower() + '\n')
-    print(f'Slot {latest_slot(now).isoformat()}: ' + ('fetch required' if needed else 'already fetched; skip'))
+    print(f'Slot {latest_slot(now, snapshot).isoformat()}: ' + ('fetch required' if needed else 'already fetched; skip'))
 
 
 if __name__ == '__main__':

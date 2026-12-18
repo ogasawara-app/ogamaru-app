@@ -27,21 +27,22 @@ class WatchTests(unittest.TestCase):
             reason = watch.plan(snapshot, state, now)
             if reason:
                 events.append(now.strftime("%H:%M"))
-                watch.record_check(state, now, reason)
+                minutes = watch.daily_minutes(snapshot,state,now)
+                watch.record_check(state, now, reason, minutes)
                 if reason == "regular":
-                    snapshot["updated_iso"] = now.isoformat()
+                    snapshot.update(updated_iso=now.isoformat(),check_minutes=minutes)
         return events
 
     def test_rates_jst(self):
-        self.assertEqual(self.replay(17, {}), ["06:07", "10:07", "14:07", "18:07"])
+        self.assertEqual(self.replay(17, {}), ["06:07", "11:22", "14:07", "18:07"])
         for day in (18, 19, 20, 21):  # Chichijima on the 20th, Tokyo on the 22nd
-            self.assertEqual(self.replay(day, {}), [f"{h:02}:07" for h in (6, 10, 12, 14, 18)])
+            self.assertEqual(self.replay(day, {}), ["06:07","11:22","12:07","14:07","18:07"])
         self.assertEqual(self.replay(18, {"forecast": "2026-12-19T00:00:00+09:00"}),
                          self.replay(18, {}))
         self.assertEqual(self.replay(18, {"pending": "2026-12-19T07:07:00+09:00"}),
-                         ["06:07", "08:07", "10:07", "12:07", "14:07", "18:07"])
+                         ["06:07", "08:07", "11:22", "14:07", "18:07"])
 
-    def test_late_post_adds_one_temporary_check(self):
+    def test_late_post_does_not_add_another_check(self):
         date = "2026-12-20"
         notice = {"target_dates":[date], "title":"おがさわら丸の運航変更",
                   "posted_iso":"2026-12-18T06:40:00Z"}
@@ -60,10 +61,9 @@ class WatchTests(unittest.TestCase):
         self.assertNotIn("extra_until",state)
         state = {}
         watch.learn_delay(state, now, [notice], {date})
-        self.assertEqual(state["extra_until"], "2027-01-18T15:45:00+09:00")
-        self.assertEqual(self.replay(19, state.copy()).count("15:52"), 1)
-        self.assertEqual(len(self.replay(19, state.copy())), 6)
-        self.assertEqual(len(self.replay(19, dict(state, extra_until="2026-12-19T15:45:00+09:00"))), 5)
+        self.assertNotIn("extra_until",state)
+        self.assertLessEqual(len(self.replay(19, state.copy())), 5)
+        self.assertEqual(len(self.replay(17, state.copy())), 4)
 
     def test_publication_is_not_a_sailing_clock(self):
         day = "2026-12-18"
@@ -73,10 +73,12 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(updater.notice_clock(day, "変更（12/18 11:00発表）", day),
                          day+"T11:00:00+09:00")
 
-    def test_only_follow_up_close_to_a_decision(self):
+    def test_decision_replaces_probe_instead_of_adding_followups(self):
         deadline = "2026-12-17T21:15:00+09:00"
         events = self.replay(17, {"pending":"2026-12-18T10:07:00+09:00","decision":deadline})
-        self.assertEqual(events, ["06:07","10:07","14:07","18:07","21:22","22:22"])
+        self.assertEqual(events, ["06:07","11:22","14:07","18:07","21:22"])
+        state = {"decision":"2026-12-18T13:00:00+09:00"}
+        self.assertEqual(self.replay(18,state), ["06:07","11:22","13:07","14:07","18:07"])
 
     def test_decision_times(self):
         for hint, minutes in (("午後３時に判断します", 15*60), ("12月18日(金) 13時半頃に発表", 810),
@@ -117,7 +119,7 @@ class WatchTests(unittest.TestCase):
         watch.observe(state, NOW+timedelta(days=1), "12月20日父島出港は未定。明日9時に判断", [])
         self.assertEqual(original, state)
         self.assertNotIn("出港", json.dumps(state, ensure_ascii=False))
-        self.assertIsNone(watch.plan({"updated_iso": NOW.replace(day=19).isoformat()}, state,
+        self.assertIsNone(watch.plan({"updated_iso": NOW.replace(day=19,hour=11,minute=22).isoformat()}, state,
                                      NOW.replace(day=19, hour=11, minute=45)))
 
     def test_notice_corroboration_requires_a_matching_official_move(self):
@@ -157,15 +159,15 @@ class WatchTests(unittest.TestCase):
             self.assertEqual(updater.paired_times(other,move,NOW),({},None))
 
     def test_old_relay_state_cannot_trigger_fetch(self):
-        state = {"bulletin":NOW.replace(hour=11,minute=20).isoformat()}
-        now = NOW.replace(hour=11,minute=22)
+        state = {"bulletin":NOW.replace(hour=11,minute=5).isoformat()}
+        now = NOW.replace(hour=11,minute=7)
         self.assertIsNone(watch.plan({"updated_iso":NOW.isoformat()},state,now))
         self.assertTrue(all("livedoor" not in url for url in updater.SOURCES.values()))
 
-    def test_new_post_times_shift_one_slot_without_extra_polling(self):
+    def test_fresh_publications_move_regular_checks_without_more_reads(self):
         state = {}
         self.assertEqual(sum(watch.distribution(state)),15)
-        self.assertEqual(watch.best_slot(state),12*60+7)
+        self.assertEqual(watch.choose_daytime(state,{}),(675,840))
         for i in range(35):
             when = NOW - timedelta(days=35-i) + timedelta(minutes=50)
             notice = dict(title="ははじま丸の運航変更",posted_iso=when.isoformat(),target_dates=["day"])
@@ -174,26 +176,43 @@ class WatchTests(unittest.TestCase):
             watch.learn_delay(state,when+timedelta(hours=2),[notice],{"day"})
             self.assertEqual(state,before)
             self.assertLessEqual(sum(watch.distribution(state)),32)
-        self.assertEqual(watch.best_slot(state),11*60+7)
-        self.assertEqual(self.replay(18,state.copy()),["06:07","10:07","11:07","14:07","18:07"])
-        self.assertEqual(len(self.replay(17,state.copy())),4)
+        ordinary=self.replay(17,state.copy())
+        self.assertEqual(len(ordinary),4)
+        self.assertEqual(ordinary[1],"11:07")
+        self.assertLessEqual(len(self.replay(18,state.copy())),5)
         self.assertNotIn("運航",json.dumps(state,ensure_ascii=False))
         self.assertNotIn("extra_until",state)
-        self.assertEqual(watch.best_slot({"timing":"invalid"}),727)
+        self.assertEqual(watch.choose_daytime({"timing":"invalid"},{}),(675,840))
 
-    def test_shift_only_applies_tomorrow(self):
-        state = {}
-        watch.record_check(state, NOW.replace(hour=12), "probe")
-        counts = [int(t == 787) for t in watch.WAKES]
-        state["timing"] = bytes(counts).hex()
-        self.assertEqual(watch.best_slot(state), 787)
-        self.assertIsNone(watch.plan({"updated_iso": NOW.isoformat()}, state, NOW.replace(hour=13)))
-        self.assertIn("13:07", self.replay(19, state))
+    def test_useless_probe_removed_and_schedule_frozen_until_next_day(self):
+        state={"timing":bytes(10 if t in (607,892) else 0 for t in watch.WAKES).hex()}
+        today={"updated_iso":NOW.isoformat(),"check_minutes":[675,840]}
+        self.assertEqual(watch.daily_minutes(today,state,NOW.replace(hour=13)), [675,840])
+        tomorrow=NOW.replace(day=19,hour=6)
+        minutes=watch.daily_minutes(today,state,tomorrow)
+        self.assertEqual(minutes,[600,885])
+        self.assertEqual(self.replay(19,state.copy()),["06:07","10:07","14:52","18:07"])
+        # Losing the learning cache after morning publication must not move either gate.
+        today.update(updated_iso=tomorrow.isoformat(),check_minutes=minutes)
+        self.assertEqual(watch.daily_minutes(today,{},tomorrow.replace(hour=11)),minutes)
+        self.assertEqual(updater.public_snapshot(today,tomorrow)["check_minutes"],minutes)
+        self.assertNotIn("timing",updater.public_snapshot(dict(today,**state),tomorrow))
+
+    def test_all_concentrated_distributions_obey_fixed_read_budget(self):
+        for t in watch.WAKES:
+            state={"timing":bytes(12*int(t==at) for at in watch.WAKES).hex()}
+            ordinary=self.replay(17,state.copy())
+            near=self.replay(18,state.copy())
+            self.assertEqual(len(ordinary),4,t)
+            self.assertEqual((ordinary[0],ordinary[-1]),("06:07","18:07"))
+            self.assertTrue(set(ordinary) <= set(near))
+            self.assertLessEqual(len(near),5,t)
+            self.assertLessEqual(len(self.replay(18,dict(state,decision="2026-12-18T15:00:00+09:00"))),5,t)
 
     def test_probe_budget_and_legacy_state(self):
         state = {"pending":NOW.replace(day=19,hour=7).isoformat(),
                  "extra_until":"2027-01-15T15:45:00+09:00"}
-        self.assertEqual(self.replay(18,state.copy()),["06:07","08:07","10:07","12:07","14:07","18:07"])
+        self.assertEqual(self.replay(18,state.copy()),["06:07","08:07","11:22","14:07","18:07"])
         with TemporaryDirectory() as tmp:
             path=Path(tmp)/"state.json"
             path.write_text(json.dumps({"forecast":"old","overview_forecast":"old","digest":"value"}))
@@ -216,17 +235,19 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(watch.plan(data, state, now.replace(hour=8)), "regular")
         data.update(updated_iso=now.replace(hour=8).isoformat(), morning_retry=True)
         self.assertEqual(watch.plan(data, state, now.replace(hour=9)), "probe")
-        self.assertEqual(watch.plan(data, state, NOW), "regular")
-        self.assertIsNone(watch.plan({"updated_iso": NOW.isoformat()},
-                                    {"checked":NOW.replace(hour=11,minute=59).isoformat()}, NOW.replace(hour=12)))
+        self.assertIsNone(watch.plan(data,state,NOW))
+        self.assertEqual(watch.plan(data,state,NOW.replace(hour=11,minute=22)), "regular")
+        self.assertIsNone(watch.plan({"updated_iso": NOW.replace(hour=11,minute=22).isoformat()},
+                                    {"checked":NOW.replace(hour=11,minute=59).isoformat(),
+                                     "slot":"727","slot_day":"2026-12-18"}, NOW.replace(hour=12)))
 
     def test_probe_flow(self):
         with TemporaryDirectory() as tmp:
             path, cache = Path(tmp)/"data.json", Path(tmp)/"state.json"
-            old = {"updated_iso": NOW.isoformat(), "schema_version":2,
+            old = {"updated_iso": NOW.replace(hour=11,minute=22).isoformat(), "schema_version":2,
                    "persisted_overrides":updater.extract_schedule_updates(NORMAL, NOW)}
             path.write_text(json.dumps(old))
-            cache.write_text(json.dumps({"digest":watch.digest(NORMAL)}))
+            cache.write_text(json.dumps({"digest":watch.digest(NORMAL),"slot":"727","slot_day":"2026-12-18"}))
             def run(text, hour=12):
                 replies = {updater.SOURCES["ogamaru_next"]:text, updater.SOURCES["ogamaru_info"]:
                            '<article><time datetime="2026-12-18T10:45:00+09:00"></time>'
@@ -242,12 +263,15 @@ class WatchTests(unittest.TestCase):
                     self.assertTrue(all(c.args[0] in allowed for c in fetch.call_args_list))
                     return fetch.call_count
             for text in [NORMAL,"<p>メンテナンス中</p>"]:
-                cache.write_text(json.dumps({"digest":watch.digest(NORMAL)}))
+                cache.write_text(json.dumps({"digest":watch.digest(NORMAL),"slot":"727","slot_day":"2026-12-18"}))
                 self.assertEqual(run(text),1)
                 self.assertEqual(path.read_text(),json.dumps(old))
-            cache.write_text(json.dumps({"digest":watch.digest(NORMAL)}))
+            cache.write_text(json.dumps({"digest":watch.digest(NORMAL),"slot":"727","slot_day":"2026-12-18"}))
             self.assertEqual(run(EARLY),4)
-            self.assertEqual(json.loads(cache.read_text())["extra_until"], "2027-01-18T10:45:00+09:00")
+            saved=json.loads(cache.read_text())
+            self.assertNotIn("extra_until",saved)
+            self.assertEqual(sum(watch.distribution(saved)),16)
+            self.assertEqual(saved["probe_day"],"2026-12-18")
             data = json.loads(path.read_text())
             moves = data["confirmed_view"]["persisted_overrides"]
             self.assertEqual(moves,[{"original_date":"2026-12-20","target_date":"2026-12-19","type":"dep","new_time":"15:00"}])
