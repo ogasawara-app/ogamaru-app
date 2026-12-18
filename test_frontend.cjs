@@ -696,3 +696,10 @@ assert.equal(run("getDayInfo('2026-12-19').haha.back"),"欠航・運休");
   assert.match(show({...note,oga:null,haha:null}),/詳細/);
   assert.equal(show({...note,oga:{...note.oga,at:'29:61'},haha:null}),'');
 }
+
+run(`getTodayStr=()=> '2026-12-18';state.liveData={schema_version:2,notice_schema:2,persisted_overrides:[
+ {original_date:'2026-12-20',target_date:'2026-12-19',type:'dep',new_time:'15:00',tokyo_arrival:'2026-12-20',tokyo_time:'15:00'}],
+ alerts:[{vessel:'haha',source:'official_pair',target_dates:['2026-12-19'],confirmed_ships:['haha'],direction:'back',old_departure:'14:00',new_departure:'12:00',new_arrival:'14:00',kind:'time_change'}]}`);
+assert.equal(run("getDayInfo('2026-12-19').haha.back"),"12:00 → 14:00");
+assert.equal(run("getJstTimeStr=()=> '14:55';getShipStatus('2026-12-20')"),"航海中（父島 → 東京）");
+assert.equal(run("getJstTimeStr=()=> '15:05';getShipStatus('2026-12-20')"),"東京（竹芝）停泊中");

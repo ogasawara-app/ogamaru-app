@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="98" />
+  <meta name="ogacale-release" content="99" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -1247,7 +1247,9 @@
           const original=(result[direction]||'').split('→')[0].trim();
           const normalized=original.replace(/^(\d):/,'0$1:');
           if(row.is_alert || normalized!==row.departure){
-            result[direction]=row.departure+'発（着時刻未確認）';
+            const times=(state.liveData?.alerts||[]).filter(n=>n.source==='official_pair'&&n.direction===direction&&
+              n.target_dates?.[0]===date&&n.new_departure===row.departure&&hahaTimeMinutes(n.new_arrival)>hahaTimeMinutes(row.departure));
+            result[direction]=times.length===1?row.departure+' → '+times[0].new_arrival:row.departure+'発（着時刻未確認）';
             if(done.some(leg=>leg.direction===direction&&leg.departure===row.departure)){result.status='special';continue;}
             result.liveChanged=true;
             result.changedDirections.push(direction);
@@ -1335,7 +1337,9 @@
         const match = moves.filter(r => r.original_date === v.chichiDep && v.stayDates.includes(r.target_date));
         if (match.length !== 1) return v;
         const date = match[0].target_date;
-        return {...v, chichiDep:date, moved:true, tokyoArr:null, stayDates:v.stayDates.filter(d => d < date)};
+        const arrival=match[0].tokyo_arrival,clock=match[0].tokyo_time;
+        const known=validOperationDate(arrival)&&arrival>date&&arrival<=v.tokyoArr&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(clock);
+        return {...v, chichiDep:date, moved:true, tokyoArr:known?arrival:null, tokyoTime:known?clock:null, stayDates:v.stayDates.filter(d => d < date)};
       });
     }
 
@@ -1447,9 +1451,9 @@
         if (v.chichiDep === dateStr) {
           return nowTime < depT ? `父島停泊中（本日${depT}出港）` : '航海中（父島 → 東京）';
         }
-        if (v.moved && dateStr > v.chichiDep && dateStr <= BASE_VOYAGES.find(b => b.id === v.id).tokyoArr) return '父島出港後（東京着時刻未確認）';
+        if (v.moved && !v.tokyoArr && dateStr > v.chichiDep && dateStr <= BASE_VOYAGES.find(b => b.id === v.id).tokyoArr) return '父島出港後（東京着時刻未確認）';
         if (v.tokyoArr === dateStr) {
-          return nowTime < '15:00' ? '航海中（父島 → 東京）' : '東京（竹芝）停泊中';
+          return nowTime < (v.tokyoTime||'15:00') ? '航海中（父島 → 東京）' : '東京（竹芝）停泊中';
         }
       }
       return dateStr < BASE_VOYAGES[0].tokyoDep || dateStr > BASE_VOYAGES.at(-1).tokyoArr ? '予定ダイヤ未収録' : '東京（竹芝）停泊中';

@@ -1,16 +1,58 @@
 {
   "schema_version": 2,
-  "updated_at": "2026-12-18 11:15 JST",
-  "updated_iso": "2026-12-18T11:15:10.884987+09:00",
+  "updated_at": "2026-12-18 11:37 JST",
+  "updated_iso": "2026-12-18T11:37:39.245234+09:00",
   "notice_schema": 2,
-  "next_warning": false,
-  "alerts": [],
+  "next_warning": true,
+  "alerts": [
+    {
+      "target_dates": [
+        "2026-12-20"
+      ],
+      "published_date": "2026-12-18",
+      "source": "official_info",
+      "url": "https://www.ogasawarakaiun.co.jp/info/?p=13689",
+      "is_alert": true,
+      "matched_keywords": [
+        "変更"
+      ],
+      "notice_state": "current_candidate",
+      "vessel": "unknown",
+      "confirmed_ships": [
+        "oga"
+      ],
+      "notice_id": "7868798d05894b6b0bf0bd1a116856c4ebbc5a8bfc79570d3ea1586a038b9dc7",
+      "kind": "time_change"
+    },
+    {
+      "target_dates": [
+        "2026-12-19",
+        "2026-12-20"
+      ],
+      "published_date": "2026-12-18",
+      "modified_date": "2026-12-18",
+      "source": "official_blog",
+      "url": "http://blog.livedoor.jp/ogasawarakaiun/archives/1083875117.html",
+      "is_alert": true,
+      "matched_keywords": [
+        "変更"
+      ],
+      "notice_state": "current_candidate",
+      "vessel": "oga",
+      "confirmed_ships": [],
+      "notice_id": "c29d56bb7a173c2ba5cb9d7f97e7e0bba14e1b2d49d31c5fe5a5d1845e8501df",
+      "kind": "change"
+    }
+  ],
   "unresolved_notices": [],
   "persisted_overrides": [
     {
-      "target_date": "2026-12-20",
+      "target_date": "2026-12-19",
       "type": "dep",
-      "new_time": "15:00"
+      "new_time": "15:00",
+      "original_date": "2026-12-20",
+      "tokyo_arrival": "2026-12-20",
+      "tokyo_time": "15:00"
     }
   ],
   "cancellations": [],
@@ -18,19 +60,18 @@
   "confirmed_view": {
     "confirmation_schema": 1,
     "pending_ships": [],
-    "confirmed_updated_iso": "2026-12-18T11:15:10.884987+09:00",
-    "oga_confirmed_iso": "2026-12-18T11:15:10.884987+09:00",
-    "haha_confirmed_iso": "2026-12-18T11:15:10.884987+09:00",
+    "confirmed_updated_iso": "2026-12-18T11:37:39.245234+09:00",
+    "oga_confirmed_iso": "2026-12-18T11:37:39.245234+09:00",
+    "haha_confirmed_iso": "2026-12-18T11:37:39.245234+09:00",
     "notice_schema": 2,
-    "next_warning": false,
+    "next_warning": true,
     "alerts": [
       {
         "vessel": "haha",
         "target_dates": [
           "2026-12-19"
         ],
-        "published_date": "2026-12-18",
-        "source": "village",
+        "source": "official_pair",
         "is_alert": true,
         "confirmed_ships": [
           "haha"
@@ -38,6 +79,7 @@
         "direction": "back",
         "old_departure": "14:00",
         "new_departure": "12:00",
+        "new_arrival": "14:00",
         "kind": "time_change"
       }
     ],
@@ -48,7 +90,8 @@
         "type": "dep",
         "new_time": "15:00",
         "original_date": "2026-12-20",
-        "source": "village"
+        "tokyo_arrival": "2026-12-20",
+        "tokyo_time": "15:00"
       }
     ],
     "cancellations": [],
@@ -110,5 +153,5 @@
     "is_alert": "false",
     "status": "通常運航"
   },
-  "fingerprint": "cc2861d3b4f6b39b534d1e315c182163b0f5827f290207645b14a8b0116a0bdd"
+  "fingerprint": "d02f5cb90639096d45328a8f553b99141ce51173fd16dac5256bdd95b9144be7"
 }
