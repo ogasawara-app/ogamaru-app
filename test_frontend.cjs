@@ -10,9 +10,9 @@ vm.runInContext(prefix + `
 `, context);
 const run = context.run;
 assert.equal(run('ogaConfirmed()'), false);
-run(`state.liveData = {schema_version:2, updated_iso:new Date().toISOString(), source_status:{ogamaru_next:'ok',ogamaru_info:'ok',ogamaru_blog_feed:'ogamaru_blog_feed: ok (5 items)',hahajima_status:'ok'},alerts:[],persisted_overrides:[]};state.syncOK=true;`);
+run(`state.liveData = {schema_version:2, updated_iso:new Date().toISOString(), source_status:{ogamaru_next:'ok',ogamaru_info:'ok',hahajima_status:'ok'},alerts:[],persisted_overrides:[]};state.syncOK=true;`);
 assert.equal(run('ogaConfirmed()'), true);
-run('state.liveData.source_status.ogamaru_blog_feed="error"');
+run('state.liveData.source_status.ogamaru_info="error"');
 assert.equal(run('ogaConfirmed()'), false);
 run('state.liveData.updated_iso=new Date(Date.now()-66*60000).toISOString()');
 assert.equal(run('dataFresh()'), false);
@@ -26,7 +26,7 @@ run(`state.liveData.cancellations=[{target_date:'2026-12-01',type:'dep'}]`);
 assert.equal(run(`getDayInfo('2026-12-01').ogamaru.cancelled`),true);
 assert.equal(run(`getDayInfo('2027-05-10').haha.status`),'unknown');
 assert.equal(run(`escapeHtml('<img>')`),'&lt;img&gt;');
-run(`state.syncOK=true;state.liveData.notice_schema=1;state.liveData.source_status.ogamaru_blog_feed='ogamaru_blog_feed: ok (5 items)';state.liveData.alerts=[{target_dates:['9999-12-01']}];state.liveData.unresolved_notices=[{title:'old undated notice'}];state.liveData.cancellations=[];`);
+run(`state.syncOK=true;state.liveData.notice_schema=1;state.liveData.source_status.ogamaru_info='ok';state.liveData.alerts=[{target_dates:['9999-12-01']}];state.liveData.unresolved_notices=[{title:'old undated notice'}];state.liveData.cancellations=[];`);
 assert.equal(run(`ogaNeedsCheck('9999-12-01')`),true);
 assert.equal(run(`ogaNeedsCheck('9999-12-02')`),false);
 assert.equal(run(`ogaNeedsCheck()`),true);
@@ -345,7 +345,6 @@ assert.ok(!refreshSource.includes('manualRefreshBtn'));
 const refreshFixture={updated_iso:'2026-11-30T01:27:00Z',source_status:{},alerts:[]};
 let fetchCount=0;
 const refreshContext=vm.createContext({
-  readBulletin(){},showBulletin(){},
   AbortController,setTimeout,clearTimeout,
   state:{liveData:{updated_iso:'2026-11-30T00:17:00Z'},syncOK:false},SCENARIOS:{},
   refreshCurrentDate(){},getTodayStr(){return '2026-11-30'},ogaNotices(){return []},currentNotices(){return []},nextSummaryWarning(){return false},applyCurrentScenario(){},
@@ -683,22 +682,6 @@ assert.equal(run("getDayInfo('2026-12-20').haha.back"),"12:00 → 14:00");
 run("getTodayStr=()=> '2026-12-19';state.liveData.hahajima_live_rows=[{target_date:'2026-12-19',direction:'back',cancelled:true}]");
 assert.equal(run("getDayInfo('2026-12-19').haha.back"),"欠航・運休");
 
-// A bulletin may precede the confirmed timetable. It must never duplicate it.
-{
-  const note={id:'1234567890',published:Date.parse('2026-12-18T11:20:00+09:00'),
-    oga:{old:'2026-12-20',target:'2026-12-19',at:'15:00'},haha:{target:'2026-12-19',at:'12:00'}};
-  const show=(n,d={},age=60000)=>run("bulletinText("+JSON.stringify(n)+","+JSON.stringify(d)+","+(note.published+age)+",'2026-12-18')");
-  assert.match(show(note),/父島発 15:00.*母島発 12:00/);
-  assert.equal(show(note,{persisted_overrides:[{type:'dep',original_date:note.oga.old}],
-    alerts:[{vessel:'haha',target_dates:[note.haha.target]}]}),'');
-  assert.equal(show(note,{cancellations:[{type:'dep',target_date:note.oga.old}],
-    hahajima_live_rows:[{direction:'back',target_date:note.haha.target,cancelled:true}]}),'');
-  assert.equal(show({...note,id:'../'}),'');
-  assert.equal(show(note,{},49*3600000),'');
-  assert.match(show({...note,oga:null,haha:null}),/詳細/);
-  assert.equal(show({...note,oga:{...note.oga,at:'29:61'},haha:null}),'');
-}
-
 run(`getTodayStr=()=> '2026-12-18';state.liveData={schema_version:2,notice_schema:2,persisted_overrides:[
  {original_date:'2026-12-20',target_date:'2026-12-19',type:'dep',new_time:'15:00',tokyo_arrival:'2026-12-20',tokyo_time:'15:00'}],
  alerts:[{vessel:'haha',source:'official_pair',target_dates:['2026-12-19'],confirmed_ships:['haha'],direction:'back',old_departure:'14:00',new_departure:'12:00',new_arrival:'14:00',kind:'time_change'}]}`);
@@ -714,3 +697,5 @@ const returnDay=run("hahaDepartures(getDayInfo('2026-12-19').haha).map(hahaLegCo
 assert.ok(returnDay[0].includes('7:30') && returnDay[0].includes('text-sky-800') && !returnDay[0].includes('ha-change-time'));
 assert.ok(returnDay[1].includes('母島発 12:00') && returnDay[1].includes('bg-rose-600 text-white rounded ha-change-time'));
 assert.ok(!run("hahaDepartures(getDayInfo('2026-12-20').haha).map(hahaLegCompactHtml).join('')").includes('ha-change-time'));
+
+assert.doesNotMatch(html,/blog\.livedoor\.jp|workers\.dev\/sailing|readBulletin|sailingFlash/);

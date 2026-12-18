@@ -22,7 +22,6 @@ import re
 import sys
 import time
 import unicodedata
-import xml.etree.ElementTree as ET
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -40,9 +39,6 @@ JST = timezone(timedelta(hours=9))
 SOURCES = {
     "ogamaru_info": "https://www.ogasawarakaiun.co.jp/info/",
     "ogamaru_next": "https://www.ogasawarakaiun.co.jp/info/?page_id=9",
-    "ogamaru_blog_feed": "https://blog.livedoor.jp/ogasawarakaiun/atom.xml",
-    "ogamaru_blog_feed_http": "http://blog.livedoor.jp/ogasawarakaiun/atom.xml",
-    "ogamaru_blog": "https://blog.livedoor.jp/ogasawarakaiun/",
     "ogamaru_service": "https://www.ogasawarakaiun.co.jp/service/",
     "hahajima_service": "https://www.ogasawarakaiun.co.jp/service/hahajima.html",
     "hahajima_status": "https://www.islandaccess.metro.tokyo.lg.jp/traffic/hahajima/",
@@ -152,59 +148,6 @@ def parse_ogamaru_info(html: str) -> List[Dict[str, Any]]:
             "matched_keywords": matched,
         })
     return items
-
-
-def parse_ogamaru_blog_atom(xml_text: str) -> Tuple[List[Dict[str, Any]], Optional[str]]:
-    """小笠原種まきブログのAtomフィード(XML)から最新記事を抽出し、エラーがあれば理由も返す。"""
-    items: List[Dict[str, Any]] = []
-    cleaned = xml_text.strip()
-    if not cleaned:
-        return items, "empty_response"
-    if not cleaned.startswith("<"):
-        return items, f"not_xml_starts_with={cleaned[:40]!r}"
-
-    try:
-        root = ET.fromstring(cleaned)
-    except ET.ParseError as e:
-        return items, f"xml_parse_error: {e}"
-
-    ns = {"atom": root.tag.split("}")[0][1:] if root.tag.startswith("{") else "http://www.w3.org/2005/Atom"}
-    entries = root.findall("atom:entry", ns) or root.findall("entry")
-    if not entries:
-        return items, f"no_entry_elements_found (root_tag={root.tag})"
-
-    def find_el(parent, *paths):
-        for p in paths:
-            el = parent.find(p, ns)
-            if el is not None:
-                return el
-        return None
-
-    for entry in entries[:5]:
-        title_el = find_el(entry, "atom:title", "title")
-        link_el = find_el(entry, "atom:link[@rel='alternate']", "atom:link", "link")
-        summary_el = find_el(entry, "atom:summary", "atom:content", "summary")
-
-        title = (title_el.text or "").strip() if title_el is not None else ""
-        if not title:
-            continue
-        url = link_el.attrib.get("href", SOURCES["ogamaru_blog"]) if link_el is not None else SOURCES["ogamaru_blog"]
-        summary_text = BeautifulSoup(" ".join(summary_el.itertext()), "html.parser").get_text(" ", strip=True) if summary_el is not None else ""
-        pub_el = find_el(entry, "atom:published", "atom:issued", "published", "issued")
-        mod_el = find_el(entry, "atom:updated", "atom:modified", "updated", "modified")
-        published = notice_date(pub_el.text) if pub_el is not None else None
-        modified = notice_date(mod_el.text) if mod_el is not None else None
-        is_office_notice = "営業所" in title and "休業" in title and "出港" not in title and "入港" not in title
-        matched = [] if is_office_notice else [kw for kw in ALERT_KEYWORDS if kw in title or kw in summary_text]
-        items.append({
-            "title": title,
-            "url": urljoin(SOURCES["ogamaru_blog"], url),
-            "body": summary_text[:4000], "published_date": published, "modified_date": modified, "source": "official_blog",
-            "posted_iso": notice_clock(pub_el.text if pub_el is not None else None, title, published),
-            "is_alert": len(matched) > 0,
-            "matched_keywords": matched,
-        })
-    return (items, None) if items else (items, "no_valid_entries")
 
 
 def strip_umisora_boilerplate(text: str) -> str:
@@ -419,7 +362,7 @@ def summarize_hahajima(operator_rows, metro, metro_current, previous, now, previ
     return {**primary, "status": "確認不能", "is_alert": "false"}
 
 # Only accept dates, ports and times in the same clause. Do not guess a voyage
-# from a blog headline, a Tokyo time, or a multi-date free-form notice.
+# from a headline, a Tokyo time, or a multi-date free-form notice.
 DATE_RE = r"(?:(\d{4})年\s*)?(\d{1,2})[/月]\s*(\d{1,2})日?(?:\s*[（(][^）)]{1,4}[）)])?"
 TIME_RE = r"(\d{1,2})\s*[:時]\s*(\d{2})分?"
 
@@ -630,7 +573,7 @@ def confirmed_notice(n, ship, now):
 
 
 def matches_early_notice(notice, moves, now):
-    """A dated blog headline can corroborate, but cannot create, a move."""
+    """A dated operator headline can corroborate, but cannot create, a move."""
     title = unicodedata.normalize("NFKC", notice.get("title") or "")
     text = title + "。" + (notice.get("body") or "")
     if notice.get("source") == "official_info" and "ははじま丸" not in title:
@@ -647,7 +590,7 @@ def matches_early_notice(notice, moves, now):
     match = re.search(DATE_RE + r"\s*(?:の)?父島(?:発|出港)に(?:変更|繰り?上げ)", title)
     if not match:
         # Some bulletins only say "early" in the headline and specify the
-        # new sailing in the Atom summary. Require the same day AND clock.
+        # new sailing in the notice. Require the same day AND clock.
         body = unicodedata.normalize("NFKC", notice.get("body") or "")
         found = re.findall(DATE_RE + r"\s*父島発\s*(午前|午後)?(\d{1,2})時(\d{2})分\s*に変更", body)
         if len(found) != 1 or "早発" not in title:
@@ -794,8 +737,7 @@ def confirmed_presentation(data, previous, now):
             facts = extract_schedule_updates(summary, now) + extract_cancellations(summary, now)
             uncertain |= bool(re.search(CHANGE_RE, summary) and not facts)
             uncertain |= bool(re.search(r"未定|可能性|検討|調整中", summary) or watch.PENDING.search(watch.compact(summary)) or watch.has_decision(summary))
-            ready = (status.get("ogamaru_next") == "ok" and status.get("ogamaru_info") == "ok"
-                     and bool(re.fullmatch(r"ogamaru_blog_feed(?:_http)?: ok \(\d+ items\)", status.get("ogamaru_blog_feed", ""))))
+            ready = status.get("ogamaru_next") == "ok" and status.get("ogamaru_info") == "ok"
         else:
             h = data.get("hahajima_status") or {}
             rows = data.get("hahajima_live_rows") or []
@@ -834,7 +776,7 @@ def confirmed_presentation(data, previous, now):
                     and matches_early_notice(n, view["persisted_overrides"], now)):
                 continue  # The moved sailing already supplies the dated, precise line.
             if ship in notice_vessels(n) and n not in view["alerts"]: view["alerts"].append(n)
-        keys = ("ogamaru_next", "ogamaru_info", "ogamaru_blog_feed") if ship == "oga" else ("hahajima_operator", "hahajima_status")
+        keys = ("ogamaru_next", "ogamaru_info") if ship == "oga" else ("hahajima_operator", "hahajima_status")
         for key in keys: view["source_status"][key] = (selected.get("source_status") or {}).get(key, "unconfirmed")
         view[ship + "_confirmed_iso"] = data.get("updated_iso") if accepted[ship] else prior.get(ship + "_confirmed_iso")
     # A confirmed cancellation remains actionable even while another change is pending.
@@ -940,7 +882,7 @@ def public_snapshot(data, now):
     if isinstance(data.get("confirmed_view"),dict):
         result["confirmed_view"] = public_snapshot(data["confirmed_view"],now)
     if "source_status" in data:
-        result["source_status"] = {k: v if v in ("ok","parse_uncertain","stale_or_uncertain","unconfirmed") or re.fullmatch(r"ogamaru_blog_feed(?:_http)?: ok \(\d+ items\)",str(v)) else "error" for k,v in data["source_status"].items()}
+        result["source_status"] = {k: v if v in ("ok","parse_uncertain","stale_or_uncertain","unconfirmed") else "error" for k,v in data["source_status"].items() if k in SOURCES}
     if "hahajima_live_rows" in data:
         result["hahajima_live_rows"] = []
         for r in data["hahajima_live_rows"]:
@@ -1119,9 +1061,7 @@ def main() -> int:
             except (OSError, HTTPException, ValueError, LookupError):
                 probe = ""
             valid = valid_next(probe)
-            if not valid or (reason != "bulletin" and state.get("digest") == watch.digest(probe)):
-                if reason == "bulletin":
-                    state["bulletin_checked"] = state.get("bulletin")
+            if not valid or state.get("digest") == watch.digest(probe):
                 state_path.write_text(json.dumps(state))
                 print("Notice check:", "unchanged" if valid else "unavailable")
                 return 0
@@ -1167,27 +1107,6 @@ def main() -> int:
     haha_status = summarize_hahajima(operator_rows,haha_status,metro_current,previous_haha,now_jst,
                                       (prev_data.get("confirmed_view") or prev_data).get("hahajima_live_rows", []))
 
-    blog_items: List[Dict[str, Any]] = []
-    blog_debug = ""
-    for feed_key in ("ogamaru_blog_feed", "ogamaru_blog_feed_http"):
-        try:
-            atom_xml = fetch_html(SOURCES[feed_key], attempts=1)
-            parsed_items, parse_err = parse_ogamaru_blog_atom(atom_xml)
-            if parse_err:
-                blog_debug = f"{feed_key}: {parse_err}"
-                print(f"[WARN] 公式ブログAtom解析警告 ({blog_debug})", file=sys.stderr)
-            else:
-                blog_items = parsed_items
-                blog_debug = f"{feed_key}: ok ({len(blog_items)} items)"
-                break
-        except Exception as e:
-            blog_debug = f"{feed_key}: fetch_error={e}"
-            print(f"[WARN] 公式ブログフィード取得失敗 ({blog_debug})", file=sys.stderr)
-            if isinstance(e, HTTPError) and (e.code == 429 or (e.headers and e.headers.get("Retry-After"))):
-                break
-    source_status["ogamaru_blog_feed"] = blog_debug
-
-    info_items += blog_items
     alerts, unresolved, _ = classify_notices(info_items, now_jst)
     updates = extract_schedule_updates(next_summary, now_jst) if source_status["ogamaru_next"] == "ok" else []
     if watch.PENDING.search(watch.compact(next_summary)) or watch.has_decision(next_summary):
@@ -1249,7 +1168,7 @@ def main() -> int:
     temp_path = out_path.with_suffix(out_path.suffix + ".tmp")
     temp_path.write_text(json.dumps(new_data, ensure_ascii=False, indent=2), encoding="utf-8")
     temp_path.replace(out_path)
-    print(f"[INFO] {out_path} を保存しました (changed={changed}, alerts={len(alerts)}, blog={len(blog_items)}, haha={new_data['hahajima_status']['status']})")
+    print(f"[INFO] {out_path} を保存しました (changed={changed}, alerts={len(alerts)}, haha={new_data['hahajima_status']['status']})")
 
     if changed and (alerts or prev_fingerprint is not None):
         msg = build_notification_text(new_data)

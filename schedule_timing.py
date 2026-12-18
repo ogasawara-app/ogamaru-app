@@ -1,14 +1,12 @@
 """Four daily fetch slots and one conditional morning retry."""
 import json
 import os
-import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 JST = timezone(timedelta(hours=9))
 UPDATE_HOURS = (6, 10, 14, 18)
 RETRY_HOUR = 8
-BLOG_OK = re.compile(r"ogamaru_blog_feed(?:_http)?: ok \([1-9]\d* items\)")
 
 
 def timestamp(value):
@@ -37,8 +35,6 @@ def acquisition_errors(data, today, check_haha=True):
                        ("ogamaru_info", "おが丸の公式お知らせ")]:
         if sources.get(key) != "ok":
             errors[key] = label + "の取得または解析ができません。"
-    if not BLOG_OK.fullmatch(str(sources.get("ogamaru_blog_feed", ""))):
-        errors["blog"] = "公式ブログの取得または解析ができません。"
     is_rest = (h.get("status") == "運航なし" and sources.get("hahajima_status") == "ok"
                and h.get("target_date") == today)
     if check_haha and not is_rest:

@@ -494,7 +494,7 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       await page.locator('#homeTodayReset').click();
       assert.equal(await page.locator('#nextDate').textContent(),oldCenter);
       await page.evaluate(()=>{
-        state.liveData={schema_version:2,notice_schema:1,updated_iso:new Date().toISOString(),source_status:{ogamaru_next:'ok',ogamaru_info:'ok',ogamaru_blog_feed:'ogamaru_blog_feed: ok (5 items)',hahajima_operator:'ok'},alerts:[],persisted_overrides:[{target_date:'2026-12-01',type:'dep',new_time:'13:00'}],hahajima_status:{target_date:'2026-12-01',status:'通常運航',is_alert:'false'}};
+        state.liveData={schema_version:2,notice_schema:1,updated_iso:new Date().toISOString(),source_status:{ogamaru_next:'ok',ogamaru_info:'ok',hahajima_operator:'ok'},alerts:[],persisted_overrides:[{target_date:'2026-12-01',type:'dep',new_time:'13:00'}],hahajima_status:{target_date:'2026-12-01',status:'通常運航',is_alert:'false'}};
         state.syncOK=true;renderHome();
       });
       assert.equal(await page.locator('#portTime').innerText(),'13:00');

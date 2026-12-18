@@ -47,7 +47,7 @@ async function main(){
   const oldTime=new Date(Date.now()-120*60000).toISOString();
   const newTime=new Date().toISOString();
   const view={confirmation_schema:1,pending_ships:['oga','haha'],confirmed_updated_iso:oldTime,oga_confirmed_iso:oldTime,haha_confirmed_iso:oldTime,
-    source_status:{ogamaru_next:'ok',ogamaru_info:'ok',ogamaru_blog_feed:'ogamaru_blog_feed: ok (2 items)',hahajima_operator:'ok'},
+    source_status:{ogamaru_next:'ok',ogamaru_info:'ok',hahajima_operator:'ok'},
     next_summary:'',alerts:[],unresolved_notices:[],parsed_override:null,persisted_overrides:[{target_date:'2026-12-11',type:'arr',new_time:'14:30'}],cancellations:[],
     hahajima_status:{target_date:'2026-12-09',status:'父島発 11:00（変更情報あり）',is_alert:'true'},
     hahajima_live_rows:[{target_date:'2026-12-09',direction:'out',departure:'11:00',is_alert:true,cancelled:false}]};

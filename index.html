@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="103" />
+  <meta name="ogacale-release" content="104" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -437,7 +437,6 @@
     </div>
   </header>
 
-  <a id="sailingFlash" hidden aria-live="polite" target="_blank" rel="noopener noreferrer" class="shrink-0 text-center text-xs font-bold bg-amber-100 text-amber-900 px-3 py-2"></a>
 
   <!-- Main Content -->
   <main id="mainScroll" class="flex-1 min-h-0 max-w-2xl w-full mx-auto px-4 pt-3.5 pb-4 overflow-y-auto">
@@ -1292,8 +1291,7 @@
       return result;
     }
     function ogaConfirmed() {
-      return sourceOK('ogamaru_next') && sourceOK('ogamaru_info') &&
-        /^ogamaru_blog_feed(?:_http)?: ok \(\d+ items\)$/.test(state.liveData.source_status?.ogamaru_blog_feed || '');
+      return sourceOK('ogamaru_next') && sourceOK('ogamaru_info');
     }
     function currentNotices(data = state.liveData) {
       if (![1,2].includes(data?.notice_schema)) return [];
@@ -2541,56 +2539,6 @@
       checkAppRelease(true);
     }
 
-    // The relay carries no page body or user ID. Keep it separate from the
-    // confirmed snapshot so an alert cannot silently replace a cancellation.
-    let flashNotice=null, flashBusy=false, flashReadAt=0;
-    function bulletinText(n,data,now=Date.now(),today=getTodayStr()){
-      if(!n || typeof n.id!=='string'||!/^\d{8,12}$/.test(n.id)||!Number.isSafeInteger(n.published)||
-          n.published>now+60000||now-n.published>48*3600000)return '';
-      const summary=[];
-      const valid=x=>validOperationDate(x?.target)&&x.target>=today&&
-        /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(x.at)&&Date.parse(x.target+'T'+x.at+':00+09:00')>now&&
-        Date.parse(x.target+'T00:00:00+09:00')-n.published<=7*86400000;
-      const a=n.oga,b=n.haha;
-      const label=x=>Number(x.target.slice(5,7))+'/'+Number(x.target.slice(8,10));
-      if(valid(a)&&validOperationDate(a.old)&&Date.parse(a.old)-Date.parse(a.target)===86400000&&
-          BASE_VOYAGES.some(v=>v.chichiDep===a.old&&v.stayDates.includes(a.target))&&
-          !data?.persisted_overrides?.some(x=>x.type==='dep'&&(x.original_date===a.old||x.target_date===a.target))&&
-          !data?.cancellations?.some(x=>x.type==='dep'&&[a.target,a.old].includes(x.target_date))&&
-          !(Date.parse(data?.oga_confirmed_iso)>=n.published&&data?.next_warning))
-        summary.push(label(a)+' おが丸 父島発 '+a.at);
-      if(valid(b)&&!data?.hahajima_live_rows?.some(x=>x.direction==='back'&&x.target_date===b.target)&&
-          !data?.alerts?.some(x=>noticeShip(x)!=='oga'&&x.target_dates?.includes(b.target)))
-        summary.push(label(b)+' はは丸 母島発 '+b.at);
-      if(summary.length)return '速報　'+summary.join(' ／ ')+'（ダイヤ反映前）';
-      if(!a&&!b && now-n.published<6*3600000 && !(Date.parse(data?.confirmed_updated_iso)>=n.published))
-        return '速報　運航のお知らせがあります。詳細を確認';
-      return '';
-    }
-    function showBulletin(){
-      const el=document.getElementById?.('sailingFlash');
-      if(!el)return;
-      const text=bulletinText(flashNotice,state.liveData);
-      if(el.textContent!==text)el.textContent=text;
-      el.hidden=!text;
-      if(text)el.href='http://blog.livedoor.jp/ogasawarakaiun/archives/'+flashNotice.id+'.html';
-      else el.removeAttribute('href');
-    }
-    async function readBulletin(){
-      if(typeof location==='undefined'||location.hostname!=='ogasawara-app.github.io'||document.hidden||
-        navigator.onLine===false||flashBusy||Date.now()-flashReadAt<15000)return;
-      flashBusy=true;
-      flashReadAt=Date.now();
-      try{
-        const res=await fetch('https://ogacale-analytics.ogasawara-app.workers.dev/sailing',{
-          credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(6000)});
-        if(res.ok){
-          const result=await res.json();
-          if(result.notice===null || result.notice?.published>=(flashNotice?.published||0))flashNotice=result.notice;
-        }
-      }catch{}finally{flashBusy=false;showBulletin();}
-    }
-
     // 5. Event Listeners & Init
     // =========================================================================
     window.addEventListener('appinstalled', ()=>{
@@ -2676,7 +2624,6 @@
 
     let scheduleSyncPromise=null;
     function syncScheduleData() {
-      void readBulletin();
       if(!scheduleSyncPromise) scheduleSyncPromise=fetchScheduleData().finally(()=>{scheduleSyncPromise=null;});
       return scheduleSyncPromise;
     }
@@ -2688,7 +2635,6 @@
         if (state.liveData && Date.parse(data.updated_iso) < Date.parse(state.liveData.updated_iso)) throw new Error('older_data');
         const presentation = data.confirmed_view;
         state.liveData = presentation ? {...data, ...presentation} : data;
-        showBulletin();
         state.syncOK = online;
         data = state.liveData;
         const ov = data.schema_version === 2 && data.parsed_override?.target_date >= getTodayStr() ? data.parsed_override : null;
@@ -2798,7 +2744,6 @@
     }
     setTimeout(refreshOnMinute,60000-Date.now()%60000);
     setInterval(syncScheduleData, 2 * 60 * 1000);
-    setInterval(()=>{if(!document.hidden){showBulletin();void readBulletin();}},30000);
     initAppViewport();
 
     window.addEventListener('offline',renderUpdateTimestamp);

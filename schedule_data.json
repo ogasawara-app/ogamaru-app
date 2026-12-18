@@ -23,25 +23,6 @@
       ],
       "notice_id": "7868798d05894b6b0bf0bd1a116856c4ebbc5a8bfc79570d3ea1586a038b9dc7",
       "kind": "time_change"
-    },
-    {
-      "target_dates": [
-        "2026-12-19",
-        "2026-12-20"
-      ],
-      "published_date": "2026-12-18",
-      "modified_date": "2026-12-18",
-      "source": "official_blog",
-      "url": "http://blog.livedoor.jp/ogasawarakaiun/archives/1083875117.html",
-      "is_alert": true,
-      "matched_keywords": [
-        "変更"
-      ],
-      "notice_state": "current_candidate",
-      "vessel": "oga",
-      "confirmed_ships": [],
-      "notice_id": "c29d56bb7a173c2ba5cb9d7f97e7e0bba14e1b2d49d31c5fe5a5d1845e8501df",
-      "kind": "change"
     }
   ],
   "unresolved_notices": [],
@@ -99,7 +80,6 @@
     "source_status": {
       "ogamaru_next": "ok",
       "ogamaru_info": "ok",
-      "ogamaru_blog_feed": "ogamaru_blog_feed_http: ok (5 items)",
       "hahajima_operator": "ok",
       "hahajima_status": "ok"
     },
@@ -129,8 +109,7 @@
     "ogamaru_next": "ok",
     "ogamaru_info": "ok",
     "hahajima_status": "ok",
-    "hahajima_operator": "ok",
-    "ogamaru_blog_feed": "ogamaru_blog_feed_http: ok (5 items)"
+    "hahajima_operator": "ok"
   },
   "hahajima_live_rows": [
     {
@@ -153,5 +132,5 @@
     "is_alert": "false",
     "status": "通常運航"
   },
-  "fingerprint": "d02f5cb90639096d45328a8f553b99141ce51173fd16dac5256bdd95b9144be7"
+  "fingerprint": "7199fba0f5a04d25e9744f9f24343e6a4aa63f9de76d30b5c65d2d904bc2a977"
 }
