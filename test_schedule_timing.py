@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from schedule_timing import JST, latest_slot, update_needed
+from schedule_timing import JST, latest_slot, update_needed, daytime
 
 
 class ScheduleTimingTests(unittest.TestCase):
@@ -15,12 +15,23 @@ class ScheduleTimingTests(unittest.TestCase):
         snapshot = {'updated_iso': '2026-12-13T18:07:00+09:00'}
         fetched = []
         for hour in range(24):
-            for minute in (7, 27, 47):
+            for minute in (7, 22, 37, 52):
                 check = now.replace(hour=hour, minute=minute)
                 if update_needed(snapshot, check):
                     fetched.append((hour, minute))
                     snapshot['updated_iso'] = check.isoformat()
-        self.assertEqual(fetched, [(6, 7), (10, 7), (14, 7), (18, 7)])
+        self.assertEqual(fetched, [(6, 7), (11, 22), (14, 7), (18, 7)])
+
+    def test_daytime_gates_are_validated_and_shared(self):
+        for bad in ([0, 0], [600], "secret", [600, 860], [570, 930], [None, 810], [600, 840.0]):
+            self.assertEqual(daytime({"check_minutes": bad}), (675, 840))
+        now = datetime(2026, 12, 14, 10, 45, tzinfo=JST)
+        data = {"check_minutes":[645,900], "updated_iso":"2026-12-14T06:07:00+09:00"}
+        self.assertFalse(update_needed(data, now-timedelta(seconds=1)))
+        self.assertTrue(update_needed(data, now.astimezone(timezone.utc)))
+        data['updated_iso']=now.isoformat()
+        self.assertFalse(update_needed(data, now.replace(hour=14)))
+        self.assertTrue(update_needed(data, now.replace(hour=15, minute=0)))
 
     def test_backup_runs_when_primary_is_missing_and_late_primary_skips(self):
         snapshot = {'updated_iso': '2026-12-14T10:07:00+09:00'}

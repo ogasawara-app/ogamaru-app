@@ -7,7 +7,8 @@ import unicodedata
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from schedule_timing import JST, UPDATE_HOURS, update_needed, timestamp, waiting_for_retry
+from schedule_timing import (AFTERNOON, JST, MORNING, daytime, gates, timestamp,
+                             update_needed, waiting_for_retry)
 
 DAY_START, DAY_END = 6, 21
 PENDING = re.compile(
@@ -106,8 +107,8 @@ def near_departure(snapshot, now):
 # scheduler wake after publication (JST minutes). No dates or article text.
 SEED = {487:1, 607:1, 637:1, 667:3, 682:1, 712:3, 727:2, 772:1, 847:1, 1057:1}
 # Mirror the existing :07/:22/:37/:52 runner; no new wake-ups.
-REGULAR = tuple(h*60+7 for h in UPDATE_HOURS)
-WAKES = range(REGULAR[0], REGULAR[-1], 15)
+WAKES = range(367, 1087, 15)
+MIN_GAIN = 5  # minutes saved per announcement, not per day
 
 
 def distribution(state):
@@ -119,76 +120,93 @@ def distribution(state):
     return [SEED.get(t, 0) for t in WAKES]
 
 
-def best_slot(state):
-    """Choose just one probe to minimize waiting until the next regular read."""
-    bins = list(zip(WAKES, distribution(state)))
-    def savings(t):
-        prior = max(r for r in REGULAR if r < t)
-        after = min(r for r in REGULAR if r > t)
-        return (after-t) * sum(weight for at,weight in bins if prior < at <= t)
-    # Keep probes well apart from regular checks, even when runs start late.
-    candidates = [t for t in WAKES if all(abs(t-r) >= 45 for r in REGULAR)]
-    return max(candidates, key=lambda t:(savings(t), -abs(t-727)))
+def best_probe(bins, slots):
+    """A light check has value only for reports not covered by a regular read."""
+    def saved(t):
+        before = max(r for r in slots if r < t)
+        after = min(r for r in slots if r > t)
+        return (after-t) * sum(n for at,n in bins if before < at <= t)
+    candidates = [t for t in WAKES if all(abs(t-r) >= 45 for r in slots)]
+    return max((saved(t), t) for t in candidates)
 
 
-def record_check(state, now, reason):
+def choose_daytime(state, snapshot):
+    """Compare the two movable regular checks, with and without a departure probe."""
+    current = daytime(snapshot)
+    bins = [(t,n) for t,n in zip(WAKES, distribution(state)) if n]
+    total = sum(n for _,n in bins)
+    def cost(pair):
+        slots = (367, pair[0]+7, pair[1]+7, 1087)
+        wait = sum(n * (next(r for r in slots if r >= t)-t) for t,n in bins)
+        gain, _ = best_probe(bins, slots)
+        # Equal weight for the regular and pre-departure timetables.
+        return 2*wait - (gain if gain >= MIN_GAIN*total else 0)
+    choices = [(a,b) for a in MORNING for b in AFTERNOON if b-a <= 330]
+    score, _, pair = min((cost((a,b)), abs(a-current[0])+abs(b-current[1]), (a,b))
+                         for a,b in choices)
+    return pair if cost(current)-score >= 2*MIN_GAIN*total else current
+
+
+def daily_minutes(snapshot, state, now):
+    # Pin the new pair in the first full snapshot of the operating day. The
+    # same pair survives cache eviction and cannot move again mid-day.
+    updated = timestamp(snapshot.get("updated_iso"))
+    start = now.replace(hour=6, minute=0, second=0, microsecond=0)
+    if now >= start and (not updated or updated < start) and state.get("timing"):
+        return list(choose_daytime(state, snapshot))
+    return list(daytime(snapshot))
+
+
+def record_check(state, now, reason, minutes):
     state["checked"] = now.isoformat()
     day = now.date().isoformat()
-    if state.get("slot_day") != day:
-        # Apply any newly learned shift tomorrow, never probe both slots today.
+    if state.get("slot_day") != day and now.hour >= 6:
         state["slot_day"] = day
-        state["slot"] = str(best_slot(state))
-    if reason == "probe":
-        if state.get("probe_day") == day:
-            state["limit_day"] = day
+        bins = [(t,n) for t,n in zip(WAKES, distribution(state)) if n]
+        slots = tuple(m+7 for m in gates({"check_minutes":minutes}))
+        gain, slot = best_probe(bins, slots)
+        state["slot"] = str(slot) if gain >= MIN_GAIN*sum(n for _,n in bins) else None
+    if reason != "regular":
         state["probe_day"] = day
 
 
 def plan(snapshot, state, now):
     if update_needed(snapshot, now):
         return "regular"
-    # Do not consume or reset the single 8 o'clock retry, or issue an early alarm.
-    if waiting_for_retry(snapshot, now):
+    day = now.date().isoformat()
+    if waiting_for_retry(snapshot, now) or state.get("probe_day") == day:
         return None
     updated = timestamp(snapshot.get("updated_iso"))
     checked = timestamp(state.get("checked"))
     last = max(updated, checked) if checked and checked <= now else updated
+    # Reserve the one discretionary read for a known decision. A regular
+    # acquisition after the deadline covers the decision without another read.
     decision = timestamp(state.get("decision"))
     if decision and last < decision <= now:
         return "decision"
-    # Ordinary discretionary reads have a shared daily budget, including
-    # pending follow-ups. An explicit deadline takes priority.
-    day = now.date().isoformat()
-    if state.get("limit_day") == day or now-last < timedelta(minutes=30):
+    if decision and decision.date() == now.date() and now < decision:
         return None
-    if decision and decision <= now < decision + timedelta(hours=2):
-        return "probe" if last < decision+timedelta(hours=1) <= now else None
-    if not DAY_START <= now.hour < DAY_END:
+    if not DAY_START <= now.hour < DAY_END or now-last < timedelta(minutes=30):
+        return None
+    minute = now.hour*60 + now.minute
+    if min(abs(minute-(m+7)) for m in gates(snapshot)) < 30:
         return None
     pending = timestamp(state.get("pending"))
     if pending and now < pending and not decision:
-        # One follow-up after an hour. Never keep polling an unchanged hint.
         follow = pending - timedelta(hours=23)
         if last < follow <= now < follow+timedelta(hours=1):
             return "probe"
-    if not near_departure(snapshot, now):
-        return None
-    minute = now.hour*60 + now.minute
     slot = state.get("slot") if state.get("slot_day") == day else None
-    scheduled = int(slot) if slot and re.fullmatch(r"[0-9]{3,4}", slot) else None
-    slots = [(scheduled if scheduled in WAKES else best_slot(state))-7]
-    extra = timestamp(state.get("extra_until"))
-    if extra and now < extra and extra-timedelta(days=30) <= now:
-        slots.append(extra.hour*60+extra.minute)
-    for slot in slots:
-        if 0 <= minute-slot < 60 and last < now.replace(hour=slot//60,minute=slot%60,second=0,microsecond=0):
-            if min(abs(minute-r) for r in REGULAR) >= 30:
-                return "probe"
+    if not slot or not re.fullmatch(r"[0-9]{3,4}", slot) or int(slot) not in WAKES:
+        return None
+    target = now.replace(hour=0,minute=0,second=0,microsecond=0) + timedelta(minutes=int(slot)-7)
+    if last < target <= now < target+timedelta(hours=1) and near_departure(snapshot, now):
+        return "probe"
     return None
 
 
 def learn_delay(state, now, notices, dates):
-    """Count each new confirmed incident once. Only late detection adds a slot."""
+    """Count each new confirmed incident once. Never add checks for late detection."""
     times = []
     for n in notices:
         if not dates.intersection(n.get("target_dates") or []):
@@ -217,10 +235,6 @@ def learn_delay(state, now, notices, dates):
         counts = [n//2 for n in counts]
     counts[WAKES.index(wake)] += 1
     state["timing"] = bytes(counts).hex()
-    if (now-published >= timedelta(hours=1) and abs(wake-best_slot(state))>=45
-            and all(abs(wake-r)>=45 for r in REGULAR)):
-        at = published.replace(hour=wake//60, minute=wake%60-7, second=0, microsecond=0)
-        state["extra_until"] = (at + timedelta(days=31)).isoformat()
 
 
 def observe(state, now, summary, notices, confirmed_change=False):
@@ -246,7 +260,7 @@ def read_state(path):
     try:
         data = json.loads(path.read_text())
         if isinstance(data, dict) and all(isinstance(v, (str, type(None))) for v in data.values()):
-            for key in ("forecast", "overview_forecast", "bulletin", "bulletin_checked"):
+            for key in ("forecast", "overview_forecast", "bulletin", "bulletin_checked", "extra_until", "limit_day"):
                 data.pop(key,None)
             return data
     except (OSError, ValueError):
