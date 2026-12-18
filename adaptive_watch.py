@@ -11,7 +11,6 @@ from urllib.request import Request, urlopen
 
 from schedule_timing import JST, UPDATE_HOURS, update_needed, timestamp, waiting_for_retry
 
-JMA = "https://www.jma.go.jp/bosai/forecast/data/"
 DAY_START, DAY_END = 6, 21
 PENDING = re.compile(
     r"未定|検討中|調整中|決まり次第|協議中|見合わせ|判断予定|判断しま|判断いた|判断する|可否を|変更.{0,10}(?:可能性|場合|おそれ)"
@@ -105,58 +104,46 @@ def near_departure(snapshot, now):
     return bool(days & planned)
 
 
-def fresh(report, now):
-    issued = timestamp(report.get("reportDatetime"))
-    return issued and -timedelta(minutes=5) <= now - issued <= timedelta(hours=18)
+# Aggregate distribution for 15 timed notices. Keys are the first possible
+# scheduler wake after publication (JST minutes). No dates or article text.
+SEED = {487:1, 607:1, 637:1, 667:3, 682:1, 712:3, 727:2, 772:1, 847:1, 1057:1}
+# Mirror the existing :07/:22/:37/:52 runner; no new wake-ups.
+REGULAR = tuple(h*60+7 for h in UPDATE_HOURS)
+WAKES = range(REGULAR[0], REGULAR[-1], 15)
 
 
-def rough_seas(reports, now):
-    """Use only the Izu and Ogasawara island forecasts, never change a sailing."""
-    seen = False
-    for report in reports:
-        if not fresh(report, now):
-            continue
-        for series in report["timeSeries"]:
-            for area in series["areas"]:
-                if area["area"]["code"] not in ("130020", "130030", "130040"):
-                    continue
-                for i, date in enumerate(series["timeDefines"]):
-                    start = timestamp(date)
-                    if not start or not 0 <= (start.astimezone(JST).date() - now.date()).days <= 2:
-                        continue
-                    for key in ("waves", "winds", "weathers"):
-                        entries = area.get(key, [])
-                        if i >= len(entries):
-                            continue
-                        value = compact(entries[i])
-                        if re.search(r"台風|非常に強|猛烈|暴風|大しけ", value):
-                            return True
-                        if key == "waves":
-                            heights = re.findall(r"([0-9]+(?:\.[0-9]+)?)メートル", value)
-                            seen |= bool(heights)
-                            if any(float(h) >= 4 for h in heights):
-                                return True
-    return False if seen else None
+def distribution(state):
+    counts = state.get("timing") or ""
+    if isinstance(counts, str) and len(counts) == 2*len(WAKES) and re.fullmatch(r"[0-9a-f]+", counts):
+        values = list(bytes.fromhex(counts))
+        if 0 < sum(values) <= 32:
+            return values
+    return [SEED.get(t, 0) for t in WAKES]
 
 
-def typhoon(report, now):
-    if not fresh(report, now):
-        return None
-    return any("台風" in line and re.search(r"小笠原|伊豆諸島|関東の南|日本の南|東京地方", line)
-               for line in re.split(r"[。\n]", report["text"]))
+def best_slot(state):
+    """Choose just one probe to minimize waiting until the next regular read."""
+    bins = list(zip(WAKES, distribution(state)))
+    def savings(t):
+        prior = max(r for r in REGULAR if r < t)
+        after = min(r for r in REGULAR if r > t)
+        return (after-t) * sum(weight for at,weight in bins if prior < at <= t)
+    # Keep probes well apart from regular checks, even when runs start late.
+    candidates = [t for t in WAKES if all(abs(t-r) >= 45 for r in REGULAR)]
+    return max(candidates, key=lambda t:(savings(t), -abs(t-727)))
 
 
-def weather(state, now, agent):
-    for kind, parse in (("forecast", rough_seas), ("overview_forecast", typhoon)):
-        try:
-            req = Request(JMA + kind + "/130000.json", headers={"User-Agent": agent})
-            with urlopen(req, timeout=6) as resp:
-                signal = parse(json.loads(resp.read(500000)), now)
-            if signal is not None:
-                state[kind] = (now + timedelta(hours=12)).isoformat() if signal else None
-        except (OSError, HTTPException, ValueError, TypeError, KeyError, AttributeError, OverflowError):
-            # Keep previous signal up to its expiry. Weather is not a ferry source.
-            print(f"JMA {kind} unavailable; use other triggers")
+def record_check(state, now, reason):
+    state["checked"] = now.isoformat()
+    day = now.date().isoformat()
+    if state.get("slot_day") != day:
+        # Apply any newly learned shift tomorrow, never probe both slots today.
+        state["slot_day"] = day
+        state["slot"] = str(best_slot(state))
+    if reason == "probe":
+        if state.get("probe_day") == day:
+            state["limit_day"] = day
+        state["probe_day"] = day
 
 
 def plan(snapshot, state, now):
@@ -174,71 +161,71 @@ def plan(snapshot, state, now):
     decision = timestamp(state.get("decision"))
     if decision and last < decision <= now:
         return "decision"
-    def active(key):
-        end = timestamp(state.get(key))
-        return end is not None and now < end
-    # The regular slots and the explicit decision above always take priority.
-    # Only a short follow-up window deserves half-hourly polling.
-    follow = decision and decision <= now < decision + timedelta(hours=2)
-    minute = now.hour * 60 + now.minute
-    if follow:
-        interval = 30
-    elif not DAY_START <= now.hour < DAY_END:
+    # Ordinary discretionary reads have a shared daily budget, including
+    # pending follow-ups. A bulletin or an explicit deadline takes priority.
+    day = now.date().isoformat()
+    if state.get("limit_day") == day or now-last < timedelta(minutes=30):
         return None
-    elif active("pending") and (not decision or decision <= now):
-        interval = 60
-    else:
-        # Most timed notices cluster near noon. Save the morning check for
-        # bad weather, when even a same-day cancellation is possible.
-        if active("forecast") or active("overview_forecast"):
-            slots = [h * 60 for h in (8, 11, 12, 13)]
-        elif near_departure(snapshot, now):
-            slots = [12 * 60]
-        else:
-            slots = []
-        extra = timestamp(state.get("extra_until"))
-        if extra and now < extra:
-            slots.append(extra.hour * 60 + extra.minute)
-        # Permit scheduler jitter, but do not chase expired or duplicate slots.
-        due = max((t for t in slots if 0 <= minute - t < 60), default=None)
-        if due is None:
-            return None
-        slot = now.replace(hour=due // 60, minute=due % 60, second=0, microsecond=0)
-        if last < slot and now - last >= timedelta(minutes=30):
+    if decision and decision <= now < decision + timedelta(hours=2):
+        return "probe" if last < decision+timedelta(hours=1) <= now else None
+    if not DAY_START <= now.hour < DAY_END:
+        return None
+    pending = timestamp(state.get("pending"))
+    if pending and now < pending and not decision:
+        # One follow-up after an hour. Never keep polling an unchanged hint.
+        follow = pending - timedelta(hours=23)
+        if last < follow <= now < follow+timedelta(hours=1):
             return "probe"
+    if not near_departure(snapshot, now):
         return None
-    slot = now.replace(minute=now.minute - now.minute % interval, second=0, microsecond=0)
-    if last < slot and now - last >= timedelta(minutes=interval * .75):
-        return "probe"
+    minute = now.hour*60 + now.minute
+    slot = state.get("slot") if state.get("slot_day") == day else None
+    scheduled = int(slot) if slot and re.fullmatch(r"[0-9]{3,4}", slot) else None
+    slots = [(scheduled if scheduled in WAKES else best_slot(state))-7]
+    extra = timestamp(state.get("extra_until"))
+    if extra and now < extra and extra-timedelta(days=30) <= now:
+        slots.append(extra.hour*60+extra.minute)
+    for slot in slots:
+        if 0 <= minute-slot < 60 and last < now.replace(hour=slot//60,minute=slot%60,second=0,microsecond=0):
+            if min(abs(minute-r) for r in REGULAR) >= 30:
+                return "probe"
     return None
 
 
 def learn_delay(state, now, notices, dates):
-    """One temporary daily slot, based only on a newly observed, dated change."""
+    """Count each new confirmed incident once. Only late detection adds a slot."""
     times = []
     for n in notices:
         if not dates.intersection(n.get("target_dates") or []):
             continue
         text = compact((n.get("title") or "") + "。" + (n.get("body") or ""))
-        if (not re.search(r"おがさわら丸|おが丸", text)
+        if (not re.search(r"おがさわら丸|おが丸|ははじま丸|はは丸|父島発|母島発|父島\d{1,2}:\d{2}発", text)
                 or not re.search(r"欠航|運休|早発|延発|変更|繰り?上げ|繰り?下げ|遅延", text)
-                or PENDING.search(text)):
+                or PENDING.search(text) or re.search(r"発表予定|変更(?:は)?(?:なし|ありません)", text)):
             continue
         posted = timestamp(n.get("posted_iso"))
-        if posted:
+        if posted and timedelta(0) <= now-posted < timedelta(hours=24):
             times.append(posted.astimezone(JST))
     if not times:
         return
     published = max(times)  # conservative if multiple sources disagree
-    lag = now - published
-    if not timedelta(hours=1) <= lag < timedelta(hours=24):
+    # A single notice may change both ships and later appear on another page.
+    if published <= (timestamp(state.get("learned")) or now-timedelta(days=1)):
         return
-    if DAY_START <= published.hour < DAY_END:
-        # Round up to the next 15-minute bucket. The runner wakes at :07/:22/...
-        at = published.replace(second=0, microsecond=0)
-        at += timedelta(minutes=(-at.minute) % 15)
-        if at.hour < DAY_END and not (at.hour in UPDATE_HOURS and at.minute < 30):
-            state["extra_until"] = (at + timedelta(days=31)).isoformat()
+    state["learned"] = published.isoformat()
+    minute = published.hour*60 + published.minute + int(bool(published.second or published.microsecond))
+    wake = ((minute+7)//15)*15+7
+    if wake not in WAKES:
+        return
+    counts = distribution(state)
+    if sum(counts)>=32:
+        counts = [n//2 for n in counts]
+    counts[WAKES.index(wake)] += 1
+    state["timing"] = bytes(counts).hex()
+    if (now-published >= timedelta(hours=1) and abs(wake-best_slot(state))>=45
+            and all(abs(wake-r)>=45 for r in REGULAR)):
+        at = published.replace(hour=wake//60, minute=wake%60-7, second=0, microsecond=0)
+        state["extra_until"] = (at + timedelta(days=31)).isoformat()
 
 
 def observe(state, now, summary, notices, confirmed_change=False):
@@ -264,6 +251,8 @@ def read_state(path):
     try:
         data = json.loads(path.read_text())
         if isinstance(data, dict) and all(isinstance(v, (str, type(None))) for v in data.values()):
+            for key in ("forecast", "overview_forecast"):
+                data.pop(key,None)
             return data
     except (OSError, ValueError):
         pass

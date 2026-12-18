@@ -159,6 +159,37 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       return [pending,still,following,inspect('10:00'),homeShip===null];
     });
     assert.deepEqual(changed,['本日12:00入港12月17日(木)時刻変更',true,'次回出港12月20日(日)あと3日','次回出港12月20日(日)あと3日',true]);
+    for (const [width,height] of [[320,568],[390,740]]) {
+      await dp.setViewportSize({width,height});
+      const cells=await dp.evaluate(()=>{
+        state.calYear=2026; state.calMonth=12; state.selectedDate='2026-12-19';
+        switchTab('calendar');
+        const original='2026-12-20', moved='2026-12-19';
+        saveMemoEntry(moved,'example','荷物');
+        const cell=date=>document.querySelector(`#calendarGrid [data-date="${date}"]`);
+        const row={type:'dep',target_date:original,new_time:'13:30'};
+        state.liveData={schema_version:2,alerts:[],cancellations:[],persisted_overrides:[row]};
+        renderCalendar();
+        const revised=cell(original).innerText.replace(/\s/g,'');
+        row.new_time='15:00';
+        renderCalendar();
+        const normal=cell(original).innerText.replace(/\s/g,'');
+        row.original_date=original; row.target_date=moved;
+        renderCalendar();
+        const btn=cell(moved),clock=btn.querySelector('.oga-dep-time');
+        const badge=clock.previousElementSibling;
+        const fits=badge.classList.contains('bg-rose-600') &&
+          badge.getBoundingClientRect().bottom<=clock.getBoundingClientRect().top &&
+          clock.getBoundingClientRect().bottom<=btn.querySelector('[data-memo-date]').getBoundingClientRect().top &&
+          btn.scrollHeight<=btn.clientHeight && btn.scrollWidth<=btn.clientWidth;
+        const early=btn.innerText.replace(/\s/g,'');
+        const old=cell(original).innerText.replace(/\s/g,'');
+        state.liveData.cancellations=[{target_date:moved,type:'dep'}];
+        renderCalendar();
+        return [revised,normal,early,old,fits,cell(moved).innerText.replace(/\s/g,'')];
+      });
+      assert.deepEqual(cells,['20出港13:30','20出港','19出港15:00荷物','20',true,'19欠航情報荷物']);
+    }
     await dc.close();
     console.log('Home dates retain 10px side margins across nine widths and three font settings');
     console.log('Chrome minimized snapshot, changed-direction display and two-hour expiry passed');

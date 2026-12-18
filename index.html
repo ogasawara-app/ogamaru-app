@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="102" />
+  <meta name="ogacale-release" content="103" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -187,6 +187,31 @@
       height: auto;
       min-height: 39px;
       padding-top: 3px;
+    }
+    /* Keep the revised departure and any memo on separate lines. */
+    #mainScroll[data-calendar-layout="oga"] #calendarGrid:has(.oga-dep-time) {
+      grid-auto-rows: minmax(auto, 1fr);
+    }
+    @media (max-height: 700px) {
+      #mainScroll[data-calendar-layout="oga"] #calendarGrid:has(.oga-dep-time) { grid-auto-rows: auto; }
+    }
+    #mainScroll[data-calendar-layout="oga"] #calendarGrid > button:has(.oga-dep-time) {
+      min-height: min-content;
+      padding-top: 2px;
+    }
+    #calendarGrid button:has(.oga-dep-time) .bg-rose-600 {
+      margin-top: 1px;
+      padding-inline: 4px;
+      white-space: nowrap;
+      line-height: 12px;
+    }
+    .oga-dep-time {
+      color: #be123c;
+      font-size: 11px;
+      line-height: 13px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
     #mainScroll[data-calendar-layout="haha"] #hahaCalendar {
       display: flex;
@@ -1797,6 +1822,9 @@
           tagHtml = `<span class="mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold ${info.ogamaru.isChanged ? 'bg-rose-600 text-white' : 'bg-sky-600 text-white'}">入港</span>`;
         } else if (info.ogamaru.role === 'dep') {
           tagHtml = `<span class="mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold ${info.ogamaru.isChanged ? 'bg-rose-600 text-white' : 'bg-amber-500 text-white'}">出港</span>`;
+          if (info.ogamaru.isChanged && !info.ogamaru.cancelled) {
+            tagHtml += `<span class="oga-dep-time">${escapeHtml(info.ogamaru.time)}</span>`;
+          }
         } else if (info.ogamaru.role === 'stay') {
           tagHtml = `<span class="mt-1 text-[8px] sm:text-[9px] font-semibold text-sky-700 whitespace-nowrap">父島泊</span>`;
         }

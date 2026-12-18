@@ -58,9 +58,9 @@ OUTPUT_JSON = Path("schedule_data.json")
 USER_AGENT = "Mozilla/5.0 (compatible; OgamaruScheduleBot/1.6; +https://ogasawara-app.github.io/)"
 
 
-def fetch_html(url: str, timeout: int = 15) -> str:
+def fetch_html(url: str, timeout: int = 15, *, attempts=3) -> str:
     # Retry temporary network/server errors, not permanent client errors or 429.
-    for attempt in range(3):
+    for attempt in range(attempts):
         try:
             req = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*", "Cache-Control": "no-cache", "Pragma": "no-cache"})
             with urlopen(req, timeout=timeout) as resp:
@@ -68,10 +68,10 @@ def fetch_html(url: str, timeout: int = 15) -> str:
                 charset = resp.headers.get_content_charset() or "utf-8"
                 return raw.decode(charset, errors="replace")
         except HTTPError as exc:
-            if exc.code not in (408, 500, 502, 503, 504) or attempt == 2:
+            if exc.code not in (408, 500, 502, 503, 504) or attempt+1 == attempts or (exc.headers and exc.headers.get("Retry-After")):
                 raise
         except (URLError, TimeoutError, ConnectionError):
-            if attempt == 2:
+            if attempt+1 == attempts:
                 raise
         time.sleep(2 ** attempt)
 
@@ -1111,13 +1111,11 @@ def main() -> int:
         reason = watch.plan(prev_data, state, now_jst)
         if not reason:
             return 0
-        state["checked"] = now_jst.isoformat()
-        if reason == "regular":
-            watch.weather(state, now_jst, USER_AGENT)
-        else:
+        watch.record_check(state, now_jst, reason)
+        if reason != "regular":
             # Reuse the single fetch on change. Never persist or log the prose.
             try:
-                probe = parse_ogamaru_next(fetch_html(SOURCES["ogamaru_next"]))
+                probe = parse_ogamaru_next(fetch_html(SOURCES["ogamaru_next"], attempts=1))
             except (OSError, HTTPException, ValueError, LookupError):
                 probe = ""
             valid = valid_next(probe)
@@ -1173,7 +1171,7 @@ def main() -> int:
     blog_debug = ""
     for feed_key in ("ogamaru_blog_feed", "ogamaru_blog_feed_http"):
         try:
-            atom_xml = fetch_html(SOURCES[feed_key])
+            atom_xml = fetch_html(SOURCES[feed_key], attempts=1)
             parsed_items, parse_err = parse_ogamaru_blog_atom(atom_xml)
             if parse_err:
                 blog_debug = f"{feed_key}: {parse_err}"
@@ -1185,6 +1183,8 @@ def main() -> int:
         except Exception as e:
             blog_debug = f"{feed_key}: fetch_error={e}"
             print(f"[WARN] 公式ブログフィード取得失敗 ({blog_debug})", file=sys.stderr)
+            if isinstance(e, HTTPError) and (e.code == 429 or (e.headers and e.headers.get("Retry-After"))):
+                break
     source_status["ogamaru_blog_feed"] = blog_debug
 
     info_items += blog_items
@@ -1226,14 +1226,19 @@ def main() -> int:
         if source_status["ogamaru_next"] == "ok":
             changed_time = parsed_override or any("original_date" in u for u in updates)
             confirmed = bool(changed_time or extract_cancellations(next_summary, now_jst))
-            if confirmed:
-                fresh = [u for u in updates if (u.get("original_date") or u == parsed_override)
-                         and u not in existing_overrides]
-                fresh += [c for c in extract_cancellations(next_summary, now_jst)
-                          if c not in existing_cancellations]
-                if fresh:
-                    dates = {d for u in fresh for d in (u["target_date"], u.get("original_date")) if d}
-                    watch.learn_delay(state, now_jst, alerts, dates)
+            def key(row):
+                return tuple(row.get(k) for k in ("type","original_date","target_date","new_time"))
+            old = {key(r) for r in existing_overrides}
+            fresh = [u for u in updates if (u.get("original_date") or u == parsed_override) and key(u) not in old]
+            fresh += [c for c in extract_cancellations(next_summary, now_jst) if c not in existing_cancellations]
+            dates = {d for u in fresh for d in (u["target_date"], u.get("original_date")) if d}
+            # Use only dated notices, never the ship's clock or the time of our poll.
+            if dates:
+                watch.learn_delay(state, now_jst, [a for a in alerts if "oga" in notice_vessels(a)], dates)
+            else:
+                haha = [a for a in alerts if "haha" in notice_vessels(a) and confirmed_notice(a,"haha",now_jst)]
+                if haha:
+                    watch.learn_delay(state, now_jst, haha, {d for a in haha for d in a["target_dates"]})
             watch.observe(state, now_jst, next_summary, info_items, confirmed)
         state_path.write_text(json.dumps(state))
     new_data = public_snapshot(new_data, now_jst)

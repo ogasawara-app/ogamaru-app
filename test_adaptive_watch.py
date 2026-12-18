@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 
 import adaptive_watch as watch
 import ogamaru_updater as updater
@@ -27,7 +27,7 @@ class WatchTests(unittest.TestCase):
             reason = watch.plan(snapshot, state, now)
             if reason:
                 events.append(now.strftime("%H:%M"))
-                state["checked"] = now.isoformat()
+                watch.record_check(state, now, reason)
                 if reason == "regular":
                     snapshot["updated_iso"] = now.isoformat()
         return events
@@ -37,8 +37,9 @@ class WatchTests(unittest.TestCase):
         for day in (18, 19, 20, 21):  # Chichijima on the 20th, Tokyo on the 22nd
             self.assertEqual(self.replay(day, {}), [f"{h:02}:07" for h in (6, 10, 12, 14, 18)])
         self.assertEqual(self.replay(18, {"forecast": "2026-12-19T00:00:00+09:00"}),
-                         [f"{h:02}:07" for h in (6, 8, 10, 11, 12, 13, 14, 18)])
-        self.assertEqual(len(self.replay(18, {"pending": "2026-12-19T00:00:00+09:00"})), 15)
+                         self.replay(18, {}))
+        self.assertEqual(self.replay(18, {"pending": "2026-12-19T07:07:00+09:00"}),
+                         ["06:07", "08:07", "10:07", "12:07", "14:07", "18:07"])
 
     def test_late_post_adds_one_temporary_check(self):
         date = "2026-12-20"
@@ -47,15 +48,19 @@ class WatchTests(unittest.TestCase):
         now = NOW.replace(hour=16,minute=40)
         state = {}
         for bad in (dict(notice, posted_iso=None), dict(notice, target_dates=["2026-12-19"]),
-                    dict(notice, title="ははじま丸の運航変更"),
+                    dict(notice, title="別の便のご案内"),
                     dict(notice, title="おがさわら丸の運航変更の可能性"),
+                    dict(notice, title="おがさわら丸の運航変更を16時に発表予定"),
+                    dict(notice, title="おがさわら丸の運航変更なし"),
                     dict(notice, posted_iso="2026-12-17T15:40:00+09:00")):
             watch.learn_delay(state, now, [bad], {date})
             self.assertEqual(state, {})
         watch.learn_delay(state, now-timedelta(minutes=1), [notice], {date})
-        self.assertFalse(state)
+        self.assertEqual(sum(watch.distribution(state)),16)
+        self.assertNotIn("extra_until",state)
+        state = {}
         watch.learn_delay(state, now, [notice], {date})
-        self.assertEqual(state, {"extra_until":"2027-01-18T15:45:00+09:00"})
+        self.assertEqual(state["extra_until"], "2027-01-18T15:45:00+09:00")
         self.assertEqual(self.replay(19, state.copy()).count("15:52"), 1)
         self.assertEqual(len(self.replay(19, state.copy())), 6)
         self.assertEqual(len(self.replay(19, dict(state, extra_until="2026-12-19T15:45:00+09:00"))), 5)
@@ -75,7 +80,7 @@ class WatchTests(unittest.TestCase):
     def test_only_follow_up_close_to_a_decision(self):
         deadline = "2026-12-17T21:15:00+09:00"
         events = self.replay(17, {"pending":"2026-12-18T10:07:00+09:00","decision":deadline})
-        self.assertEqual(events, ["06:07","10:07","14:07","18:07","21:22","21:52","22:22","22:52"])
+        self.assertEqual(events, ["06:07","10:07","14:07","18:07","21:22","22:22"])
 
     def test_decision_times(self):
         for hint, minutes in (("午後３時に判断します", 15*60), ("12月18日(金) 13時半頃に発表", 810),
@@ -163,29 +168,56 @@ class WatchTests(unittest.TestCase):
         with patch.object(watch,"urlopen",side_effect=URLError("offline")):
             self.assertIsNone(watch.relay_stamp(now))
 
-    def test_weather(self):
-        area = {"area": {"code":"130040"}, "waves":["２メートル 後 ４．５メートル"]}
-        report = {"reportDatetime": NOW.isoformat(), "timeSeries":[{"areas":[area],"timeDefines":[NOW.isoformat()]}]}
-        self.assertTrue(watch.rough_seas([report], NOW))
-        self.assertIsNone(watch.rough_seas([report], NOW+timedelta(days=1)))
-        area["area"]["code"] = "130010"
-        self.assertIsNone(watch.rough_seas([report], NOW))
-        area["area"]["code"] = "130030"
-        area["waves"] = ["２．５メートル"]
-        self.assertFalse(watch.rough_seas([report], NOW))
-        area["winds"] = ["北東の風 非常に強く"]
-        self.assertTrue(watch.rough_seas([report], NOW))
-        self.assertTrue(watch.typhoon(dict(report, text="台風は小笠原諸島に接近。"), NOW))
-        self.assertFalse(watch.typhoon(dict(report, text="沖縄に台風。小笠原は晴れ。"), NOW))
-        with patch.object(watch, "urlopen", side_effect=URLError("offline")):
-            state = {}
-            watch.weather(state, NOW, "test")
-            self.assertEqual(state, {})
+    def test_new_post_times_shift_one_slot_without_extra_polling(self):
+        state = {}
+        self.assertEqual(sum(watch.distribution(state)),15)
+        self.assertEqual(watch.best_slot(state),12*60+7)
+        for i in range(35):
+            when = NOW - timedelta(days=35-i) + timedelta(minutes=50)
+            notice = dict(title="ははじま丸の運航変更",posted_iso=when.isoformat(),target_dates=["day"])
+            watch.learn_delay(state,when,[notice,notice],{"day"})
+            before = dict(state)
+            watch.learn_delay(state,when+timedelta(hours=2),[notice],{"day"})
+            self.assertEqual(state,before)
+            self.assertLessEqual(sum(watch.distribution(state)),32)
+        self.assertEqual(watch.best_slot(state),11*60+7)
+        self.assertEqual(self.replay(18,state.copy()),["06:07","10:07","11:07","14:07","18:07"])
+        self.assertEqual(len(self.replay(17,state.copy())),4)
+        self.assertNotIn("運航",json.dumps(state,ensure_ascii=False))
+        self.assertNotIn("extra_until",state)
+        self.assertEqual(watch.best_slot({"timing":"invalid"}),727)
+
+    def test_shift_only_applies_tomorrow(self):
+        state = {}
+        watch.record_check(state, NOW.replace(hour=12), "probe")
+        counts = [int(t == 787) for t in watch.WAKES]
+        state["timing"] = bytes(counts).hex()
+        self.assertEqual(watch.best_slot(state), 787)
+        self.assertIsNone(watch.plan({"updated_iso": NOW.isoformat()}, state, NOW.replace(hour=13)))
+        self.assertIn("13:07", self.replay(19, state))
+
+    def test_probe_budget_and_legacy_state(self):
+        state = {"pending":NOW.replace(day=19,hour=7).isoformat(),
+                 "extra_until":"2027-01-15T15:45:00+09:00"}
+        self.assertEqual(self.replay(18,state.copy()),["06:07","08:07","10:07","12:07","14:07","18:07"])
+        with TemporaryDirectory() as tmp:
+            path=Path(tmp)/"state.json"
+            path.write_text(json.dumps({"forecast":"old","overview_forecast":"old","digest":"value"}))
+            self.assertEqual(watch.read_state(path),{"digest":"value"})
+
+    def test_no_burst_on_error(self):
+        for err, attempts in [(URLError("timeout"),1),
+                              (HTTPError("https://example.org/",503,"busy",{"Retry-After":"600"},None),3)]:
+            with patch.object(updater,"urlopen",side_effect=err) as request, patch.object(updater.time,"sleep") as sleep:
+                with self.assertRaises(URLError):
+                    updater.fetch_html("https://example.org/",attempts=attempts)
+                self.assertEqual(request.call_count,1)
+                sleep.assert_not_called()
 
     def test_morning_retry_and_jitter(self):
         now = NOW.replace(hour=6)
         data = {"updated_iso":now.isoformat(), "source_status":{}, "hahajima_status":{}}
-        state = {"pending":NOW.isoformat()}
+        state = {"pending":NOW.replace(day=19,hour=8).isoformat()}
         self.assertIsNone(watch.plan(data, state, now.replace(hour=7)))
         self.assertEqual(watch.plan(data, state, now.replace(hour=8)), "regular")
         data.update(updated_iso=now.replace(hour=8).isoformat(), morning_retry=True)
@@ -206,7 +238,7 @@ class WatchTests(unittest.TestCase):
                            '<article><time datetime="2026-12-18T10:45:00+09:00"></time>'
                            '<h2>おがさわら丸は12月19日父島発に変更になります</h2></article>', updater.SOURCES["ogamaru_blog_feed"]:
                            '<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>お知らせ</title></entry></feed>'}
-                with patch.object(updater,"fetch_html",side_effect=lambda url: replies.get(url,"")) as fetch, \
+                with patch.object(updater,"fetch_html",side_effect=lambda url, **kw: replies.get(url,"")) as fetch, \
                      patch.object(updater,"datetime",wraps=datetime) as clock, \
                      patch.dict(os.environ,WATCH_STATE=str(cache), LINE_CHANNEL_ACCESS_TOKEN="", WEBHOOK_URL=""), \
                      patch.object(sys,"argv",["updater","--adaptive","--output",str(path)]):
