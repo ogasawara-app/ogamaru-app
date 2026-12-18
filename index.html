@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="99" />
+  <meta name="ogacale-release" content="100" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -300,6 +300,40 @@
     }
 
     .haha-origin { color: #007d61; }
+    .ha-change-time {
+      flex: none;
+      border-radius: 4px;
+      background: #ffe0e7;
+      color: #a31138;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -.03em;
+    }
+    #calendarGrid .ha-change-time {
+      margin-top: 2px;
+      font-size: clamp(9px, 2.7vw, 11px);
+      line-height: 13px;
+      gap: 1px;
+    }
+    #hahaCalendar .ha-change-time { margin-top: 1px; }
+    #mainScroll[data-calendar-layout="oga"] #calendarGrid.has-ha-changes {
+      grid-auto-rows: minmax(min-content, 1fr);
+    }
+    #calendarGrid [data-ha-change] { padding-inline: 0; padding-bottom: 1px; }
+    #calendarGrid [data-ha-change] > * { flex-shrink: 0; }
+    #hahaCalendar [data-ha-change] { padding-inline: 0; }
+    #calHahaChanges {
+      margin-bottom: 5px;
+      padding: 3px 6px;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 16px;
+      color: #a31138;
+      background: #fff1f2;
+      border: 1px solid #fecdd3;
+      border-radius: 10px;
+      white-space: pre-line;
+    }
     .haha-month-nav {
       display: grid;
       grid-template-columns: 23px 1fr 23px;
@@ -340,6 +374,7 @@
     }
     @media (max-width: 344px) {
       #view-hahajima h2 svg { display: none; }
+      #calendarGrid.has-ha-changes > button > span.rounded { padding-inline: 3px; white-space: nowrap; }
       #hahaCalendar [data-haha-day] div[aria-label] { font-size: 9px; gap: 1px; }
     }
     @media print {
@@ -534,6 +569,8 @@
           <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>出港</span>
           <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-600"></span>時間変更</span>
         </div>
+
+        <div id="calHahaChanges" hidden></div>
 
         <!-- Weekday Headers -->
         <div class="grid grid-cols-7 text-center text-xs font-bold text-slate-400 pb-2 border-b border-slate-100">
@@ -1053,7 +1090,14 @@
     }
     function hahaLegCompactHtml(leg) {
       const value=leg.time || (/欠航|運休/.test(leg.value)?'欠航':'要確認');
-      return '<div class="flex items-center justify-center gap-0.5 w-full whitespace-nowrap text-[10px] leading-tight font-bold '+(leg.changed?'text-rose-700':leg.color)+'" aria-label="'+leg.origin+'発 '+escapeHtml(leg.value)+(leg.changed?' 変更':'')+'"><span class="shrink-0">'+leg.short+'</span><span>'+escapeHtml(value)+'</span></div>';
+      return '<div class="flex items-center justify-center gap-0.5 w-full whitespace-nowrap text-[10px] leading-tight font-bold '+(leg.changed?'text-rose-700 ha-change-time':leg.color)+'" aria-label="'+leg.origin+'発 '+escapeHtml(leg.value)+(leg.changed?' 変更':'')+'"><span class="shrink-0">'+leg.short+'</span><span>'+escapeHtml(value)+'</span></div>';
+    }
+    function calendarHahaSummary(date,leg) {
+      const old=currentNotices().find(n=>n.vessel==='haha' && n.target_dates?.length===1 && n.target_dates[0]===date &&
+        n.direction===(leg.short==='父'?'out':'back') && n.new_departure===leg.time && n.confirmed_ships?.includes('haha') &&
+        hahaTimeMinutes(n.old_departure)!==null && hahaTimeMinutes(n.old_departure)!==hahaTimeMinutes(leg.time))?.old_departure;
+      const time=leg.time ? (old ? old+' → '+leg.time : leg.time+'に変更') : (/欠航|運休/.test(leg.value)?'欠航':'要確認');
+      return 'はは丸変更　'+Number(date.slice(5,7))+'/'+Number(date.slice(8))+' '+leg.origin+'発 '+time;
     }
     function hahaLegDetailHtml(leg) {
       const color=leg.changed?'text-rose-700':leg.color;
@@ -1339,7 +1383,7 @@
         const date = match[0].target_date;
         const arrival=match[0].tokyo_arrival,clock=match[0].tokyo_time;
         const known=validOperationDate(arrival)&&arrival>date&&arrival<=v.tokyoArr&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(clock);
-        return {...v, chichiDep:date, moved:true, tokyoArr:known?arrival:null, tokyoTime:known?clock:null, stayDates:v.stayDates.filter(d => d < date)};
+        return {...v, chichiDep:date, moved:true, originalDep:v.chichiDep, tokyoArr:known?arrival:null, tokyoTime:known?clock:null, stayDates:v.stayDates.filter(d => d < date)};
       });
     }
 
@@ -1771,6 +1815,7 @@
 
       // Read once per render, never keep a stale copy across edits or tabs.
       const memos=readMemos();
+      const haChanges=[];
       function appendCalCell(cellDate, isOutsideMonth) {
         const cy = cellDate.getFullYear();
         const cm = cellDate.getMonth() + 1;
@@ -1791,6 +1836,11 @@
 
         btn.className = `h-14 min-w-0 rounded-xl border flex flex-col items-center justify-start pt-1 px-0.5 transition relative overflow-hidden ${bgClass}`;
         btn.dataset.date = dateStr;
+        const changedLegs=info.haha.liveChanged ? hahaDepartures(info.haha).filter(leg=>leg.changed) : [];
+        if(changedLegs.length){
+          btn.dataset.haChange='true';
+          if(!isOutsideMonth)haChanges.push(...changedLegs.map(leg=>calendarHahaSummary(dateStr,leg)));
+        }
         btn.setAttribute('aria-pressed', String(isSelected));
 
         const dow = cellDate.getDay();
@@ -1814,6 +1864,7 @@
           ${todayDot}
           <span class="text-xs font-bold leading-none ${numColor}">${cd}</span>
           ${tagHtml}
+          ${changedLegs.map(hahaLegCompactHtml).join('')}
           <span data-memo-date="${dateStr}" class="mt-auto mb-0.5 w-full text-center truncate text-[9px] leading-tight text-purple-700" style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%"></span>
         `;
         const previewEl = btn.querySelector('[data-memo-date]');
@@ -1843,6 +1894,11 @@
         appendCalCell(new Date(y, m - 1, daysInMonth + i), true);
       }
 
+      grid.classList.toggle('has-ha-changes',!!grid.querySelector('[data-ha-change]'));
+      const haSummary=document.getElementById('calHahaChanges');
+      haSummary.textContent=haChanges.join('\n');
+      haSummary.hidden=!haChanges.length;
+
       // Render Selected Day Detail
       const detailEl = document.getElementById('calDetailCard');
       const selInfo = getDayInfo(state.selectedDate);
@@ -1858,9 +1914,9 @@
         ogBadge = `<span class="px-2 py-0.5 rounded-md ${og.isChanged ? 'bg-rose-600 text-white' : 'bg-sky-600 text-white'} text-[11px] font-bold">${og.isChanged ? '時間変更' : '入港日'}</span>`;
       } else if (og.role === 'dep') {
         ogText = og.isChanged
-          ? `<span class="font-extrabold text-rose-700">父島 出港 ${og.time}発</span> <span class="text-xs text-slate-400">（通常 15:00）</span>`
+          ? `<span class="font-extrabold text-rose-700">父島 出港 ${og.time}発</span> <span class="text-xs text-slate-400">（${og.voyage?.moved?fmtDateShort(og.voyage.originalDep)+'から変更':'通常 15:00'}）</span>`
           : `父島 出港（${og.time}発）`;
-        ogBadge = `<span class="px-2 py-0.5 rounded-md ${og.isChanged ? 'bg-rose-600 text-white' : 'bg-amber-500 text-white'} text-[11px] font-bold">${og.isChanged ? '時間変更' : '出港日'}</span>`;
+        ogBadge = `<span class="px-2 py-0.5 rounded-md ${og.isChanged ? 'bg-rose-600 text-white' : 'bg-amber-500 text-white'} text-[11px] font-bold">${og.voyage?.moved ? '出港日変更' : og.isChanged ? '時間変更' : '出港日'}</span>`;
       } else if (og.role === 'stay') {
         ogText = state.selectedDate === getTodayStr() ? '父島 停泊中' : '父島泊';
         ogBadge = '<span class="px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 text-[11px] font-bold">父島泊</span>';
@@ -1984,7 +2040,9 @@
         const today=date===state.simDate, selected=date===state.hahaSelected;
         const memo=getMemo(date,memos);
         const dateColor=today?'text-teal-800':parseDate(date).getDay()===0?'text-rose-500':parseDate(date).getDay()===6?'text-sky-600':'text-slate-700';
-        html += '<button type="button" data-haha-day="'+date+'" aria-label="'+date+(today?' 今日':'')+'" aria-pressed="'+selected+'" class="relative min-w-0 overflow-hidden rounded-lg border h-[76px] flex flex-col items-center justify-start pt-1 px-0.5 text-center '+(h.liveChanged?'border-rose-500 bg-rose-50 ':today?'border-teal-600 bg-teal-100 ':'border-slate-100 ')+(selected?'ring-2 ring-teal-600 ':'')+(today?'border-2 ':'')+(outside?'opacity-40 ':'')+'"><div class="font-bold text-xs leading-none '+dateColor+'">'+day+'</div>'+(today?'<span class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-emerald-500" title="今日"></span>':'');
+        const changes=h.liveChanged?hahaDepartures(h).filter(leg=>leg.changed):[];
+        const changeLabel=changes.length?' はは丸変更 '+changes.map(leg=>leg.origin+'発 '+(leg.time||leg.value)).join(' '):'';
+        html += '<button type="button" data-haha-day="'+date+'" '+(changes.length?'data-ha-change="true" ':'')+'aria-label="'+date+(today?' 今日':'')+escapeHtml(changeLabel)+'" aria-pressed="'+selected+'" class="relative min-w-0 overflow-hidden rounded-lg border h-[76px] flex flex-col items-center justify-start pt-1 px-0.5 text-center '+(h.liveChanged?'border-rose-500 bg-rose-50 ':today?'border-teal-600 bg-teal-100 ':'border-slate-100 ')+(selected?'ring-2 ring-teal-600 ':'')+(today?'border-2 ':'')+(outside?'opacity-40 ':'')+'"><div class="font-bold text-xs leading-none '+dateColor+'">'+day+'</div>'+(today?'<span class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-emerald-500" title="今日"></span>':'');
         if(h.status==='rest'||h.status==='unknown') html+='<div class="text-[10px] text-slate-500 mt-1">'+(h.status==='rest'?'運休':'未収録')+'</div>';
         else html+=hahaDepartures(h).map(hahaLegCompactHtml).join('') || '<div class="text-[10px] text-slate-500">便なし</div>';
         html+='<span data-memo-date="'+date+'" title="'+escapeHtml(memo)+'" class="mt-auto mb-0.5 w-full text-center truncate text-[9px] leading-tight text-purple-700">'+escapeHtml(memoPreview(memo))+'</span></button>';
