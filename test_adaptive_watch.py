@@ -1,0 +1,132 @@
+import json
+import os
+import sys
+import unittest
+from datetime import datetime, timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from urllib.error import URLError
+
+import adaptive_watch as watch
+import ogamaru_updater as updater
+from schedule_timing import JST
+
+NOW = datetime(2026, 12, 18, 10, 7, tzinfo=JST)
+NORMAL = "次のおがさわら丸の運航は、12/20(日) 父島 15時00分発、12/22(火) 東京 11時00分発 の予定です。"
+EARLY = NORMAL.replace("20(日)", "19(土)")
+
+
+class WatchTests(unittest.TestCase):
+    def replay(self, day, state):
+        start = NOW.replace(day=day, hour=0, minute=0)
+        snapshot = {"updated_iso": (start - timedelta(hours=6)).isoformat()}
+        events = []
+        for step in range(7, 1440, 15):
+            now = start + timedelta(minutes=step)
+            reason = watch.plan(snapshot, state, now)
+            if reason:
+                events.append(now.strftime("%H:%M"))
+                state["checked"] = now.isoformat()
+                if reason == "regular":
+                    snapshot["updated_iso"] = now.isoformat()
+        return events
+
+    def test_rates_jst(self):
+        self.assertEqual(self.replay(17, {}), ["06:07", "10:07", "14:07", "18:07"])
+        for day in (18, 19, 20, 21):  # Chichijima on the 20th, Tokyo on the 22nd
+            self.assertEqual(self.replay(day, {}), [f"{h:02}:07" for h in range(6, 21, 2)])
+        self.assertEqual(self.replay(18, {"forecast": "2026-12-19T00:00:00+09:00"}),
+                         [f"{h:02}:07" for h in range(6, 21)])
+        self.assertEqual(len(self.replay(18, {"pending": "2026-12-19T00:00:00+09:00"})), 48)
+
+    def test_decision_times(self):
+        for hint, minutes in (("午後３時に判断します", 15*60), ("12月18日(金) 13時半頃に発表", 810),
+                              ("明日午前9時00分にお知らせ", 1980), ("判断予定：14:15", 855)):
+            self.assertEqual(watch.decision_at(hint, NOW), NOW.replace(hour=0, minute=0)+timedelta(minutes=minutes))
+        for hint in (NORMAL, "午後3時出港を決定", "9時に発表", "25時に判断", "15時00分発と決定"):
+            self.assertIsNone(watch.decision_at(hint, NOW))
+        state = {}
+        watch.observe(state, NOW, "12/20父島出港について10時15分に判断", [])
+        snapshot = {"updated_iso": NOW.isoformat()}
+        self.assertEqual(watch.plan(snapshot, state, NOW.replace(minute=22)), "decision")
+        state["checked"] = NOW.replace(minute=22).isoformat()
+        self.assertIsNone(watch.plan(snapshot, state, NOW.replace(minute=23)))
+        watch.observe(state, NOW, NORMAL, [])
+        self.assertIsNone(state["pending"])
+        self.assertIsNone(state["decision"])
+
+    def test_no_sliding_or_raw_data(self):
+        state = {}
+        watch.observe(state, NOW, "12月20日父島出港は未定。明日9時に判断", [])
+        original = dict(state)
+        watch.observe(state, NOW+timedelta(days=1), "12月20日父島出港は未定。明日9時に判断", [])
+        self.assertEqual(original, state)
+        self.assertNotIn("出港", json.dumps(state, ensure_ascii=False))
+        self.assertIsNone(watch.plan({"updated_iso": NOW.replace(day=19).isoformat()}, state,
+                                     NOW.replace(day=19, minute=45)))
+
+    def test_weather(self):
+        area = {"area": {"code":"130040"}, "waves":["２メートル 後 ４．５メートル"]}
+        report = {"reportDatetime": NOW.isoformat(), "timeSeries":[{"areas":[area],"timeDefines":[NOW.isoformat()]}]}
+        self.assertTrue(watch.rough_seas([report], NOW))
+        self.assertIsNone(watch.rough_seas([report], NOW+timedelta(days=1)))
+        area["area"]["code"] = "130010"
+        self.assertIsNone(watch.rough_seas([report], NOW))
+        area["area"]["code"] = "130030"
+        area["waves"] = ["２．５メートル"]
+        self.assertFalse(watch.rough_seas([report], NOW))
+        area["winds"] = ["北東の風 非常に強く"]
+        self.assertTrue(watch.rough_seas([report], NOW))
+        self.assertTrue(watch.typhoon(dict(report, text="台風は小笠原諸島に接近。"), NOW))
+        self.assertFalse(watch.typhoon(dict(report, text="沖縄に台風。小笠原は晴れ。"), NOW))
+        with patch.object(watch, "urlopen", side_effect=URLError("offline")):
+            state = {}
+            watch.weather(state, NOW, "test")
+            self.assertEqual(state, {})
+
+    def test_morning_retry_and_jitter(self):
+        now = NOW.replace(hour=6)
+        data = {"updated_iso":now.isoformat(), "source_status":{}, "hahajima_status":{}}
+        state = {"pending":NOW.isoformat()}
+        self.assertIsNone(watch.plan(data, state, now.replace(hour=7)))
+        self.assertEqual(watch.plan(data, state, now.replace(hour=8)), "regular")
+        data.update(updated_iso=now.replace(hour=8).isoformat(), morning_retry=True)
+        self.assertIsNone(watch.plan(data, state, now.replace(hour=9)))
+        self.assertEqual(watch.plan(data, state, NOW), "regular")
+        self.assertIsNone(watch.plan({"updated_iso": NOW.isoformat()},
+                                    {"checked":NOW.replace(hour=11,minute=59).isoformat()}, NOW.replace(hour=12)))
+
+    def test_probe_flow(self):
+        with TemporaryDirectory() as tmp:
+            path, cache = Path(tmp)/"data.json", Path(tmp)/"state.json"
+            old = {"updated_iso": NOW.isoformat(), "schema_version":2,
+                   "persisted_overrides":updater.extract_schedule_updates(NORMAL, NOW)}
+            path.write_text(json.dumps(old))
+            cache.write_text(json.dumps({"digest":watch.digest(NORMAL)}))
+            def run(text, hour=12):
+                replies = {updater.SOURCES["ogamaru_next"]:text, updater.SOURCES["ogamaru_info"]:
+                           "<article><h2>お知らせ</h2></article>", updater.SOURCES["ogamaru_blog_feed"]:
+                           '<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>お知らせ</title></entry></feed>'}
+                with patch.object(updater,"fetch_html",side_effect=lambda url: replies.get(url,"")) as fetch, \
+                     patch.object(updater,"datetime",wraps=datetime) as clock, \
+                     patch.dict(os.environ,WATCH_STATE=str(cache), LINE_CHANNEL_ACCESS_TOKEN="", WEBHOOK_URL=""), \
+                     patch.object(sys,"argv",["updater","--adaptive","--output",str(path)]):
+                    clock.now.return_value = NOW.replace(hour=hour)
+                    self.assertEqual(updater.main(),0)
+                    self.assertEqual(sum(c.args[0]==updater.SOURCES["ogamaru_next"] for c in fetch.call_args_list),1)
+                    return fetch.call_count
+            for text in [NORMAL,"<p>メンテナンス中</p>"]:
+                cache.write_text(json.dumps({"digest":watch.digest(NORMAL)}))
+                self.assertEqual(run(text),1)
+                self.assertEqual(path.read_text(),json.dumps(old))
+            cache.write_text(json.dumps({"digest":watch.digest(NORMAL)}))
+            self.assertGreater(run(EARLY),1)
+            data = json.loads(path.read_text())
+            moves = data["confirmed_view"]["persisted_overrides"]
+            self.assertEqual(moves,[{"original_date":"2026-12-20","target_date":"2026-12-19","type":"dep","new_time":"15:00"}])
+            self.assertNotIn("次のおがさわら丸",path.read_text()+cache.read_text())
+            self.assertEqual(updater.public_snapshot(data,NOW.replace(day=20))["persisted_overrides"],moves)
+            self.assertFalse(updater.public_snapshot(data,NOW.replace(day=21))["persisted_overrides"])
+            self.assertEqual(updater.merge_persisted_overrides(moves,old["persisted_overrides"],"2026-12-18"),
+                             old["persisted_overrides"])

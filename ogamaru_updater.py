@@ -31,6 +31,7 @@ from urllib.error import URLError, HTTPError
 
 from bs4 import BeautifulSoup
 from schedule_timing import morning_retry_due
+import adaptive_watch as watch
 from hahajima_rules import planned_hahajima_directions, complete_hahajima_report
 
 JST = timezone(timedelta(hours=9))
@@ -72,6 +73,11 @@ def fetch_html(url: str, timeout: int = 15) -> str:
             if attempt == 2:
                 raise
         time.sleep(2 ** attempt)
+
+
+def valid_next(text):
+    return bool(re.search(DATE_RE, text) and re.search(r"おがさわら丸|父島", text)
+                and re.search(r"発|着|欠航|運休|変更|未定|判断|決定", text))
 
 
 def parse_ogamaru_next(html: str) -> str:
@@ -465,13 +471,29 @@ def extract_schedule_override(text: str, now_jst: datetime) -> Optional[Dict[str
     return changed[0] if changed else None
 
 
+def bind_early_departure(updates, summary, today):
+    """Bind a unique explicit Chichijima sailing to its scheduled stay."""
+    deps = [u for u in updates if u["type"] == "dep"]
+    if (len(deps) != 1 or watch.PENDING.search(watch.compact(summary))
+            or re.search(r"臨時便|増便|追加便|ははじま丸|はは丸", summary)):
+        return
+    sailing = deps[0]["target_date"]
+    if sailing < today:
+        return
+    html = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
+    stays = re.findall(r"stayDates: +\[([^\]]*)\], chichiDep: '(\d{4}-\d{2}-\d{2})'", html)
+    matches = [planned for dates, planned in stays if f"'{sailing}'" in dates]
+    if len(matches) == 1:
+        deps[0]["original_date"] = matches[0]
+
+
 def merge_persisted_overrides(existing, new_override, today_str):
     # Explicit normal times supersede earlier changes; no inferred restoration.
     updates = new_override if isinstance(new_override, list) else ([new_override] if new_override else [])
     by_key = {}
     for item in list(existing) + updates:
         if isinstance(item, dict) and item.get("target_date") and item.get("type") in ("arr", "dep") and item.get("new_time"):
-            by_key[(item["target_date"], item["type"])] = dict(item)
+            by_key[(item.get("original_date", item["target_date"]), item["type"])] = dict(item)
     return sorted(by_key.values(), key=lambda x: (x["target_date"], x["type"]))
 
 
@@ -605,7 +627,7 @@ def confirmed_presentation(data, previous, now):
             summary = data.get("next_summary") or ""
             facts = extract_schedule_updates(summary, now) + extract_cancellations(summary, now)
             uncertain |= bool(re.search(CHANGE_RE, summary) and not facts)
-            uncertain |= bool(re.search(r"未定|可能性|検討|調整中", summary))
+            uncertain |= bool(re.search(r"未定|可能性|検討|調整中", summary) or watch.PENDING.search(watch.compact(summary)))
             ready = (status.get("ogamaru_next") == "ok" and status.get("ogamaru_info") == "ok"
                      and bool(re.fullmatch(r"ogamaru_blog_feed(?:_http)?: ok \(\d+ items\)", status.get("ogamaru_blog_feed", ""))))
         else:
@@ -733,9 +755,9 @@ def public_snapshot(data, now):
             clean["target_dates"] = [d for d in dates if d >= today]
             result[key].append(clean)
     for key in ("persisted_overrides","cancellations"):
-        fields = ("target_date", "type", "new_time") if key == "persisted_overrides" else ("target_date", "type")
+        fields = ("target_date", "type", "new_time", "original_date") if key == "persisted_overrides" else ("target_date", "type")
         result[key] = [{k: row[k] for k in fields if k in row}
-                       for row in data.get(key, []) if row.get("target_date", "") >= today]
+                       for row in data.get(key, []) if max(row.get("target_date", ""), row.get("original_date", "")) >= today]
     override = data.get("parsed_override")
     result["parsed_override"] = ({k: override[k] for k in ("target_date", "type", "new_time") if k in override}
                                  if override and override.get("target_date", "") >= today else None)
@@ -880,6 +902,7 @@ def run_test_mode() -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="おがさわら丸・ははじま丸 公式情報更新スクリプト")
+    parser.add_argument("--adaptive", action="store_true", help="定期実行で臨時確認を判定する")
     parser.add_argument("--test", action="store_true", help="テストを実行する")
     parser.add_argument("--output", default=str(OUTPUT_JSON), help="出力JSONファイルパス")
     args = parser.parse_args()
@@ -904,16 +927,41 @@ def main() -> int:
         except Exception:
             prev_fingerprint = None
 
+    probe = None
+    state = {}
+    if args.adaptive:
+        state_path = Path(os.environ["WATCH_STATE"])
+        state = watch.read_state(state_path)
+        reason = watch.plan(prev_data, state, now_jst)
+        if not reason:
+            return 0
+        state["checked"] = now_jst.isoformat()
+        if reason == "regular":
+            watch.weather(state, now_jst, USER_AGENT)
+        else:
+            # Reuse the single fetch on change. Never persist or log the prose.
+            try:
+                probe = parse_ogamaru_next(fetch_html(SOURCES["ogamaru_next"]))
+            except (OSError, ValueError):
+                probe = ""
+            valid = valid_next(probe)
+            if not valid or state.get("digest") == watch.digest(probe):
+                state_path.write_text(json.dumps(state))
+                print("Notice check:", "unchanged" if valid else "unavailable")
+                return 0
+            print("Notice changed or first check; gathering supporting information")
+
     source_status: Dict[str, str] = {}
 
     next_summary = ""
     info_items = []
     for key, parser_fn in (("ogamaru_next", parse_ogamaru_next), ("ogamaru_info", parse_ogamaru_info)):
         try:
-            parsed = parser_fn(fetch_html(SOURCES[key]))
+            parsed = (probe if key == "ogamaru_next" and probe is not None
+                      else parser_fn(fetch_html(SOURCES[key])))
             if key == "ogamaru_next":
                 next_summary = parsed
-                valid = bool(re.search(DATE_RE, parsed) and re.search(r"おがさわら丸|父島", parsed) and re.search(r"発|着|欠航|運休|変更|未定", parsed))
+                valid = valid_next(parsed)
             else:
                 info_items = parsed
                 valid = bool(parsed)
@@ -964,6 +1012,9 @@ def main() -> int:
     info_items += blog_items
     alerts, unresolved, _ = classify_notices(info_items, now_jst)
     updates = extract_schedule_updates(next_summary, now_jst) if source_status["ogamaru_next"] == "ok" else []
+    if watch.PENDING.search(watch.compact(next_summary)):
+        updates = []
+    bind_early_departure(updates, next_summary, now_jst.date().isoformat())
     parsed_override = extract_schedule_override(next_summary, now_jst) if updates else None
     # Preserve explicitly cancelled events across source failures; only an explicit
     # replacement sailing time clears a cancellation for that same event.
@@ -991,6 +1042,10 @@ def main() -> int:
     if morning_retry_due(prev_data, now_jst):
         new_data["morning_retry"] = True
     new_data["confirmed_view"] = confirmed_presentation(new_data, prev_data, now_jst)
+    if args.adaptive:
+        if source_status["ogamaru_next"] == "ok":
+            watch.observe(state, now_jst, next_summary, info_items)
+        state_path.write_text(json.dumps(state))
     new_data = public_snapshot(new_data, now_jst)
     new_fingerprint = compute_fingerprint(new_data)
     new_data["fingerprint"] = new_fingerprint
