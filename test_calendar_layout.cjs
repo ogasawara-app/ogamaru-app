@@ -244,8 +244,8 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
         renderCalendar();
         const btn=cell(moved),clock=btn.querySelector('.oga-dep-time');
         const detail=document.getElementById('calDetailCard').innerText;
-        const movedLabel=detail.includes('出港日変更') && departureDetail().innerText==='父島出港 15:00発に変更' &&
-          departureDetail().querySelector('.text-rose-700')?.innerText==='父島出港 15:00発に変更';
+        const movedLabel=detail.includes('出港日変更') && departureDetail().querySelector('.text-slate-400')?.innerText==='（変更前 12月20日 15:00）' &&
+          departureDetail().querySelector('.text-rose-700')?.innerText==='父島 出港 15:00発';
         const badge=clock.previousElementSibling;
         const fits=badge.classList.contains('bg-rose-600') &&
           badge.getBoundingClientRect().bottom<=clock.getBoundingClientRect().top &&
@@ -258,7 +258,7 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
         return [revised,normal,early,old,fits,movedLabel,cell(moved).innerText.replace(/\s/g,''),changedTime,normalTime];
       });
       assert.deepEqual(cells,['20出港13:30','20出港','19出港15:00荷物','20',true,true,'19欠航情報荷物',
-        '父島出港 13:30発に変更','父島 出港（15:00発）']);
+        '父島 出港 13:30発 （通常 15:00）','父島 出港（15:00発）']);
     }
     await dc.close();
     console.log('Home dates retain 10px side margins across nine widths and three font settings');
