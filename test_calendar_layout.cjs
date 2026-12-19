@@ -169,16 +169,30 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
         assert.deepEqual(result,[expected,puffs,true,true],width+'px '+day+' '+clock);
       }
     }
+    // The ship recedes in place for four seconds before moving right.
+    const recession=await dp.evaluate(()=>{
+      const trip=makeShip(true);
+      return [1750,2750,3750,4750,5750,6000].map(ms=>{
+        paintHomeShip(trip,ms);
+        const matrix=trip.ship.transform.baseVal.consolidate().matrix;
+        const center=new DOMPoint(22,18).matrixTransform(matrix);
+        return [center.x,Number(Math.hypot(matrix.a,matrix.b).toFixed(3))];
+      });
+    });
+    assert.deepEqual(recession.map(([,scale])=>scale),[1.26,1.102,.72,.338,.18,.18]);
+    assert.ok(recession.slice(0,5).every(([x])=>Math.abs(x-28)<.001));
+    assert.ok(recession.at(-1)[0]>28);
     // The last puff stays visible until the ship is gone, then fades over 0.68s.
     const farewell=await dp.evaluate(()=>{
       const trip=makeShip(true);
       const frames=[];
       const cloudX=[];
       let progress;
-      for(const ms of [6050,6300,6500,8150,8800,9140,9300,9480,10500]){
-        paintHomeShip(trip,ms);
+      const release=6700;
+      for(const ms of [-50,200,400,2050,2700,3040,3200,3380,4400]){
+        paintHomeShip(trip,release+ms);
         const visible=[...trip.puffs].filter(p=>Number(p.getAttribute('opacity'))>0);
-        if(ms===6500){
+        if(ms===400){
           const center=new DOMPoint(22,18).matrixTransform(trip.ship.transform.baseVal.consolidate().matrix);
           progress=(center.x-28)/24;
         }
@@ -190,13 +204,13 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
         frames.push([Number(trip.ship.getAttribute('opacity'))>0,visible.length,Number(opacity.toFixed(3))]);
       }
       const sizeAt=ms=>{
-        paintHomeShip(trip,ms);
+        paintHomeShip(trip,release+ms);
         const matrix=trip.puffs[2].transform.baseVal.consolidate().matrix;
         return [matrix.a,matrix.d];
       };
-      const opening=sizeAt(6500);
-      const size=sizeAt(6800);
-      for(let ms=6820;ms<9480;ms+=20){
+      const opening=sizeAt(400);
+      const size=sizeAt(700);
+      for(let ms=720;ms<3380;ms+=20){
         const [w,h]=sizeAt(ms);
         if(w!==size[0] || h!==size[1])throw Error('Last puff resized at '+ms+'ms');
       }
@@ -205,17 +219,17 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
     assert.ok(farewell.progress>.33 && farewell.progress<.5);
     assert.ok(farewell.cloudX.every((x,i,xs)=>!i || x<xs[i-1]));
     const drift=farewell.cloudX[0]-farewell.cloudX.at(-1);
-    assert.ok(drift>4.8 && drift<5.1); // 6.30s to 9.30s, in SVG units
+    assert.ok(drift>4.8 && drift<5.1); // 0.20s to 3.20s after release, in SVG units
     const tailDrift=farewell.cloudX[3]-farewell.cloudX.at(-1);
     assert.ok(Math.abs(tailDrift-drift/6)<.01); // constant wind through the last 0.50s sampled
-    assert.equal(farewell.cycleMs,11350);
+    assert.equal(farewell.cycleMs,11950);
     assert.ok(farewell.opening.every((s,i)=>s>0 && s<farewell.size[i]));
     assert.ok(Math.abs(farewell.size[0]-.363)<.001 && Math.abs(farewell.size[1]-.381)<.001);
     assert.deepEqual(farewell.frames,[
-      [true,0,0],[true,1,.469],[true,1,.9], // release at 6.10s
+      [true,0,0],[true,1,.469],[true,1,.9], // release at 6.70s
       [true,1,.9],[false,1,.9], // still bright when the hull disappears
       [false,1,.414],[false,1,.118], // only the cloud is fading
-      [false,0,0],[true,0,0] // gone at 9.48s and still clear on restart
+      [false,0,0],[true,0,0] // gone at 10.08s and still clear on restart
     ]);
     await dp.emulateMedia({reducedMotion:'reduce'});
     const changed=await dp.evaluate(()=>{
