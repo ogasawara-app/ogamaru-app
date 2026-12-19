@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="120" />
+  <meta name="ogacale-release" content="121" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -1545,7 +1545,8 @@
       }
       for(const ev of events){
         if(!validOperationDate(ev.date)||ev.date<today||!(ev.isChanged||ev.cancelled) )continue;
-        lines.push({date:ev.date,text:withOperationDate([ev.date],today,'父島'+ev.label+' '+(ev.cancelled?'欠航情報':ev.time+'に変更'))});
+        const change=ev.cancelled?'欠航情報':(ev.date===today?'本日':'')+ev.time+'に変更';
+        lines.push({date:ev.date,text:withOperationDate([ev.date],today,'父島'+ev.label+' '+change)});
       }
       return [...new Set(lines.sort((a,b)=>a.date.localeCompare(b.date)).map(x=>x.text))];
     }

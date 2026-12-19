@@ -399,7 +399,9 @@ assert.ok(html.includes("hahaText.className='text-xs sm:text-sm font-extrabold t
 
 assert.equal(run("withOperationDate(['2026-11-30'],'2026-11-30','欠航')"),'欠航');
 assert.equal(run("withOperationDate(['2026-11-30','2026-12-01'],'2026-11-30','欠航')"),'11/30・12/1 欠航');
-assert.equal(run("ogaChangeLines(null,'2026-11-30',[],[{date:'2026-11-30',label:'出港',isChanged:true,time:'13:00'}])[0]"),'父島出港 13:00に変更');
+assert.equal(run("ogaChangeLines(null,'2026-11-30',[],[{date:'2026-11-30',label:'出港',isChanged:true,time:'13:00'}])[0]"),'父島出港 本日13:00に変更');
+assert.equal(run("ogaChangeLines(null,'2026-11-30',[],[{date:'2026-11-30',label:'入港',isChanged:true,time:'11:30'}])[0]"),'父島入港 本日11:30に変更');
+assert.equal(run("ogaChangeLines(null,'2026-11-30',[],[{date:'2026-11-30',label:'出港',cancelled:true}])[0]"),'父島出港 欠航情報');
 
 context.departureExample={out:'11:00発（着時刻未確認）',back:'14:00 → 16:00',changedDirections:['out']};
 const exampleLegs=run('hahaDepartures(departureExample)');
@@ -672,6 +674,9 @@ assert.equal(run("getDayInfo('2026-12-19').haha.status"),"regular");
 assert.equal(run("getDayInfo('2026-12-20').haha.status"),"dep_conn");
 assert.equal(run("getEventsList().filter(e=>e.type==='dep' && e.date==='2026-12-19' && e.isChanged).length"),1);
 assert.equal(run("getEventsList().some(e=>e.date==='2026-12-20')"),false);
+assert.equal(run("ogaChangeLines(null,'2026-12-18',[],getEventsList()).join()"),'12/19 父島出港 15:00に変更');
+assert.equal(run("ogaChangeLines(null,'2026-12-19',[],getEventsList()).join()"),'父島出港 本日15:00に変更');
+assert.equal(run("ogaChangeLines(null,'2026-12-20',[],getEventsList()).length"),0);
 run("state.liveData.persisted_overrides=[]");
 assert.equal(run("getDayInfo('2026-12-20').ogamaru.role"),"dep");
 
