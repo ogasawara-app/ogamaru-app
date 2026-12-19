@@ -135,6 +135,46 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       });
       assert.deepEqual(fit,{scroll:0,visible:true,contained:true},'Home with both changes at '+width+'x'+height);
     }
+    // A confirmed change can appear as a plain sailing in the same-day operator table.
+    const expiry=await dp.evaluate(()=>{
+      const date=getTodayStr(), data=state.liveData;
+      data.alerts[0].source='official_pair';
+      data.confirmation_schema=1;
+      data.source_status={hahajima_operator:'ok'};
+      data.hahajima_status={target_date:date,status:'通常運航',is_alert:'false'};
+      const row={target_date:date,direction:'back',departure:'12:00',status:'就航',
+        is_alert:false,cancelled:false,scheduled_rest:false,remarks:''};
+      data.hahajima_live_rows=[row];
+      function inspect(clock){
+        getJstTimeStr=()=>clock;
+        renderHome();
+        const day=getDayInfo(date);
+        return [document.getElementById('hahaStatusDivider').getClientRects().length>0,
+          day.haha.changedDirections.includes('back'),day.haha.back,
+          document.getElementById('ogaStatusMainText').getClientRects().length>0];
+      }
+      const before=inspect('15:59'), after=inspect('16:00');
+      const retained={};
+      for(const patch of [{cancelled:true},{remarks:'条件付運航'},{departure:'13:00'},{scheduled_rest:true}]){
+        data.hahajima_live_rows=[{...row,...patch}];
+        retained[Object.keys(patch)[0]]=currentNotices().length;
+      }
+      data.hahajima_live_rows=[row,row];
+      retained.multipleRows=currentNotices().length;
+      data.hahajima_live_rows=[row];
+      data.pending_ships=['haha'];
+      retained.pending=currentNotices().length;
+      data.pending_ships=[];
+      data.alerts.push({...data.alerts[0],new_arrival:'14:30'});
+      retained.conflict=currentNotices().length;
+      data.alerts.pop();
+      delete data.alerts[0].new_arrival;
+      retained.unknownArrival=currentNotices().length;
+      return {before,after,retained};
+    });
+    assert.deepEqual(expiry,{before:[true,true,'12:00 → 14:00',true],
+      after:[false,false,'12:00 → 14:00',true],
+      retained:{cancelled:1,remarks:1,departure:1,scheduled_rest:1,multipleRows:1,pending:1,conflict:2,unknownArrival:1}});
     // Check both transitions and every distinct card in one complete voyage.
     const cases=[
       ['16','10:00','明日12月17日(木)11:00入港',0],

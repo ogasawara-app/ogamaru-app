@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="119" />
+  <meta name="ogacale-release" content="120" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -1205,10 +1205,21 @@
       if(dep===null||arr===null||now===null||arr<=dep||now<arr+120)return null;
       const dir=port==='父島'?'out':'back';
       const rows=(data.hahajima_live_rows||[]).filter(r=>r.target_date===today&&r.direction===dir);
-      if(rows.length!==1||!rows[0].is_alert||rows[0].cancelled||hahaTimeMinutes(rows[0].departure)!==dep)return null;
+      if(rows.length!==1)return null;
+      const row=rows[0];
+      if(row.cancelled||row.scheduled_rest||hahaTimeMinutes(row.departure)!==dep)return null;
+      // A paired ferry notice supplies both times even when the operator
+      // lists the revised departure as a regular sailing without an alert.
+      if(!row.is_alert){
+        if(n.source!=='official_pair'||n.kind!=='time_change'||!n.confirmed_ships?.includes('haha')||
+           n.direction!==dir||data.pending_ships?.includes('haha')||row.is_alert!==false||
+           row.status!=='就航'||row.remarks)return null;
+        const sameLeg=(data.alerts||[]).filter(a=>a.vessel==='haha'&&a.direction===dir&&a.target_dates?.includes(today));
+        if(sameLeg.length!==1)return null;
+      }
       // Do not suppress another active warning or ambiguous operator row.
-      if(/欠航|運休|未定|条件付|抜港|中止|確認|相違|複数便/.test(String(rows[0].status||'')+' '+String(rows[0].remarks||'')))return null;
-      return {direction:dir,departure:rows[0].departure};
+      if(/欠航|運休|未定|条件付|抜港|中止|確認|相違|複数便/.test(String(row.status||'')+' '+String(row.remarks||'')))return null;
+      return {direction:dir,departure:row.departure};
     }
     function completedHahaNotices(data=state.liveData,today=getTodayStr(),clock=getJstTimeStr()) {
       return (data?.alerts||[]).filter(n=>completedHahaNotice(n,data,today,clock));
