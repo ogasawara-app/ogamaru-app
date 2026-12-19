@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="114" />
+  <meta name="ogacale-release" content="115" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -1887,8 +1887,9 @@
         ogBadge = `<span class="px-2 py-0.5 rounded-md ${og.isChanged ? 'bg-rose-600 text-white' : 'bg-sky-600 text-white'} text-[11px] font-bold">${og.isChanged ? '時間変更' : '入港日'}</span>`;
       } else if (og.role === 'dep') {
         const moved=og.voyage.movedFrom;
+        const previous=moved ? '変更前 '+fmtDateShort(moved) : '通常';
         ogText = og.isChanged
-          ? `<span class="font-extrabold text-rose-700">父島出港 ${og.time}発に変更</span>`
+          ? `<span class="font-extrabold text-rose-700">父島 出港 ${og.time}発</span> <span class="text-xs text-slate-400">（${previous} ${og.voyage.depTime}）</span>`
           : `父島 出港（${og.time}発）`;
         ogBadge = `<span class="px-2 py-0.5 rounded-md ${og.isChanged ? 'bg-rose-600 text-white' : 'bg-amber-500 text-white'} text-[11px] font-bold">${moved ? '出港日変更' : og.isChanged ? '時間変更' : '出港日'}</span>`;
       } else if (og.role === 'stay') {
