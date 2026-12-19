@@ -169,33 +169,39 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
         assert.deepEqual(result,[expected,puffs,true,true],width+'px '+day+' '+clock);
       }
     }
-    // One small puff after the ship recedes. It lingers briefly, then clears before restart.
+    // The last puff holds for 2.05s, then fades softly over 0.68s without changing the voyage.
     const farewell=await dp.evaluate(()=>{
       const trip=makeShip(true);
       const frames=[];
       const cloudX=[];
-      let progress;
-      for(const ms of [6050,6300,6500,9000,9700,10250,10500]){
+      let progress,scaleX;
+      for(const ms of [6050,6300,6500,8150,8490,8650,8830,10500]){
         paintHomeShip(trip,ms);
         const visible=[...trip.puffs].filter(p=>Number(p.getAttribute('opacity'))>0);
         if(ms===6500){
           const center=new DOMPoint(22,18).matrixTransform(trip.ship.transform.baseVal.consolidate().matrix);
           progress=(center.x-28)/24;
         }
-        if(visible.length)cloudX.push(visible[0].transform.baseVal.consolidate().matrix.e);
-        frames.push([Number(trip.ship.getAttribute('opacity'))>0,visible.length,
-          visible.some(p=>Number(p.getAttribute('opacity'))>.97)]);
+        if(visible.length){
+          const matrix=visible[0].transform.baseVal.consolidate().matrix;
+          cloudX.push(matrix.e);
+          if(ms===8150)scaleX=matrix.a;
+        }
+        const opacity=visible.length ? Number(visible[0].getAttribute('opacity')) : 0;
+        frames.push([Number(trip.ship.getAttribute('opacity'))>0,visible.length,Number(opacity.toFixed(3))]);
       }
-      return {frames,cloudX,progress};
+      return {frames,cloudX,progress,scaleX,cycleMs:trip.cycleMs};
     });
     assert.ok(farewell.progress>.33 && farewell.progress<.5);
     assert.ok(farewell.cloudX.every((x,i,xs)=>!i || x<xs[i-1]));
     const drift=farewell.cloudX[0]-farewell.cloudX.at(-1);
     assert.ok(drift>2 && drift<5);
+    assert.equal(farewell.cycleMs,11350);
+    assert.ok(Math.abs(farewell.scaleX-.415)<.001);
     assert.deepEqual(farewell.frames,[
-      [true,0,false],[true,1,false],[true,1,true], // earlier release
-      [false,1,true],[false,1,false],             // cloud alone, then fading
-      [false,0,false],[true,0,false]              // clear before the next ship
+      [true,0,0],[true,1,.469],[true,1,.9], // release at 6.10s
+      [true,1,.9],[true,1,.414],[true,1,.118], // start, midpoint and tail of fade
+      [false,0,0],[true,0,0] // gone at 8.83s and still clear on restart
     ]);
     await dp.emulateMedia({reducedMotion:'reduce'});
     const changed=await dp.evaluate(()=>{
