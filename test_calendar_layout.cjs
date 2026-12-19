@@ -173,15 +173,26 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
     const farewell=await dp.evaluate(()=>{
       const trip=makeShip(true);
       const frames=[];
-      for(const ms of [6900,7200,7400,9000,9700,10250,10500]){
+      const cloudX=[];
+      let progress;
+      for(const ms of [6050,6300,6500,9000,9700,10250,10500]){
         paintHomeShip(trip,ms);
         const visible=[...trip.puffs].filter(p=>Number(p.getAttribute('opacity'))>0);
+        if(ms===6500){
+          const center=new DOMPoint(22,18).matrixTransform(trip.ship.transform.baseVal.consolidate().matrix);
+          progress=(center.x-28)/24;
+        }
+        if(visible.length)cloudX.push(visible[0].transform.baseVal.consolidate().matrix.e);
         frames.push([Number(trip.ship.getAttribute('opacity'))>0,visible.length,
           visible.some(p=>Number(p.getAttribute('opacity'))>.97)]);
       }
-      return frames;
+      return {frames,cloudX,progress};
     });
-    assert.deepEqual(farewell,[
+    assert.ok(farewell.progress>.33 && farewell.progress<.5);
+    assert.ok(farewell.cloudX.every((x,i,xs)=>!i || x<xs[i-1]));
+    const drift=farewell.cloudX[0]-farewell.cloudX.at(-1);
+    assert.ok(drift>2 && drift<5);
+    assert.deepEqual(farewell.frames,[
       [true,0,false],[true,1,false],[true,1,true], // earlier release
       [false,1,true],[false,1,false],             // cloud alone, then fading
       [false,0,false],[true,0,false]              // clear before the next ship
