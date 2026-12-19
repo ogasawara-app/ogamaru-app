@@ -173,7 +173,7 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
     const farewell=await dp.evaluate(()=>{
       const trip=makeShip(true);
       const frames=[];
-      for(const ms of [7400,7600,8700,9000,9500]){
+      for(const ms of [6900,7200,7400,9000,9700,10250,10500]){
         paintHomeShip(trip,ms);
         const visible=[...trip.puffs].filter(p=>Number(p.getAttribute('opacity'))>0);
         frames.push([Number(trip.ship.getAttribute('opacity'))>0,visible.length,
@@ -181,7 +181,11 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       }
       return frames;
     });
-    assert.deepEqual(farewell,[[true,0,false],[true,1,false],[true,1,true],[false,1,false],[false,0,false]]);
+    assert.deepEqual(farewell,[
+      [true,0,false],[true,1,false],[true,1,true], // earlier release
+      [false,1,true],[false,1,false],             // cloud alone, then fading
+      [false,0,false],[true,0,false]              // clear before the next ship
+    ]);
     await dp.emulateMedia({reducedMotion:'reduce'});
     const changed=await dp.evaluate(()=>{
       getTodayStr=()=> '2026-12-17';
