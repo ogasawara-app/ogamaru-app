@@ -579,12 +579,12 @@ assert.equal(run("homeTimeline(homeFixture,'2026-12-01','07:24','2026-11-28_arr'
 assert.equal(run("homeTimeline(homeFixture,'2026-12-01','07:24','missing').center.date"),'2026-12-01');
 assert.equal(run("homeTimeline(homeFixture,'2026-12-09','07:24').prev.date"),'2026-12-08');
 // The automatic card follows the effective JST time, including a late change across midnight.
-assert.equal(run("homeTimeline(homeFixture,'2026-12-01','15:29').center.type"),'dep');
-assert.equal(run("homeTimeline(homeFixture,'2026-12-01','15:30').center.type"),'arr');
-assert.equal(run("homeTimeline(homeFixture,'2026-12-05','11:29').center.type"),'arr');
-assert.equal(run("homeTimeline(homeFixture,'2026-12-05','11:30').center.type"),'dep');
-assert.equal(run("homeTimeline([{date:'2026-12-31',time:'23:50'}],'2027-01-01','00:19').center.date"),'2026-12-31');
-assert.equal(run("homeTimeline([{date:'2026-12-31',time:'23:50'}],'2027-01-01','00:20').center"),null);
+assert.equal(run("homeTimeline(homeFixture,'2026-12-01','15:04').center.type"),'dep');
+assert.equal(run("homeTimeline(homeFixture,'2026-12-01','15:05').center.type"),'arr');
+assert.equal(run("homeTimeline(homeFixture,'2026-12-05','11:04').center.type"),'arr');
+assert.equal(run("homeTimeline(homeFixture,'2026-12-05','11:05').center.type"),'dep');
+assert.equal(run("homeTimeline([{date:'2026-12-31',time:'23:58'}],'2027-01-01','00:02').center.date"),'2026-12-31');
+assert.equal(run("homeTimeline([{date:'2026-12-31',time:'23:58'}],'2027-01-01','00:03').center"),null);
 assert.ok(!html.includes('id="homeUnverified"'));
 assert.ok(!html.includes('（要公式確認）'));
 assert.ok(!html.includes('id="nextTimeNormal"'));

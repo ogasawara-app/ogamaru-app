@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="121" />
+  <meta name="ogacale-release" content="122" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -1588,8 +1588,8 @@
     function homeEventKey(ev){return ev?ev.date+'_'+ev.type:null;}
     function homeTimeline(events,today,clock,key=null){
       // Events already include confirmed time changes. Keep the current one
-      // for 30 minutes, including when the grace period crosses midnight.
-      const cutoff=Date.parse(today+'T'+clock+':00+09:00')-30*60*1000;
+      // for 5 minutes, including when the grace period crosses midnight.
+      const cutoff=Date.parse(today+'T'+clock+':00+09:00')-5*60*1000;
       const next=events.findIndex(e=>Date.parse(e.date+'T'+e.time+':00+09:00')>cutoff);
       const automatic=next===-1?events.length:next;
       const selected=key?events.findIndex(e=>homeEventKey(e)===key):-1;

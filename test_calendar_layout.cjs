@@ -178,12 +178,12 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
     // Check both transitions and every distinct card in one complete voyage.
     const cases=[
       ['16','10:00','明日12月17日(木)11:00入港',0],
-      ['17','11:29','本日11:00入港12月17日(木)',3],
-      ['17','11:30','次回出港12月20日(日)あと3日',0],
+      ['17','11:04','本日11:00入港12月17日(木)',3],
+      ['17','11:05','次回出港12月20日(日)あと3日',0],
       ['18','09:00','次回出港12月20日(日)あと2日',0],
       ['19','09:00','明日12月20日(日)15:00出港',0],
-      ['20','15:29','本日15:00出港12月20日(日)',3],
-      ['20','15:30','次回入港12月23日(水)あと3日',0],
+      ['20','15:04','本日15:00出港12月20日(日)',3],
+      ['20','15:05','次回入港12月23日(水)あと3日',0],
       ['21','09:00','次回入港12月23日(水)あと2日',0],
       ['22','09:00','明日12月23日(水)11:00入港',0]
     ];
@@ -280,9 +280,9 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
         renderHome();
         return document.getElementById('nextEventBox').innerText.replace(/\s/g,'');
       };
-      const pending=inspect('12:29');
+      const pending=inspect('12:04');
       const still=homeShip?.frame===0 && homeShip.ship.getAttribute('opacity')==='1';
-      const following=inspect('12:30');
+      const following=inspect('12:05');
       state.liveData.cancellations=[{target_date:'2026-12-17',type:'arr'}];
       return [pending,still,following,inspect('10:00'),homeShip===null];
     });
