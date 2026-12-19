@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="113" />
+  <meta name="ogacale-release" content="114" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -1586,11 +1586,12 @@
     }
     // Only the active home card animates. Each voyage runs in one direction.
     const DEPARTURE_FADE_SEC=7.6;
+    const DEPARTURE_GONE_SEC=8.80; // The farewell cloud begins fading as the ship disappears.
     // Begin at a quarter of the rightward run so the puff blooms just before halfway.
     const FAREWELL_SEC=6.10;
     // Keep the original drift and departure cycle independent of the shorter fade.
     const FAREWELL_MOTION_SEC=4.15;
-    const FAREWELL_HOLD_SEC=2.05;
+    const FAREWELL_BLOOM_SEC=2.05;
     const FAREWELL_FADE_SEC=.68;
     const DEPARTURE_RESET_SEC=10.30;
     let homeShip=null;
@@ -1625,7 +1626,7 @@
       const reset=out?smooth((secs-DEPARTURE_RESET_SEC)/.95):0;
       const move=out?1-proximity:proximity;
       // Keep the distant funnel visible at release. The last puff outlives the hull.
-      const opacity=out ? Math.max(smooth(side),.55*(1-smooth((secs-DEPARTURE_FADE_SEC)/1.2)))+reset
+      const opacity=out ? Math.max(smooth(side),.55*(1-smooth((secs-DEPARTURE_FADE_SEC)/(DEPARTURE_GONE_SEC-DEPARTURE_FADE_SEC))))+reset
                         : (.17+.83*smooth(side))*(1-fade)+.17*reappear;
       ship.setAttribute('opacity',opacity);
       const cx=out&&secs>=9.3?28:52-24*side;
@@ -1647,11 +1648,11 @@
         const puffX=initialX-wind*drift;
         const puffY=initialY-rise*lift;
         const elapsedSec=secs-start;
-        const bloom=farewell ? elapsedSec/FAREWELL_HOLD_SEC : age;
+        const bloom=farewell ? elapsedSec/FAREWELL_BLOOM_SEC : age;
         const scale=ratio*(.2+.72*smooth(bloom/(out ? .34 : .20))+.23*age);
         const fadeStart=out ? .53 : .49;
         const alpha=farewell
-          ? .90*(1-smooth((elapsedSec-FAREWELL_HOLD_SEC)/FAREWELL_FADE_SEC))**1.12
+          ? .90*(1-smooth((secs-DEPARTURE_GONE_SEC)/FAREWELL_FADE_SEC))**1.12
           : (out ? .98 : .94)*(1-smooth((age-fadeStart)/(1-fadeStart)));
         const puffAlpha=alpha*smooth(bloom/(out ? .19 : .14));
         puff.setAttribute('transform',`translate(${puffX} ${puffY}) scale(${scale*(.94+.18*age)} ${scale*(1.04-.12*age)})`);
@@ -1886,9 +1887,8 @@
         ogBadge = `<span class="px-2 py-0.5 rounded-md ${og.isChanged ? 'bg-rose-600 text-white' : 'bg-sky-600 text-white'} text-[11px] font-bold">${og.isChanged ? '時間変更' : '入港日'}</span>`;
       } else if (og.role === 'dep') {
         const moved=og.voyage.movedFrom;
-        const previous=moved ? '変更前 '+fmtDateShort(moved) : '通常';
         ogText = og.isChanged
-          ? `<span class="font-extrabold text-rose-700">父島 出港 ${og.time}発</span> <span class="text-xs text-slate-400">（${previous} ${og.voyage.depTime}）</span>`
+          ? `<span class="font-extrabold text-rose-700">父島出港 ${og.time}発に変更</span>`
           : `父島 出港（${og.time}発）`;
         ogBadge = `<span class="px-2 py-0.5 rounded-md ${og.isChanged ? 'bg-rose-600 text-white' : 'bg-amber-500 text-white'} text-[11px] font-bold">${moved ? '出港日変更' : og.isChanged ? '時間変更' : '出港日'}</span>`;
       } else if (og.role === 'stay') {

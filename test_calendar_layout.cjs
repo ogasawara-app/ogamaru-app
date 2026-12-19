@@ -169,13 +169,13 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
         assert.deepEqual(result,[expected,puffs,true,true],width+'px '+day+' '+clock);
       }
     }
-    // The last puff holds for 2.05s, then fades softly over 0.68s without changing the voyage.
+    // The last puff stays visible until the ship is gone, then fades over 0.68s.
     const farewell=await dp.evaluate(()=>{
       const trip=makeShip(true);
       const frames=[];
       const cloudX=[];
       let progress,scaleX;
-      for(const ms of [6050,6300,6500,8150,8490,8650,8830,10500]){
+      for(const ms of [6050,6300,6500,8150,8800,9140,9300,9480,10500]){
         paintHomeShip(trip,ms);
         const visible=[...trip.puffs].filter(p=>Number(p.getAttribute('opacity'))>0);
         if(ms===6500){
@@ -200,8 +200,9 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
     assert.ok(Math.abs(farewell.scaleX-.415)<.001);
     assert.deepEqual(farewell.frames,[
       [true,0,0],[true,1,.469],[true,1,.9], // release at 6.10s
-      [true,1,.9],[true,1,.414],[true,1,.118], // start, midpoint and tail of fade
-      [false,0,0],[true,0,0] // gone at 8.83s and still clear on restart
+      [true,1,.9],[false,1,.9], // still bright when the hull disappears
+      [false,1,.414],[false,1,.118], // only the cloud is fading
+      [false,0,0],[true,0,0] // gone at 9.48s and still clear on restart
     ]);
     await dp.emulateMedia({reducedMotion:'reduce'});
     const changed=await dp.evaluate(()=>{
@@ -229,16 +230,22 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
         const cell=date=>document.querySelector(`#calendarGrid [data-date="${date}"]`);
         const row={type:'dep',target_date:original,new_time:'13:30'};
         state.liveData={schema_version:2,alerts:[],cancellations:[],persisted_overrides:[row]};
+        const departureDetail=()=>document.querySelector('#calDetailCard > div:nth-child(2) > div:first-child > span:last-child');
+        state.selectedDate=original;
         renderCalendar();
         const revised=cell(original).innerText.replace(/\s/g,'');
+        const changedTime=departureDetail().innerText;
         row.new_time='15:00';
         renderCalendar();
         const normal=cell(original).innerText.replace(/\s/g,'');
+        const normalTime=departureDetail().innerText;
         row.original_date=original; row.target_date=moved;
+        state.selectedDate=moved;
         renderCalendar();
         const btn=cell(moved),clock=btn.querySelector('.oga-dep-time');
         const detail=document.getElementById('calDetailCard').innerText;
-        const movedLabel=detail.includes('出港日変更') && detail.includes('変更前 12月20日 15:00');
+        const movedLabel=detail.includes('出港日変更') && departureDetail().innerText==='父島出港 15:00発に変更' &&
+          departureDetail().querySelector('.text-rose-700')?.innerText==='父島出港 15:00発に変更';
         const badge=clock.previousElementSibling;
         const fits=badge.classList.contains('bg-rose-600') &&
           badge.getBoundingClientRect().bottom<=clock.getBoundingClientRect().top &&
@@ -248,9 +255,10 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
         const old=cell(original).innerText.replace(/\s/g,'');
         state.liveData.cancellations=[{target_date:moved,type:'dep'}];
         renderCalendar();
-        return [revised,normal,early,old,fits,movedLabel,cell(moved).innerText.replace(/\s/g,'')];
+        return [revised,normal,early,old,fits,movedLabel,cell(moved).innerText.replace(/\s/g,''),changedTime,normalTime];
       });
-      assert.deepEqual(cells,['20出港13:30','20出港','19出港15:00荷物','20',true,true,'19欠航情報荷物']);
+      assert.deepEqual(cells,['20出港13:30','20出港','19出港15:00荷物','20',true,true,'19欠航情報荷物',
+        '父島出港 13:30発に変更','父島 出港（15:00発）']);
     }
     await dc.close();
     console.log('Home dates retain 10px side margins across nine widths and three font settings');
