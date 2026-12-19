@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="115" />
+  <meta name="ogacale-release" content="116" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -1649,13 +1649,16 @@
         const puffY=initialY-rise*lift;
         const elapsedSec=secs-start;
         const bloom=farewell ? elapsedSec/FAREWELL_BLOOM_SEC : age;
-        const scale=ratio*(.2+.72*smooth(bloom/(out ? .34 : .20))+.23*age);
+        const bloomEnd=out ? .34 : .20;
+        // Hold the last puff's shape once it opens. Drift and fading continue.
+        const shapeAge=farewell ? Math.min(age,bloomEnd*FAREWELL_BLOOM_SEC/duration) : age;
+        const scale=ratio*(.2+.72*smooth(bloom/bloomEnd)+.23*shapeAge);
         const fadeStart=out ? .53 : .49;
         const alpha=farewell
           ? .90*(1-smooth((secs-DEPARTURE_GONE_SEC)/FAREWELL_FADE_SEC))**1.12
           : (out ? .98 : .94)*(1-smooth((age-fadeStart)/(1-fadeStart)));
         const puffAlpha=alpha*smooth(bloom/(out ? .19 : .14));
-        puff.setAttribute('transform',`translate(${puffX} ${puffY}) scale(${scale*(.94+.18*age)} ${scale*(1.04-.12*age)})`);
+        puff.setAttribute('transform',`translate(${puffX} ${puffY}) scale(${scale*(.94+.18*shapeAge)} ${scale*(1.04-.12*shapeAge)})`);
         puff.setAttribute('opacity',puffAlpha);
       });
       const d=27+7.2*(proximity+reset)+Math.sin(phase*3-.32)*1.2;
