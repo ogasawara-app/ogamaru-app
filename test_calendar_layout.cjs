@@ -169,10 +169,10 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
         assert.deepEqual(result,[expected,puffs,true,true],width+'px '+day+' '+clock);
       }
     }
-    // The ship recedes in place for four seconds before moving right.
+    // The ship recedes in place for 4.5 seconds before moving right.
     const recession=await dp.evaluate(()=>{
       const trip=makeShip(true);
-      return [1750,2750,3750,4750,5750,6000].map(ms=>{
+      return [1750,2875,4000,5125,6250,6500].map(ms=>{
         paintHomeShip(trip,ms);
         const matrix=trip.ship.transform.baseVal.consolidate().matrix;
         const center=new DOMPoint(22,18).matrixTransform(matrix);
@@ -188,7 +188,7 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       const frames=[];
       const cloudX=[];
       let progress;
-      const release=6700;
+      const release=7200;
       for(const ms of [-50,200,400,2050,2700,3040,3200,3380,4400]){
         paintHomeShip(trip,release+ms);
         const visible=[...trip.puffs].filter(p=>Number(p.getAttribute('opacity'))>0);
@@ -222,14 +222,14 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
     assert.ok(drift>4.8 && drift<5.1); // 0.20s to 3.20s after release, in SVG units
     const tailDrift=farewell.cloudX[3]-farewell.cloudX.at(-1);
     assert.ok(Math.abs(tailDrift-drift/6)<.01); // constant wind through the last 0.50s sampled
-    assert.equal(farewell.cycleMs,11950);
+    assert.equal(farewell.cycleMs,12450);
     assert.ok(farewell.opening.every((s,i)=>s>0 && s<farewell.size[i]));
     assert.ok(Math.abs(farewell.size[0]-.363)<.001 && Math.abs(farewell.size[1]-.381)<.001);
     assert.deepEqual(farewell.frames,[
-      [true,0,0],[true,1,.469],[true,1,.9], // release at 6.70s
+      [true,0,0],[true,1,.469],[true,1,.9], // release at 7.20s
       [true,1,.9],[false,1,.9], // still bright when the hull disappears
       [false,1,.414],[false,1,.118], // only the cloud is fading
-      [false,0,0],[true,0,0] // gone at 10.08s and still clear on restart
+      [false,0,0],[true,0,0] // gone at 10.58s and still clear on restart
     ]);
     await dp.emulateMedia({reducedMotion:'reduce'});
     const changed=await dp.evaluate(()=>{
