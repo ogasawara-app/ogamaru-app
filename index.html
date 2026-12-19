@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="112" />
+  <meta name="ogacale-release" content="113" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -1588,16 +1588,17 @@
     const DEPARTURE_FADE_SEC=7.6;
     // Begin at a quarter of the rightward run so the puff blooms just before halfway.
     const FAREWELL_SEC=6.10;
-    const FAREWELL_FADE_SEC=9.10;
-    const FAREWELL_END_SEC=10.25;
-    // Leave the screen to the last puff before fading in the next departure.
-    const DEPARTURE_RESET_SEC=FAREWELL_END_SEC+.05;
+    // Keep the original drift and departure cycle independent of the shorter fade.
+    const FAREWELL_MOTION_SEC=4.15;
+    const FAREWELL_HOLD_SEC=2.05;
+    const FAREWELL_FADE_SEC=.68;
+    const DEPARTURE_RESET_SEC=10.30;
     let homeShip=null;
     function makeShip(out){
       const svg=document.getElementById('portShipTemplate').content.firstElementChild.cloneNode(true);
-      // Each puff has a start time, lifetime, scale, horizontal drift and rise.
+      // Each puff has a start time, motion duration, scale, horizontal drift and rise.
       const clouds=out ?
-        [[.10,3.50,1,16.7,5.48],[2.45,3.05,.72,10.8,6.1],[FAREWELL_SEC,FAREWELL_END_SEC-FAREWELL_SEC,.42,4.6,8.6]] :
+        [[.10,3.50,1,16.7,5.48],[2.45,3.05,.72,10.8,6.1],[FAREWELL_SEC,FAREWELL_MOTION_SEC,.39,4.6,8.6]] :
         [[.78,2.55,.32,3.1,10.7],[1.66,2.38,.35,3.0,9.35],[2.54,2.12,.30,2.65,8.4]];
       const first=svg.querySelector('.smoke');
       for(let i=1;i<clouds.length;i++)first.before(first.cloneNode(true));
@@ -1645,11 +1646,14 @@
         const drift=farewell ? age*(1.3-.3*age) : age*(.68+.32*age);
         const puffX=initialX-wind*drift;
         const puffY=initialY-rise*lift;
-        // Keep the quick initial bloom even as the farewell hangs in the air longer.
-        const bloom=farewell ? (secs-start)/2.05 : age;
+        const elapsedSec=secs-start;
+        const bloom=farewell ? elapsedSec/FAREWELL_HOLD_SEC : age;
         const scale=ratio*(.2+.72*smooth(bloom/(out ? .34 : .20))+.23*age);
-        const fadeStart=farewell ? (FAREWELL_FADE_SEC-start)/duration : out ? .53 : .49;
-        const puffAlpha=(out ? .98 : .94)*smooth(bloom/(out ? .19 : .14))*(1-smooth((age-fadeStart)/(1-fadeStart)));
+        const fadeStart=out ? .53 : .49;
+        const alpha=farewell
+          ? .90*(1-smooth((elapsedSec-FAREWELL_HOLD_SEC)/FAREWELL_FADE_SEC))**1.12
+          : (out ? .98 : .94)*(1-smooth((age-fadeStart)/(1-fadeStart)));
+        const puffAlpha=alpha*smooth(bloom/(out ? .19 : .14));
         puff.setAttribute('transform',`translate(${puffX} ${puffY}) scale(${scale*(.94+.18*age)} ${scale*(1.04-.12*age)})`);
         puff.setAttribute('opacity',puffAlpha);
       });
