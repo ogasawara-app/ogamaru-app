@@ -205,7 +205,9 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
     assert.ok(farewell.progress>.33 && farewell.progress<.5);
     assert.ok(farewell.cloudX.every((x,i,xs)=>!i || x<xs[i-1]));
     const drift=farewell.cloudX[0]-farewell.cloudX.at(-1);
-    assert.ok(drift>2 && drift<5);
+    assert.ok(drift>4.8 && drift<5.1); // 6.30s to 9.30s, in SVG units
+    const tailDrift=farewell.cloudX[3]-farewell.cloudX.at(-1);
+    assert.ok(Math.abs(tailDrift-drift/6)<.01); // constant wind through the last 0.50s sampled
     assert.equal(farewell.cycleMs,11350);
     assert.ok(farewell.opening.every((s,i)=>s>0 && s<farewell.size[i]));
     assert.ok(Math.abs(farewell.size[0]-.363)<.001 && Math.abs(farewell.size[1]-.381)<.001);
