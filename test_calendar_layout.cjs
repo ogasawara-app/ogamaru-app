@@ -142,7 +142,7 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       ['17','11:30','次回出港12月20日(日)あと3日',0],
       ['18','09:00','次回出港12月20日(日)あと2日',0],
       ['19','09:00','明日12月20日(日)15:00出港',0],
-      ['20','15:29','本日15:00出港12月20日(日)',2],
+      ['20','15:29','本日15:00出港12月20日(日)',3],
       ['20','15:30','次回入港12月23日(水)あと3日',0],
       ['21','09:00','次回入港12月23日(水)あと2日',0],
       ['22','09:00','明日12月23日(水)11:00入港',0]
@@ -169,6 +169,18 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
         assert.deepEqual(result,[expected,puffs,true,true],width+'px '+day+' '+clock);
       }
     }
+    // One small puff after the ship recedes. It lingers briefly, then clears before restart.
+    const farewell=await dp.evaluate(()=>{
+      const trip=makeShip(true);
+      const frames=[];
+      for(const ms of [6500,7900,8250,8850,9500]){
+        paintHomeShip(trip,ms);
+        const visible=[...trip.puffs].filter(p=>Number(p.getAttribute('opacity'))>0);
+        frames.push([Number(trip.ship.getAttribute('opacity'))>0,visible.length]);
+      }
+      return frames;
+    });
+    assert.deepEqual(farewell,[[true,0],[true,1],[true,1],[false,1],[false,0]]);
     await dp.emulateMedia({reducedMotion:'reduce'});
     const changed=await dp.evaluate(()=>{
       getTodayStr=()=> '2026-12-17';
