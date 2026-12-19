@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="117" />
+  <meta name="ogacale-release" content="118" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -1585,15 +1585,19 @@
       return {prev:events[index-1]||null,center:events[index]||null,after:events[index+1]||null,browsing:selected>=0&&index!==automatic};
     }
     // Only the active home card animates. Each voyage runs in one direction.
-    const DEPARTURE_FADE_SEC=7.6;
-    const DEPARTURE_GONE_SEC=8.80; // The farewell cloud begins fading as the ship disappears.
+    const RECEDE_START_SEC=1.75;
+    const RECEDE_DURATION_SEC=4;
+    // Keep the rightward run and farewell in sync when the recession length changes.
+    const RIGHTWARD_START_SEC=RECEDE_START_SEC+RECEDE_DURATION_SEC;
+    const DEPARTURE_FADE_SEC=RIGHTWARD_START_SEC+2.45;
+    const DEPARTURE_GONE_SEC=RIGHTWARD_START_SEC+3.65;
     // Begin at a quarter of the rightward run so the puff blooms just before halfway.
-    const FAREWELL_SEC=6.10;
+    const FAREWELL_SEC=RIGHTWARD_START_SEC+.95;
     // Keep the original drift and departure cycle independent of the shorter fade.
     const FAREWELL_MOTION_SEC=4.15;
     const FAREWELL_BLOOM_SEC=2.05;
     const FAREWELL_FADE_SEC=.68;
-    const DEPARTURE_RESET_SEC=10.30;
+    const DEPARTURE_RESET_SEC=DEPARTURE_GONE_SEC+1.5;
     let homeShip=null;
     function makeShip(out){
       const svg=document.getElementById('portShipTemplate').content.firstElementChild.cloneNode(true);
@@ -1618,10 +1622,10 @@
       const fade=smooth((secs-7.85)/1.45);
       const reappear=smooth((secs-9.65)/.95);
       const distant=!out && secs>=9.45;
-      const departureSide=t=>1-coast(clamp((t-5.15)/3.25));
+      const departureSide=t=>1-coast(clamp((t-RIGHTWARD_START_SEC)/3.25));
       const side=out ? departureSide(secs)
                      : distant?0:coast(clamp((secs-.3)/3.1));
-      const proximity=out ? 1-smooth((secs-1.75)/3.4)
+      const proximity=out ? 1-smooth((secs-RECEDE_START_SEC)/RECEDE_DURATION_SEC)
                           : smooth((secs-3.4)/3.4)*(1-fade);
       const reset=out?smooth((secs-DEPARTURE_RESET_SEC)/.95):0;
       const move=out?1-proximity:proximity;
@@ -1629,8 +1633,9 @@
       const opacity=out ? Math.max(smooth(side),.55*(1-smooth((secs-DEPARTURE_FADE_SEC)/(DEPARTURE_GONE_SEC-DEPARTURE_FADE_SEC))))+reset
                         : (.17+.83*smooth(side))*(1-fade)+.17*reappear;
       ship.setAttribute('opacity',opacity);
-      const cx=out&&secs>=9.3?28:52-24*side;
-      const near=out?(secs>=9.3?1:proximity):(distant?0:smooth((secs-3.4)/3.4));
+      const resetPosition=out && secs>=DEPARTURE_GONE_SEC+.5;
+      const cx=resetPosition?28:52-24*side;
+      const near=out?(resetPosition?1:proximity):(distant?0:smooth((secs-3.4)/3.4));
       const size=.18+1.08*near;
       const rock=Math.sin(phase*3)*5.5*near;
       const y=12.5+near*(7.8+1.31*Math.sin(phase*3-.6));
