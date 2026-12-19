@@ -174,7 +174,7 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       const trip=makeShip(true);
       const frames=[];
       const cloudX=[];
-      let progress,scaleX;
+      let progress;
       for(const ms of [6050,6300,6500,8150,8800,9140,9300,9480,10500]){
         paintHomeShip(trip,ms);
         const visible=[...trip.puffs].filter(p=>Number(p.getAttribute('opacity'))>0);
@@ -185,19 +185,30 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
         if(visible.length){
           const matrix=visible[0].transform.baseVal.consolidate().matrix;
           cloudX.push(matrix.e);
-          if(ms===8150)scaleX=matrix.a;
         }
         const opacity=visible.length ? Number(visible[0].getAttribute('opacity')) : 0;
         frames.push([Number(trip.ship.getAttribute('opacity'))>0,visible.length,Number(opacity.toFixed(3))]);
       }
-      return {frames,cloudX,progress,scaleX,cycleMs:trip.cycleMs};
+      const sizeAt=ms=>{
+        paintHomeShip(trip,ms);
+        const matrix=trip.puffs[2].transform.baseVal.consolidate().matrix;
+        return [matrix.a,matrix.d];
+      };
+      const opening=sizeAt(6500);
+      const size=sizeAt(6800);
+      for(let ms=6820;ms<9480;ms+=20){
+        const [w,h]=sizeAt(ms);
+        if(w!==size[0] || h!==size[1])throw Error('Last puff resized at '+ms+'ms');
+      }
+      return {frames,cloudX,progress,opening,size,cycleMs:trip.cycleMs};
     });
     assert.ok(farewell.progress>.33 && farewell.progress<.5);
     assert.ok(farewell.cloudX.every((x,i,xs)=>!i || x<xs[i-1]));
     const drift=farewell.cloudX[0]-farewell.cloudX.at(-1);
     assert.ok(drift>2 && drift<5);
     assert.equal(farewell.cycleMs,11350);
-    assert.ok(Math.abs(farewell.scaleX-.415)<.001);
+    assert.ok(farewell.opening.every((s,i)=>s>0 && s<farewell.size[i]));
+    assert.ok(Math.abs(farewell.size[0]-.363)<.001 && Math.abs(farewell.size[1]-.381)<.001);
     assert.deepEqual(farewell.frames,[
       [true,0,0],[true,1,.469],[true,1,.9], // release at 6.10s
       [true,1,.9],[false,1,.9], // still bright when the hull disappears
