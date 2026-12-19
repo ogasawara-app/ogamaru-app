@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "updated_at": "2026-12-19 18:09 JST",
-  "updated_iso": "2026-12-19T18:09:01.353175+09:00",
+  "updated_at": "2026-12-20 06:28 JST",
+  "updated_iso": "2026-12-20T06:28:47.532025+09:00",
   "check_minutes": [
     675,
     840
@@ -10,8 +10,8 @@
     675,
     840
   ],
-  "oga_checked_iso": "2026-12-19T18:09:01.353175+09:00",
-  "haha_checked_iso": "2026-12-19T18:09:01.353175+09:00",
+  "oga_checked_iso": "2026-12-20T06:28:47.532025+09:00",
+  "haha_checked_iso": "2026-12-20T06:28:47.532025+09:00",
   "notice_schema": 2,
   "next_warning": false,
   "alerts": [
@@ -51,29 +51,12 @@
   "confirmed_view": {
     "confirmation_schema": 1,
     "pending_ships": [],
-    "confirmed_updated_iso": "2026-12-19T18:09:01.353175+09:00",
-    "oga_confirmed_iso": "2026-12-19T18:09:01.353175+09:00",
-    "haha_confirmed_iso": "2026-12-19T18:09:01.353175+09:00",
+    "confirmed_updated_iso": "2026-12-20T06:28:47.532025+09:00",
+    "oga_confirmed_iso": "2026-12-20T06:28:47.532025+09:00",
+    "haha_confirmed_iso": "2026-12-20T06:28:47.532025+09:00",
     "notice_schema": 2,
     "next_warning": false,
-    "alerts": [
-      {
-        "vessel": "haha",
-        "target_dates": [
-          "2026-12-19"
-        ],
-        "source": "official_pair",
-        "is_alert": true,
-        "confirmed_ships": [
-          "haha"
-        ],
-        "direction": "back",
-        "old_departure": "14:00",
-        "new_departure": "12:00",
-        "new_arrival": "14:00",
-        "kind": "time_change"
-      }
-    ],
+    "alerts": [],
     "unresolved_notices": [],
     "persisted_overrides": [
       {
@@ -95,34 +78,34 @@
     },
     "hahajima_live_rows": [
       {
-        "target_date": "2026-12-19",
+        "target_date": "2026-12-20",
         "direction": "out",
         "departure": "07:30",
         "cancelled": false,
         "is_alert": false,
         "scheduled_rest": false,
-        "published_at": "2026-12-19T16:54:00+09:00",
+        "published_at": "2026-12-20T06:23:00+09:00",
         "source_url": "https://www.tokaikisen.co.jp/schedule/",
         "status": "就航",
         "remarks": ""
       },
       {
-        "target_date": "2026-12-19",
+        "target_date": "2026-12-20",
         "direction": "back",
         "departure": "12:00",
         "cancelled": false,
         "is_alert": false,
         "scheduled_rest": false,
-        "published_at": "2026-12-19T16:54:00+09:00",
+        "published_at": "2026-12-20T06:23:00+09:00",
         "source_url": "https://www.tokaikisen.co.jp/schedule/",
         "status": "就航",
         "remarks": ""
       }
     ],
     "hahajima_status": {
-      "target_date": "2026-12-19",
+      "target_date": "2026-12-20",
       "source_url": "https://www.tokaikisen.co.jp/schedule/",
-      "published_at": "2026-12-19T16:54:00+09:00",
+      "published_at": "2026-12-20T06:23:00+09:00",
       "is_alert": "false",
       "status": "通常運航"
     }
@@ -135,36 +118,36 @@
   },
   "hahajima_live_rows": [
     {
-      "target_date": "2026-12-19",
+      "target_date": "2026-12-20",
       "direction": "out",
       "departure": "07:30",
       "cancelled": false,
       "is_alert": false,
       "scheduled_rest": false,
-      "published_at": "2026-12-19T16:54:00+09:00",
+      "published_at": "2026-12-20T06:23:00+09:00",
       "source_url": "https://www.tokaikisen.co.jp/schedule/",
       "status": "就航",
       "remarks": ""
     },
     {
-      "target_date": "2026-12-19",
+      "target_date": "2026-12-20",
       "direction": "back",
       "departure": "12:00",
       "cancelled": false,
       "is_alert": false,
       "scheduled_rest": false,
-      "published_at": "2026-12-19T16:54:00+09:00",
+      "published_at": "2026-12-20T06:23:00+09:00",
       "source_url": "https://www.tokaikisen.co.jp/schedule/",
       "status": "就航",
       "remarks": ""
     }
   ],
   "hahajima_status": {
-    "target_date": "2026-12-19",
+    "target_date": "2026-12-20",
     "source_url": "https://www.tokaikisen.co.jp/schedule/",
-    "published_at": "2026-12-19T16:54:00+09:00",
+    "published_at": "2026-12-20T06:23:00+09:00",
     "is_alert": "false",
     "status": "通常運航"
   },
-  "fingerprint": "11597eb0c1c2fac53b325e2e60cb9f685e7d0f5acbba39ed8d45eb6c07c7d231"
+  "fingerprint": "89d9a96b4b339f4a3b306de434f0e8715f98e4ea741ffab92f3171b34bb3036d"
 }
