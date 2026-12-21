@@ -453,3 +453,13 @@ class TimingContextTests(unittest.TestCase):
             slots=watch.choose_daytime({}, {},ship,urgency=(.97,840))
             self.assertEqual(len(set(slots)),2)
             self.assertLess(slots[1]+7,840)
+
+    def test_extra_gate(self):
+        now=NOW.replace(hour=12,minute=22)
+        state={"haha_context":f"{now.date()}|90|910|{NOW.isoformat()}"}
+        snapshot={"updated_iso":NOW.isoformat()}
+        self.assertFalse(watch.extra_haha(snapshot,state,now))
+        state["haha_high"]=bytes([4 if t==742 else 0 for t in watch.WAKES]).hex()
+        self.assertTrue(watch.extra_haha(snapshot,state,now))
+        state["haha_probe_day"]=now.date().isoformat()
+        self.assertFalse(watch.extra_haha(snapshot,state,now))

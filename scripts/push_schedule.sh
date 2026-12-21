@@ -21,7 +21,7 @@ for attempt in 1 2 3 4 5; do
     fi
     if git push origin HEAD:main; then
       if [[ "${GITHUB_EVENT_NAME:-}" == schedule && "${GITHUB_REF:-}" == refs/heads/main && -f schedule_data.json ]]; then
-        curl -fsS --max-time 12 -X POST -H "X-Refresh: 1" https://shimakoho.peachychord8.chatgpt.site/api/live -o /dev/null || echo "::warning::Refresh delayed"
+        python scripts/notify.py || curl -fsS --max-time 12 -X POST -H "X-Refresh: 1" https://shimakoho.peachychord8.chatgpt.site/api/live -o /dev/null || echo "::warning::Refresh delayed"
       fi
       exit 0
     fi

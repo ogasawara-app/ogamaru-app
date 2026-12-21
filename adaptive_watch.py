@@ -275,9 +275,29 @@ def record_check(state, now, reason, minutes):
         state["probe_day"] = day
 
 
+def extra_haha(snapshot, state, now):
+    risk, departure = context(state, "haha", now)
+    minute = now.hour*60+now.minute
+    if risk < .7 or minute >= departure or state.get("haha_probe_day")==now.date().isoformat():
+        return False
+    last = checked_at(snapshot,"haha")
+    if not last or now-last < timedelta(minutes=45) or waiting_for_retry(snapshot,now):
+        return False
+    bins = [(t,n) for t,n in zip(WAKES,high_bins(state,"haha")) if n]
+    samples = sum(n for _,n in bins)
+    if samples < 4:
+        return False
+    slots = tuple(m+7 for m in gates(snapshot,"haha"))
+    gain, target = best_probe(bins,slots)
+    return (gain >= 15*samples and target-7 <= minute < target+8
+            and min(abs(t-minute) for t in slots)>=30)
+
+
 def plan(snapshot, state, now, due=None):
     if due is None:
         due = due_ships(snapshot, now)
+    if "haha" not in due and extra_haha(snapshot,state,now):
+        due.add("haha")
     if "oga" in due:
         return "regular"
     # An independent Hahajima check must not consume an Ogasawara decision.
@@ -312,7 +332,7 @@ def probe_reason(snapshot, state, now):
     if not slot or not re.fullmatch(r"[0-9]{3,4}", slot) or int(slot) not in WAKES:
         return None
     target = now.replace(hour=0,minute=0,second=0,microsecond=0) + timedelta(minutes=int(slot)-7)
-    if last < target <= now < target+timedelta(hours=1) and near_departure(snapshot, now):
+    if last < target <= now < target+timedelta(hours=1) and (near_departure(snapshot, now) or (context(state,"oga",now)[0]>=.7 and minute<context(state,"oga",now)[1])):
         return "probe"
     return None
 
@@ -418,7 +438,7 @@ def read_state(path):
         if isinstance(data, dict) and all(isinstance(v, (str, type(None))) for v in data.values()):
             keys = ("checked", "slot_day", "slot", "probe_day", "timing", "learned",
                     "digest", "hint", "decision", "pending", "haha_timing", "haha_learned",
-                    "oga_high","haha_high","oga_context","haha_context")
+                    "oga_high","haha_high","haha_probe_day","oga_context","haha_context")
             return {key: data[key] for key in keys if key in data}
     except (OSError, ValueError):
         pass

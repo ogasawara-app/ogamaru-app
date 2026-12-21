@@ -1091,7 +1091,10 @@ def main() -> int:
         state_path = Path(os.environ["WATCH_STATE"])
         state = watch.read_state(state_path)
         checked = due_ships(prev_data, now_jst)
+        regular_haha = "haha" in checked
         reason = watch.plan(prev_data, state, now_jst, checked)
+        if not regular_haha and "haha" in checked:
+            state["haha_probe_day"] = now_jst.date().isoformat()
         if not reason:
             return 0
         if out_path.resolve() == Path("schedule_data.json").resolve():
