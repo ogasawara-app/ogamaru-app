@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>おがカレ｜利用集計</title>
+<style>body{background:#edf6fa;color:#103c50;font:16px/1.7 system-ui;margin:8vh auto;padding:1rem;max-width:26rem}main{background:white;border-radius:20px;padding:1.5rem}h1{font-size:1.25rem}a{display:block;text-align:center;background:#006c7c;color:white;border-radius:12px;padding:12px;text-decoration:none}button{background:none;border:0;color:#416478;padding:16px 0;font-size:14px}</style>
+<main><b>おがカレ</b><h1 id="result" role="status">設定を確認できませんでした</h1><p id="note">ブラウザのサイトデータ保存を許可して、再度開いてください。</p>
+<a href="./">おがカレを開く</a><button id="undo" hidden>このブラウザの除外を解除</button></main>
+<script>
+const key='ogacale_analytics_off_v1', result=document.querySelector('#result'),note=document.querySelector('#note'),undo=document.querySelector('#undo');
+function apply(off){
+ try{
+  if(off)localStorage.setItem(key,'1');else localStorage.removeItem(key);
+  if((localStorage.getItem(key)==='1')!==off)throw Error();
+  result.textContent=off?'このブラウザを集計から除外しました':'除外設定を解除しました';
+  note.textContent=off?'今後の閲覧は集計されません。サイトデータを消した場合は再設定してください。':'次回からブラウザの追跡拒否設定に従います。';
+  undo.hidden=!off;
+  if(off)try{document.cookie='ogacale_browser_v1=; Max-Age=0; Path='+new URL('.',location.href).pathname+'; SameSite=Lax; Secure'}catch{}
+ }catch{result.textContent='設定を保存できませんでした';note.textContent='通常のブラウザで開き直してください。'}
+}
+undo.onclick=()=>apply(false);
+apply(true);
+</script></html>
