@@ -431,3 +431,25 @@ class SeparateSchedules(unittest.TestCase):
         now=NOW.replace(hour=12,minute=52)
         self.assertEqual(due_ships(data,now),{"haha"})
         self.assertEqual(watch.plan(data,{"decision":"2026-12-18T12:45:00+09:00"},now),"decision")
+
+class TimingContextTests(unittest.TestCase):
+    def test_prior_only(self):
+        state={}
+        data={"waveAt":NOW.isoformat(),"days":[{"trips":[
+            {"ship":"H","base":(NOW+timedelta(hours=2)).isoformat(),"chance":{"changed":300,"total":345}}]}]}
+        watch.set_weights(state,data,NOW)
+        self.assertEqual(watch.context(state,"haha",NOW),(.87,727))
+        self.assertEqual(watch.context(state,"oga",NOW),(0,0))
+        self.assertEqual(watch.context(state,"haha",NOW-timedelta(minutes=1)),(0,0))
+        for _ in range(2):
+            watch.record_time(state,NOW+timedelta(minutes=15),"haha",2)
+        self.assertEqual(sum(watch.high_bins(state,"haha")),1)
+        stale={}
+        watch.set_weights(stale,data,NOW+timedelta(hours=19))
+        self.assertFalse(stale)
+
+    def test_gates(self):
+        for ship in ("oga","haha"):
+            slots=watch.choose_daytime({}, {},ship,urgency=(.97,840))
+            self.assertEqual(len(set(slots)),2)
+            self.assertLess(slots[1]+7,840)

@@ -135,13 +135,92 @@ def best_probe(bins, slots):
     return max((saved(t), t) for t in candidates)
 
 
-def choose_daytime(state, snapshot, ship="oga", together=None):
+def set_weights(state, data, now):
+    """Take a pre-publication snapshot. Only the two existing daytime gates may move."""
+    stamp = timestamp(data.get("waveAt"))
+    if not stamp or not timedelta(0) <= now-stamp <= timedelta(hours=18):
+        return
+    weights = {}
+    for day in data["days"]:
+        for trip in day["trips"]:
+            ship = {"O":"oga","H":"haha"}.get(trip["ship"])
+            at = timestamp(trip.get("known") or trip["base"])
+            rate = trip.get("chance")
+            if not ship or not at or not rate or not now < at <= now+timedelta(hours=72):
+                continue
+            a, n = rate["changed"], rate["total"]
+            if type(a) is not int or type(n) is not int or not 0 <= a <= n or not 175 <= n <= 345:
+                continue
+            hours = (at-now).total_seconds()/3600
+            score = round(100*a/n*(1 if hours<=24 else .75 if hours<=48 else .45))
+            minute = int((at-now.replace(hour=0,minute=0,second=0,microsecond=0)).total_seconds()/60)
+            if score > weights.get(ship,(0,))[0]:
+                weights[ship]=(score,minute)
+    for ship,(score,minute) in weights.items():
+        state[ship+"_context"]=f"{now.date()}|{score}|{minute}|{now.isoformat()}"
+
+
+def refresh_weights(state, snapshot, now):
+    if not (6 <= now.hour < 9 and os.environ.get("GITHUB_EVENT_NAME")=="schedule"
+            and os.environ.get("GITHUB_REF")=="refs/heads/main" and os.environ.get("GITHUB_ACTIONS")=="true"
+            and Path("schedule_data.json").resolve()==Path(os.environ.get("GITHUB_WORKSPACE","/"))/"schedule_data.json"
+            and any(not checked_at(snapshot,s) or checked_at(snapshot,s).astimezone(JST).date()<now.date()
+                    or checked_at(snapshot,s).astimezone(JST).hour<6 for s in ("oga","haha"))):
+        return
+    try:
+        from urllib.request import build_opener,HTTPRedirectHandler
+        class Direct(HTTPRedirectHandler):
+            def redirect_request(self,*args):return None
+        with build_opener(Direct()).open("https://shimakoho.peachychord8.chatgpt.site/api/board",timeout=4) as r:
+            if r.status==200 and r.headers.get_content_type()=="application/json":
+                set_weights(state,json.loads(r.read(50001)),now)
+    except Exception:
+        # Optional timing hint must never interrupt acquisition.
+        return
+
+
+def context(state,ship,now):
+    try:
+        day,score,minute,at=state[ship+"_context"].split("|")
+        if day==str(now.date()) and timestamp(at) and timestamp(at)<=now and 0<=int(score)<=100 and 360<int(minute)<=5000:
+            return int(score)/100,int(minute)
+    except (TypeError,AttributeError,KeyError,ValueError):
+        pass
+    return 0,0
+
+
+def learn_high(state, ship, published, wake):
+    risk,_=context(state,ship,published)
+    if risk < .5:return
+    counts=high_bins(state,ship)
+    if sum(counts)>=32:counts=[v//2 for v in counts]
+    counts[WAKES.index(wake)]+=1
+    state[ship+"_high"]=bytes(counts).hex()
+
+
+def high_bins(state,ship):
+    s=state.get(ship+"_high")
+    if isinstance(s,str) and len(s)==2*len(WAKES) and re.fullmatch('[0-9a-f]+',s):
+        counts=list(bytes.fromhex(s))
+        if sum(counts)<=32:return counts
+    return [0]*len(WAKES)
+
+
+def choose_daytime(state, snapshot, ship="oga", together=None, urgency=(0,0)):
     current = daytime(snapshot, ship)
     bins = [(t,n) for t,n in zip(WAKES, distribution(state, ship)) if n]
     total = sum(n for _,n in bins)
     haha = ship == "haha"
-    if haha and total < 6:  # three timed notices or equivalent weaker evidence
+    if haha and total < 6 and urgency[0] < .5:  # three timed notices or equivalent weaker evidence
         return current
+    risk,departure=urgency
+    seasonal=high_bins(state,ship)
+    samples=sum(seasonal)
+    if risk and samples>=4:
+        # Shrink the high-risk histogram towards the long-run distribution.
+        share=risk*min(.5,samples/(samples+12))
+        bins=[(t,(1-share)*n+share*total*h/samples)
+              for t,n,h in zip(WAKES,distribution(state,ship),seasonal) if n or h]
     morning, afternoon = (HAHA_MORNING, HAHA_AFTERNOON) if haha else (MORNING, AFTERNOON)
     def cost(pair):
         slots = (367, pair[0]+7, pair[1]+7, 1087)
@@ -149,6 +228,9 @@ def choose_daytime(state, snapshot, ship="oga", together=None):
         for t, n in bins:
             check = next(r for r in slots if r >= t)
             wait += (check-t)*n
+            if risk and t<departure:
+                wait += risk*n*(max(0,120-(departure-t))/120)*(check-t)
+                if check>=departure:wait += risk*n*90
             # Prefer a useful check before a scheduled departure.
             if haha and any(t < departure <= check for departure in (450, 720, 840)):
                 wait += 30*n
@@ -175,8 +257,8 @@ def daily_minutes(snapshot, state, now, ship="oga", together=None):
     # Freeze each plan for the whole day, including after cache eviction.
     updated = checked_at(snapshot, ship)
     start = now.replace(hour=6, minute=0, second=0, microsecond=0)
-    if now >= start and (not updated or updated < start) and state.get("timing" if ship == "oga" else "haha_timing"):
-        return list(choose_daytime(state, snapshot, ship, together))
+    if now >= start and (not updated or updated < start) and (state.get("timing" if ship == "oga" else "haha_timing") or context(state,ship,now)[0]):
+        return list(choose_daytime(state, snapshot, ship, together, context(state,ship,now)))
     return list(daytime(snapshot, ship))
 
 
@@ -267,6 +349,7 @@ def record_time(state, published, ship, weight):
     wake = ((minute+7)//15)*15+7
     if wake not in WAKES:
         return
+    learn_high(state,ship,published,wake)
     counts = distribution(state, ship)
     if sum(counts)+weight>32:
         counts = [n//2 for n in counts]
@@ -334,7 +417,8 @@ def read_state(path):
         data = json.loads(path.read_text())
         if isinstance(data, dict) and all(isinstance(v, (str, type(None))) for v in data.values()):
             keys = ("checked", "slot_day", "slot", "probe_day", "timing", "learned",
-                    "digest", "hint", "decision", "pending", "haha_timing", "haha_learned")
+                    "digest", "hint", "decision", "pending", "haha_timing", "haha_learned",
+                    "oga_high","haha_high","oga_context","haha_context")
             return {key: data[key] for key in keys if key in data}
     except (OSError, ValueError):
         pass

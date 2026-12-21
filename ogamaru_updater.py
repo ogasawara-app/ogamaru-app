@@ -1094,6 +1094,8 @@ def main() -> int:
         reason = watch.plan(prev_data, state, now_jst, checked)
         if not reason:
             return 0
+        if out_path.resolve() == Path("schedule_data.json").resolve():
+            watch.refresh_weights(state, prev_data, now_jst)
         minutes["oga"] = watch.daily_minutes(prev_data, state, now_jst)
         minutes["haha"] = watch.daily_minutes(prev_data, state, now_jst, "haha", minutes["oga"])
         if "oga" in checked or reason != "regular":
