@@ -705,3 +705,27 @@ assert.ok(returnDay[1].includes('母島発 12:00') && returnDay[1].includes('bg-
 assert.ok(!run("hahaDepartures(getDayInfo('2026-12-20').haha).map(hahaLegCompactHtml).join('')").includes('ha-change-time'));
 
 assert.doesNotMatch(html,/blog\.livedoor\.jp|workers\.dev\/sailing|readBulletin|sailingFlash/);
+
+run(`state.liveData={schema_version:2,persisted_overrides:[],tokyo_departures:[
+ {target_date:'2026-12-29',new_time:'13:30',cancelled:false}]};getJstTimeStr=()=> '11:30'`);
+assert.equal(run("getDayInfo('2026-12-29').ogamaru.time"),'13:30');
+assert.match(run("getShipStatus('2026-12-29')"),/停泊中/);
+assert.match(run("ogaChangeLines(null,'2026-12-27',[]).join()"),/12\/29 東京発 13:30に変更/);
+assert.equal(run("getEventsList().some(e=>e.date==='2026-12-30')"),false);
+run("getJstTimeStr=()=> '13:30'");
+assert.match(run("getShipStatus('2026-12-29')"),/航海中/);
+run("state.liveData.tokyo_departures=[{target_date:'2026-12-30',original_date:'2026-12-29',new_time:'11:00',cancelled:false}]");
+assert.equal(run("getDayInfo('2026-12-29').ogamaru.role"),'tokyoMoved');
+assert.equal(run("getDayInfo('2026-12-30').ogamaru.role"),'tokyoDep');
+assert.equal(run("getDayInfo('2026-12-30').haha.status"),'arr_conn');
+assert.match(run("getShipStatus('2026-12-29')"),/延期/);
+assert.match(run("ogaChangeLines(null,'2026-12-29',[]).join()"),/29日 → 12月30日 11:00/);
+run("state.liveData.tokyo_departures=[{target_date:'2026-12-29',cancelled:true}]");
+assert.equal(run("getDayInfo('2026-12-29').ogamaru.cancelled"),true);
+assert.match(run("getShipStatus('2026-12-29')"),/欠航/);
+assert.equal(run("getDayInfo('2026-12-30').ogamaru.role"),'arrPending');
+assert.equal(run("getDayInfo('2027-01-02').ogamaru.time"),'15:00');
+run("state.liveData.tokyo_departures=[{target_date:'2026-12-29',new_time:'11:00',cancelled:false}]");
+assert.equal(run("ogaChangeLines(null,'2026-12-27',[]).length"),0);
+assert.equal(run("getDayInfo('2026-12-30').ogamaru.role"),'arr');
+console.log('Tokyo departure, move, cancellation and regular service passed');

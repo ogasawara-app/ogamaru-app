@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="122" />
+  <meta name="ogacale-release" content="123" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -1353,12 +1353,32 @@
 
     // A confirmed early departure replaces only that sailing. Hahajima has
     // its own timetable, and a Tokyo arrival cannot be inferred from this.
+    function validTokyoDeparture(r) {
+      return validOperationDate(r?.target_date) &&
+        (r.original_date==null || (validOperationDate(r.original_date) &&
+          Math.abs(Date.parse(r.original_date)-Date.parse(r.target_date))<=3*86400000)) &&
+        (r.cancelled===true ? r.new_time==null :
+          r.cancelled===false && ((r.original_date && r.original_date!==r.target_date && r.new_time==null) ||
+            (typeof r.new_time==='string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(r.new_time))));
+    }
+    function tokyoChanges() {
+      const rows=state.liveData?.tokyo_departures;
+      if(state.liveData?.schema_version!==2 || !Array.isArray(rows))return [];
+      return rows.filter(r=>validTokyoDeparture(r) && (r.cancelled || r.original_date || r.new_time!=='11:00'));
+    }
     function activeVoyages() {
       const rows = state.liveData?.persisted_overrides;
-      if (state.liveData?.schema_version !== 2 || !Array.isArray(rows)) return BASE_VOYAGES;
-      const moves = rows.filter(r => r?.type === 'dep' && r.original_date && validOverride(r));
-      if (!moves.length) return BASE_VOYAGES;
-      return BASE_VOYAGES.map(v => {
+      if (state.liveData?.schema_version !== 2) return BASE_VOYAGES;
+      const moves = (Array.isArray(rows)?rows:[]).filter(r => r?.type === 'dep' && r.original_date && validOverride(r));
+      const tokyo = tokyoChanges();
+      const affected = state.liveData.affected_arrivals || [];
+      if (!moves.length && !tokyo.length && !affected.length) return BASE_VOYAGES;
+      return BASE_VOYAGES.map(base => {
+        const out = tokyo.find(r => (r.original_date || r.target_date) === base.tokyoDep);
+        let v = base;
+        if (out || affected.includes(base.chichiArr)) {
+          v = {...base, tokyoChange:out, tokyoDep:out?.target_date || base.tokyoDep, checkArrival:true};
+        }
         const match = moves.filter(r => r.original_date === v.chichiDep && v.stayDates.includes(r.target_date));
         if (match.length !== 1) return v;
         const date = match[0].target_date;
@@ -1383,7 +1403,8 @@
           arrTime = ovArr;
           arrChanged = ovArr !== v.arrTime;
         }
-        events.push({
+        if (!v.checkArrival || explicitCancellation(v.chichiArr,'arr') ||
+            (ovArr && v.tokyoDep < v.chichiArr && !v.tokyoChange?.cancelled)) events.push({
           date: v.chichiArr,
           type: 'arr',
           label: '入港',
@@ -1417,12 +1438,24 @@
     function getDayInfo(dateStr, {overrides,voyages}=sailingPlan()) {
       let ogamaru = { role: 'none', label: '', time: '', isChanged: false, voyage: null };
       for (const v of voyages) {
+        const out=v.tokyoChange;
+        if (out && (v.tokyoDep===dateStr || out.original_date===dateStr)) {
+          const movedAway=v.tokyoDep!==dateStr;
+          ogamaru={role:movedAway?'tokyoMoved':'tokyoDep', label:'東京発', time:movedAway?'':out.new_time||'',
+                   isChanged:true, cancelled:out.cancelled, voyage:v};
+          break;
+        }
+        if (v.chichiArr === dateStr && v.checkArrival && !explicitCancellation(dateStr,'arr') &&
+            (!overrides[dateStr+'_arr'] || v.tokyoDep>=dateStr || out?.cancelled)) {
+          ogamaru={role:'arrPending',label:'父島入港未確認',time:'',isChanged:false,voyage:v};
+          break;
+        }
         if (v.chichiArr === dateStr) {
           const ovArr = overrides[`${dateStr}_arr`];
           ogamaru = { role: 'arr', label: '父島入港', time: ovArr || v.arrTime, isChanged: Boolean(ovArr && ovArr !== v.arrTime), voyage: v };
           break;
         }
-        if (v.stayDates.includes(dateStr)) {
+        if (v.stayDates.includes(dateStr) && (!out || v.tokyoDep < dateStr)) {
           ogamaru = { role: 'stay', label: '父島停泊中', time: '', isChanged: false, voyage: v };
           break;
         }
@@ -1443,7 +1476,7 @@
       } else if (HAHAJIMA_REST_DAYS.has(dateStr)) {
         haha = { status: 'rest', out: '', back: '', note: '運休日' };
 
-      } else if (ogamaru.role === 'arr') {
+      } else if (BASE_VOYAGES.some(v => v.chichiArr === dateStr)) {
         haha = { status: 'arr_conn', out: '12:00 → 14:00', back: '', note: 'おが丸入港日' };
       } else if (BASE_VOYAGES.some(v => v.chichiDep === dateStr)) {
         haha = { status: 'dep_conn', out: '7:30 → 9:30', back: '12:00 → 14:00', note: ogamaru.role==='dep'?'おが丸出港日':'通常の接続ダイヤ' };
@@ -1458,7 +1491,7 @@
       }
 
       haha = applyHahaLive(dateStr,haha);
-      ogamaru.cancelled = explicitCancellation(dateStr, ogamaru.role);
+      ogamaru.cancelled = ogamaru.cancelled || explicitCancellation(dateStr, ogamaru.role);
       return { ogamaru, haha };
     }
 
@@ -1469,8 +1502,14 @@
         const depT = overrides[`${v.chichiDep}_dep`] || v.depTime;
 
         if (v.tokyoDep === dateStr) {
-          return nowTime < '11:00' ? '東京（竹芝）停泊中（本日出港）' : '航海中（東京 → 父島）';
+          if(v.tokyoChange?.cancelled)return '東京発 欠航';
+          if(v.tokyoChange && !v.tokyoChange.new_time)return '東京発 時刻未確認';
+          return nowTime < (v.tokyoChange?.new_time || '11:00') ? '東京（竹芝）停泊中（本日出港）' : '航海中（東京 → 父島）';
         }
+        if (v.tokyoChange && dateStr < v.tokyoDep && dateStr >= v.tokyoChange.original_date)
+          return v.tokyoChange.cancelled?'東京発 欠航':'東京（竹芝）出港延期';
+        if (v.checkArrival && dateStr>=v.chichiArr && dateStr<v.chichiDep &&
+            (!overrides[v.chichiArr+'_arr'] || v.tokyoDep>=v.chichiArr || v.tokyoChange?.cancelled)) return '父島入港未確認';
         if (v.chichiArr === dateStr) {
           return nowTime < arrT ? `航海中（東京 → 父島・本日${arrT}入港）` : '父島停泊中（本日入港）';
         }
@@ -1537,6 +1576,14 @@
         const dates=targets.filter(d=>d>=today).sort();
         if(targets.length&&!dates.length)continue;
         lines.push({date:dates[0]||'9999',text:withOperationDate(dates,today,compactNoticeChange(n))});
+      }
+      for(const row of tokyoChanges()){
+        const day=row.target_date, old=row.original_date;
+        if(day<today && (!old || old<today))continue;
+        const change=row.cancelled?'欠航':row.new_time?row.new_time+'に変更':'時刻未確認';
+        const text=old ? '東京発 '+fmtDateShort(old)+' → '+fmtDateShort(day)+' '+change :
+          withOperationDate([day],today,'東京発 '+change);
+        lines.push({date:old && old<day?old:day,text});
       }
       // Keep the fallback for dates outside the timetable, without duplicating a known event.
       if(override && !notices.length && validOperationDate(override.target_date) && override.target_date>=today &&
@@ -1858,6 +1905,12 @@
         }
 
         if (info.ogamaru.cancelled) tagHtml = '<span class="mt-0.5 px-1.5 rounded text-[10px] font-bold bg-rose-700 text-white">欠航情報</span>';
+        if (info.ogamaru.isChanged && info.ogamaru.role.startsWith('tokyo')) {
+          const og=info.ogamaru;
+          const label=og.cancelled?'東京欠航':og.role==='tokyoMoved'?'発日変更':'東京発';
+          tagHtml='<span class="mt-0.5 px-1 rounded text-[10px] font-bold bg-rose-600 text-white">'+label+'</span>';
+          if(og.time)tagHtml+='<span class="oga-dep-time">'+escapeHtml(og.time)+'</span>';
+        }
         const todayDot = isToday ? `<span class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-emerald-500" title="今日"></span>` : '';
 
         btn.innerHTML = `
@@ -1921,7 +1974,16 @@
         ogBadge = '<span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[11px] font-bold">東京発</span>';
       }
 
-      if (og.cancelled) { ogText = '欠航情報あり（公式確認）'; ogBadge = '<span class="text-xs font-bold text-rose-700">欠航情報</span>'; }
+      if (og.role==='arrPending') ogText='父島 入港未確認';
+      if (og.isChanged && og.role.startsWith('tokyo')) {
+        const row=og.voyage.tokyoChange;
+        const when=row.original_date?fmtDateShort(row.target_date)+' ':'';
+        const before=row.original_date?fmtDateShort(row.original_date)+' ':'';
+        ogText='<span class="font-extrabold text-rose-700">東京（竹芝） '+when+(row.cancelled?'欠航':row.new_time?row.new_time+'発':'時刻未確認')+'</span>'+
+          ' <span class="text-xs text-slate-400">（変更前 '+before+'11:00）</span>';
+        ogBadge='<span class="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[11px] font-bold">'+
+          (row.cancelled?'欠航':row.original_date?'出港日変更':'時間変更')+'</span>';
+      } else if (og.cancelled) { ogText = '欠航情報あり（公式確認）'; ogBadge = '<span class="text-xs font-bold text-rose-700">欠航情報</span>'; }
       let haHtml = '';
       if (ha.status === 'unknown') {
         haHtml = 'ダイヤ未収録';
@@ -2620,6 +2682,10 @@
           }
         }
       }
+      if (data.tokyo_departures!=null && (!Array.isArray(data.tokyo_departures) ||
+          !data.tokyo_departures.every(validTokyoDeparture))) return false;
+      if (data.affected_arrivals!=null && (!Array.isArray(data.affected_arrivals) ||
+          !data.affected_arrivals.every(validOperationDate))) return false;
       if (data.next_warning != null && typeof data.next_warning !== 'boolean') return false;
       if (data.confirmed_view != null) {
         const v=data.confirmed_view;

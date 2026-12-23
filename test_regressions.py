@@ -480,3 +480,72 @@ class HahajimaPortLabelTests(unittest.TestCase):
             self.assertEqual(parse(label)[0]['direction'],'out')
         for label in ['父島発 母島発','父島行 母島行','不明']:
             self.assertEqual(parse(label),[])
+
+
+class TokyoDepartureTests(unittest.TestCase):
+    now = datetime(2026, 12, 28, 9, tzinfo=JST)
+    normal = {"target_date":"2026-12-29", "new_time":"11:00", "cancelled":False}
+    late = dict(normal, new_time="13:30")
+    moved = dict(normal, original_date="2026-12-29", target_date="2026-12-30")
+    cancel = {"target_date":"2026-12-29", "cancelled":True}
+
+    def test_tokyo_legs(self):
+        text = '12/29(火) 東京 11時00分発、1/2(土) 父島 15時00分発 の予定です。'
+        self.assertEqual(extract_tokyo_departures(text,self.now),[self.normal])
+        self.assertEqual(extract_schedule_updates(text,self.now)[0]["target_date"],"2027-01-02")
+        for text in ('１２月２９日（火）東京（竹芝）１３：３０発',
+                     '12月29日の東京出港時刻を11時00分から13時30分に変更します。',
+                     '12/29 竹芝桟橋発を午後1時半に変更します。',
+                     '12/29 東京発 11:00 → 13:30'):
+            self.assertEqual(extract_tokyo_departures(text,self.now),[self.late],text)
+        for text in ('12月29日東京出港便は欠航です。','12/29 東京発おがさわら丸は運休となります。'):
+            self.assertEqual(extract_tokyo_departures(text,self.now),[self.cancel])
+        self.assertEqual(extract_tokyo_departures('1/6 11:00 東京発', self.now)[0]["target_date"],'2027-01-06')
+
+    def test_no_guess(self):
+        for text in ('12/29 東京 15時00分着', '12/29 東京 11時00分発表',
+                     '12/29 東京出港時刻を13時30分に変更する可能性があります。',
+                     '12/29 東京発は欠航を検討中','12/29 東京発は10時00分に判断',
+                     '12/29 東京11:00発は見合わせ','12/29 父島発 東京着',
+                     '12/29 東京25:00発','12/29 東京発 13:60','12/29 東京発の出港時刻は未定'):
+            self.assertEqual(extract_tokyo_departures(text,self.now),[],text)
+
+    def test_move_and_recovery(self):
+        for text in ('12月29日東京発を12月30日11:00に変更','12/29 11:00 東京発 ⇒ 12/30 11:00 東京発',
+                     '次のおがさわら丸は12/30(水) 東京 11時00分発'):
+            self.assertEqual(collect_tokyo(text,[],[],self.now),([self.moved],False),text)
+        self.assertEqual(collect_tokyo('12/29 東京発を12/30に延期します。',[],[],self.now)[0],
+                         [{"original_date":"2026-12-29","target_date":"2026-12-30","cancelled":False}])
+        self.assertEqual(collect_tokyo('',[],[self.moved],self.now)[0],[self.moved])
+        self.assertEqual(collect_tokyo('',[],[self.normal],self.now)[0],[])
+        self.assertEqual(collect_tokyo('12/29 東京11:00発',[],[self.cancel],self.now)[0],[self.normal])
+        self.assertEqual(collect_tokyo('12/29 東京11:00発。12/29 東京13:30発',[],[self.cancel],self.now),([self.cancel],True))
+
+    def test_notice_and_confirmation(self):
+        n = {"title":"12月29日おがさわら丸の時刻変更","body":"東京発時刻を13時30分に変更します。",
+             "target_dates":["2026-12-29"]}
+        self.assertTrue(confirmed_notice(n,'oga',self.now))
+        self.assertEqual(collect_tokyo('',[n],[],self.now)[0],[self.late])
+        data = {"updated_iso":self.now.isoformat(),"next_summary":"12/29 東京13:30発",
+                "source_status":{"ogamaru_next":"ok","ogamaru_info":"ok"},"tokyo_departures":[self.late]}
+        view = confirmed_presentation(data,{},self.now)
+        self.assertNotIn('oga',view["pending_ships"])
+        self.assertEqual(view["tokyo_departures"],[self.late])
+        header = {"title":"12/29 東京発おがさわら丸の時刻変更","target_dates":["2026-12-29"]}
+        matched = confirmed_presentation(dict(data,alerts=[header]),{},self.now)
+        self.assertNotIn("oga",matched["pending_ships"])
+        self.assertEqual(matched["alerts"],[])
+        self.assertFalse(covered_tokyo_notice(dict(header,title="12/29 東京発は欠航の可能性"),data,self.now))
+        self.assertFalse(covered_tokyo_notice(header,dict(data,next_summary="1/2 父島15:00発"),self.now))
+        for summary in ('12/29 東京発は時刻未定','12/29 東京発は欠航の可能性'):
+            new = dict(data,next_summary=summary,tokyo_departures=[])
+            retained = confirmed_presentation(new,{"confirmed_view":view},self.now)
+            self.assertIn('oga',retained["pending_ships"])
+            self.assertEqual(retained["tokyo_departures"],[self.late])
+        clean = public_snapshot(dict(data,tokyo_departures=[dict(self.cancel,body="原文")],confirmed_view=view),self.now)
+        self.assertNotIn("原文", str(clean))
+        self.assertEqual(clean["confirmed_view"]["tokyo_departures"],[self.late])
+        tomorrow = public_snapshot(clean,self.now+timedelta(days=2))
+        self.assertEqual(tomorrow["tokyo_departures"],[])
+        self.assertEqual(tomorrow["affected_arrivals"],["2026-12-30"])
+        self.assertEqual(public_snapshot(tomorrow,self.now+timedelta(days=3))["affected_arrivals"],[])
