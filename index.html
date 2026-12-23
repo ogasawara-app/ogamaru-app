@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="125" />
+  <meta name="ogacale-release" content="126" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -753,8 +753,11 @@
         </div>
 
         <div class="space-y-1.5 pt-3 border-t border-slate-100" id="analyticsSettings">
-          <p id="analyticsDescription" class="text-xs leading-relaxed text-slate-500">利用状況の集計およびサービス改善を目的として、Cookieを用いたアクセス解析を実施しています。</p>
-          <a href="./analytics-details.html" class="inline-block text-xs font-semibold text-slate-600 underline underline-offset-2" aria-label="利用状況の計測の詳細">詳細</a>
+          <p id="analyticsDescription" class="text-xs leading-relaxed text-slate-500">サービス改善のため、Cookieを使用して利用状況を集計しています。</p>
+          <details class="text-xs leading-relaxed text-slate-500">
+            <summary class="cursor-pointer font-semibold text-slate-600 underline underline-offset-2">詳細</summary>
+            <p class="pt-1.5">ブラウザ識別子、画面の閲覧回数・表示時間・画面間の移動を<a href="./analytics-details.html" class="underline underline-offset-2" aria-label="Cloudflareへの送信情報・利用目的">Cloudflare</a>上で集計します。</p>
+          </details>
           <p id="analyticsStatus" class="text-xs leading-relaxed text-slate-500" aria-live="polite" hidden></p>
         </div>
 
