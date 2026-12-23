@@ -19,10 +19,10 @@
   // A session is one open document, split at 30 minutes of inactivity or JST midnight.
   // Observe only fixed screen names. No URLs, form values, dates or event histories.
   function startScreenCounts(names, paths, current, allowed, send) {
-    let key, day, lastActive=Date.now(), previous=lastActive, lastSent=0, dirty=false;
+    let key, day, lastActive=Date.now(), previous=lastActive, lastSent=0, pendingView=false, dirty=false;
     let views, millis, visible, progress, sequence=0;
     const reset=stamp=>{
-      key=crypto.randomUUID(); day=stamp; sequence=0; lastSent=0; dirty=false;
+      key=crypto.randomUUID(); day=stamp; sequence=0; lastSent=0; pendingView=false; dirty=false;
       views=names.map(()=>0); millis=names.map(()=>0); visible=names.map(()=>null);
       progress=paths.map(()=>0);
     };
@@ -30,7 +30,7 @@
       if(!dirty || !allowed() || navigator.onLine===false)return;
       const packet={session:key,seq:++sequence,views:[...views],
         seconds:millis.map(n=>Math.floor(n/1000)),steps:[...progress]};
-      lastSent=now; dirty=false;
+      lastSent=now; pendingView=false; dirty=false;
       // Each later snapshot includes all prior counts, so retries cannot add views.
       Promise.resolve(send(packet)).catch(()=>{});
     }
@@ -49,11 +49,11 @@
           if(!screens.includes(names[i])) {visible[i]=null;continue;}
           if(visible[i]===null)visible[i]=now;
           if(visible[i]!==-1 && now-visible[i]>=1000) {
-            visible[i]=-1; views[i]++; millis[i]+=1000; entered.push(names[i]);dirty=true;
+            visible[i]=-1; views[i]++; millis[i]+=1000; entered.push(names[i]);pendingView=true;dirty=true;
           }else if(visible[i]===-1 && dt>0){millis[i]+=dt;dirty=true;}
         }
         paths.forEach((path,i)=>{if(entered.includes(path[progress[i]]))progress[i]++;});
-        if(force || (entered.length && now-lastSent>=2500) || now-lastSent>=15000)flush(now);
+        if(force || (pendingView && now-lastSent>=2500) || now-lastSent>=15000)flush(now);
       }catch{ /* Analytics must not affect navigation. */ }
     }
     const resume=()=>{
