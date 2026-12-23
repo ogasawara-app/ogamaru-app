@@ -34,7 +34,7 @@ const { chromium } = require('playwright');
       await new Promise(resolve => setTimeout(resolve, 25));
     }
   }
-  async function context({ enabled = true, country = 'JP', fail = false, signal = false, dnt = false, blockedCookies = false, configGate = null, display = 'browser', legacyWorker = false } = {}) {
+  async function context({ screenStats = false, enabled = true, country = 'JP', fail = false, signal = false, dnt = false, blockedCookies = false, configGate = null, display = 'browser', legacyWorker = false } = {}) {
     const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
     if (signal) await c.addInitScript(() => Object.defineProperty(navigator, 'globalPrivacyControl', { get: () => true }));
     if (dnt) await c.addInitScript(() => Object.defineProperty(navigator, 'doNotTrack', { get: () => '1' }));
@@ -52,11 +52,17 @@ const { chromium } = require('playwright');
       if (!r.request().url().startsWith('https://analytics.test/')) return r.abort();
       requests.push({ url: r.request().url(), body: r.request().postData(), headers: r.request().headers() });
       if (fail) return r.abort();
+      if(screenStats && r.request().url().endsWith('/screens')){
+        return r.fulfill({status:204,headers:{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type'}});
+      }
       if (configGate && r.request().url().endsWith('/config')) await configGate;
       const request = new Request(r.request().url(), { method: r.request().method(), headers: r.request().headers(),
         ...(r.request().postData() ? { body: r.request().postData() } : {}) });
       Object.defineProperty(request, 'cf', { value: { country } });
       const response = await worker.fetch(request, env);
+      if (screenStats && request.method==='GET' && r.request().url().endsWith('/config')) {
+        return r.fulfill({status:200,headers:Object.fromEntries(response.headers),body:JSON.stringify({enabled:true,screens:true})});
+      }
       if (legacyWorker && r.request().url().endsWith('/config')) {
         const config = await response.json();
         return r.fulfill({ status: 200, headers: Object.fromEntries(response.headers), body: JSON.stringify({ enabled: config.enabled, pwa_enabled: true }) });
@@ -172,6 +178,26 @@ const { chromium } = require('playwright');
       assert.deepEqual(Object.keys(JSON.parse(r.body)).sort(), ['browser_id', 'event_id']);
       assert.ok(!r.headers.referer && !r.headers.cookie);
     }
+    const tracked=await context({screenStats:true});
+    const tabs=await tracked.newPage();
+    const snapshots=()=>requests.filter(x=>x.body && x.url.endsWith('/screens')).map(x=>JSON.parse(x.body));
+    await tabs.goto(url);
+    await until(()=>snapshots().length>0);
+    assert.deepEqual(snapshots().at(-1).views,[1,0,0]);
+    await tabs.locator('#screenNav [data-tab="calendar"]').click();
+    await until(()=>snapshots().some(x=>x.steps[0]===2));
+    await tabs.locator('#screenNav [data-tab="hahajima"]').click();
+    await until(()=>snapshots().some(x=>x.steps[0]===3));
+    const stats=snapshots().at(-1);
+    assert.deepEqual(stats.views,[1,1,1]);
+    assert.deepEqual(Object.keys(stats).sort(),['browser_id','seconds','seq','session','steps','views']);
+    assert.deepEqual(stats.steps,[3,2,2,1]);
+    await tabs.evaluate(()=>localStorage.setItem('ogacale_analytics_off_v1','1'));
+    const n=snapshots().length;
+    await tabs.locator('#screenNav [data-tab="home"]').click();
+    await tabs.waitForTimeout(3000);
+    assert.equal(snapshots().length,n);
+    await tracked.close();
     assert.deepEqual(errors, []);
     console.log('Analytics browser integration passed: three browser metrics; no install/mode telemetry; Android/iOS ordinary opens; existing privacy and memo isolation.');
   } finally {
