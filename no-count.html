@@ -1,21 +1,53 @@
 <!doctype html>
-<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer"><title>おがカレ｜利用集計</title>
-<style>body{background:#edf6fa;color:#103c50;font:16px/1.7 system-ui;margin:8vh auto;padding:1rem;max-width:26rem}main{background:white;border-radius:20px;padding:1.5rem}h1{font-size:1.25rem}a{display:block;text-align:center;background:#006c7c;color:white;border-radius:12px;padding:12px;text-decoration:none}button{background:none;border:0;color:#416478;padding:16px 0;font-size:14px}</style>
-<main><b>おがカレ</b><h1 id="result" role="status">設定を確認できませんでした</h1><p id="note">ブラウザのサイトデータ保存を許可して、再度開いてください。</p>
-<a href="./">おがカレを開く</a><button id="undo" hidden>このブラウザの除外を解除</button></main>
-<script>
-const key='ogacale_analytics_off_v1', result=document.querySelector('#result'),note=document.querySelector('#note'),undo=document.querySelector('#undo');
-function apply(off){
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://ogacale-analytics.ogasawara-app.workers.dev; base-uri 'none'; form-action 'none'">
+<title>おがカレ｜本人用の除外登録</title>
+<style>body{background:#edf6fa;color:#103c50;font:16px/1.7 system-ui;margin:8vh auto;padding:1rem;max-width:26rem}main{background:white;border-radius:20px;padding:1.5rem}b,a{color:#006c7c}h1{font-size:1.35rem;margin:.4rem 0}a{display:block;text-align:center;margin-top:18px}button,input{display:block;box-sizing:border-box;font:inherit;width:100%;border-radius:10px;padding:11px 14px;margin:8px 0 16px}button{border:0;background:#006c7c;color:white;cursor:pointer}button:disabled{opacity:.6}input{border:1px solid #769aa4}p{color:#375667}#result{font-weight:600}#undo{background:transparent;color:#375667;font-size:.9rem}[hidden]{display:none}</style></head>
+<body><main><b>おがカレ</b><h1>本人用の除外登録</h1>
+<p id="result" role="status" aria-live="polite"></p>
+<form id="register" autocomplete="off">
+<label for="code">登録コード</label><input id="code" type="password" required autocomplete="off" spellcheck="false" maxlength="70">
+<button id="submit" type="submit">このブラウザを登録</button></form>
+<a href="./">おがカレを開く</a><button id="undo" hidden>以前の計測停止を解除</button>
+</main><script>
+'use strict';
+const get=id=>document.getElementById(id), result=get('result'), form=get('register'), undo=get('undo');
+const off='ogacale_analytics_off_v1', owner='ogacale_owner_v1', pending='ogacale_owner_pending_v1';
+const cookie='ogacale_browser_v1', pattern=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+const read=()=>document.cookie.split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.split('=')[1];
+function show(){
  try{
-  if(off)localStorage.setItem(key,'1');else localStorage.removeItem(key);
-  if((localStorage.getItem(key)==='1')!==off)throw Error();
-  result.textContent=off?'このブラウザを集計から除外しました':'除外設定を解除しました';
-  note.textContent=off?'今後の閲覧は集計されません。サイトデータを消した場合は再設定してください。':'次回からブラウザの追跡拒否設定に従います。';
-  undo.hidden=!off;
-  if(off)try{document.cookie='ogacale_browser_v1=; Max-Age=0; Path='+new URL('.',location.href).pathname+'; SameSite=Lax; Secure'}catch{}
- }catch{result.textContent='設定を保存できませんでした';note.textContent='通常のブラウザで開き直してください。'}
+  const registered=pattern.test(localStorage.getItem(owner));
+  const stopped=localStorage.getItem(off)==='1';
+  undo.hidden=registered||!stopped;
+  result.textContent=registered&&stopped?'登録済みです。再登録しても件数は増えません。':stopped?'計測は停止中です。本人の登録数に含めるにはコードを入力してください。':'登録すると、照合できた過去の分も集計から外れます。';
+ }catch{form.hidden=true;result.textContent='サイトデータの保存を許可してから開き直してください。'}
 }
-undo.onclick=()=>apply(false);
-apply(true);
-</script></html>
+undo.onclick=()=>{if(!localStorage.getItem(owner)){localStorage.removeItem(off);show()}};
+form.onsubmit=async e=>{
+ e.preventDefault();if(get('submit').disabled)return;
+ const code=get('code').value.trim();
+ if(!/^[A-Za-z0-9_-]{32}$/.test(code)){result.textContent='登録コードを確認してください。';return}
+ get('submit').disabled=true;undo.hidden=true;result.textContent='登録を確認しています…';
+ try{
+  const run=async()=>{
+   const id=[localStorage.getItem(owner),read(),localStorage.getItem(pending)].find(x=>pattern.test(x))||crypto.randomUUID();
+   localStorage.setItem(pending,id);
+   const r=await fetch('https://ogacale-analytics.ogasawara-app.workers.dev/owner-register',{method:'POST',cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000),headers:{'Content-Type':'application/json'},body:JSON.stringify({browser_id:id,code})});
+   if(r.status===403){result.textContent='登録コードが違います。';return}
+   if(!r.ok)throw Error();
+   const j=await r.json();
+   if(j.registered!==true||!Number.isSafeInteger(j.excluded_browsers)||j.excluded_browsers<1)throw Error();
+   localStorage.setItem(owner,id);localStorage.setItem(off,'1');
+   if(localStorage.getItem(owner)!==id||localStorage.getItem(off)!=='1')throw Error();
+   localStorage.removeItem(pending);
+   document.cookie=cookie+'=; Max-Age=0; Path='+new URL('.',location.href).pathname+'; SameSite=Lax; Secure';
+   form.hidden=true;result.textContent='このブラウザを除外しました。登録は合計'+j.excluded_browsers+'件です。';
+  };
+  if(navigator.locks)await navigator.locks.request('ogacale-owner',run);else await run();
+ }catch{result.textContent='登録を確認できませんでした。接続と設定を確認して、もう一度お試しください。'}
+ finally{get('code').value='';get('submit').disabled=false}
+};
+show();
+</script></body></html>
