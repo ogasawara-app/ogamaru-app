@@ -47,7 +47,7 @@ SOURCES = {
 
 ALERT_KEYWORDS = [
     "変更", "遅延", "欠航", "繰り上げ", "繰り下げ", "延発",
-    "代船", "台風", "抜港", "運休", "時間変更", "臨時"
+    "代船", "台風", "抜港", "運休", "時間変更", "臨時", "早発", "延期", "繰上げ", "繰下げ"
 ]
 
 OUTPUT_JSON = Path("schedule_data.json")
@@ -438,7 +438,8 @@ def extract_schedule_updates(text: str, now_jst: datetime) -> List[Dict[str, str
 
 
 def extract_cancellations(text, now_jst):
-    results = []
+    pair = joint_cancel_days(text, now_jst)
+    results = [{"target_date": pair[1], "type":"dep"}] if pair else []
     for m in re.finditer(DATE_RE + r"\s*(?:の\s*)?父島\s*(出港|入港)(?:便|予定)?(?:は|を|が)?\s*(?:欠航|運休)(?:です|します|となります|決定|。|$)", text):
         date = resolve_date(*m.groups()[:3], now_jst)
         if date:
@@ -456,6 +457,34 @@ TOKYO_LEG = re.compile(
     + TOKYO_PORT + r"(?:" + TOKYO_CLOCK + r")?" + TOKYO_OUT +
     r"|" + TOKYO_CLOCK + TOKYO_PORT + TOKYO_OUT + r")(?:予定)?(?:便|日時|時刻|時間|日)?")
 TOKYO_UNCERTAIN = re.compile(r"未定|可能性|検討|調整中|場合|おそれ|判断|条件付|見合わせ|決まり次第|臨時便|増便|追加便")
+
+
+# Resolve only an explicit common cancellation. Both dated legs must be present.
+_JOINT_CANCEL = re.compile(
+    DATE_RE + r"(?:の)?" + TOKYO_PORT + r"(?:" + TOKYO_CLOCK + r")?" + TOKYO_OUT +
+    r"(?:便)?(?:・|、|および|及び|と)" + DATE_RE +
+    r"(?:の)?父島(?:" + TOKYO_CLOCK + r")?" + TOKYO_OUT +
+    r"(?:便)?(?:は|を|が)(?:いずれも|ともに)?(?:欠航|運休)"
+    r"(?:となります|とします|します|いたします|です|決定)?(?=$|[。、!！】(])")
+
+
+def joint_cancel_days(value, now):
+    text = watch.compact(value)
+    if re.search(r"ははじま丸|はは丸|母島|条件付|可能性|検討|発表予定|未定|取り消|取消|撤回", text) or watch.PENDING.search(text):
+        return None
+    m = _JOINT_CANCEL.search(text)
+    if not m:
+        return None
+    tokyo = resolve_date(*m.groups()[:3], now)
+    chichi = resolve_date(*m.groups()[3:], now)
+    if tokyo and chichi and 1 <= (datetime.fromisoformat(chichi)-datetime.fromisoformat(tokyo)).days <= 7:
+        return tokyo, chichi
+    return None
+
+
+def notice_without_clock(value):
+    return re.sub(r"[(~〜]?\d{1,2}[/月]\d{1,2}日?(?:\(.{1,3}?\))?\s*\d{1,2}:\d{2}\s*発表(?!予定)[)~〜]?",
+                  "", unicodedata.normalize("NFKC", value))
 
 
 def tokyo_time(value):
@@ -478,6 +507,12 @@ def extract_tokyo_departures(text, now):
         line = re.sub(r"(\d{1,2}/\d{1,2})\s+(?=\d{1,2}[:時])", r"\1日", line)
         line = watch.compact(line)
         if watch.PENDING.search(line) or TOKYO_UNCERTAIN.search(line) or watch.has_decision(line):
+            continue
+        pair = joint_cancel_days(line, now)
+        if pair:
+            row = {"target_date":pair[0], "cancelled":True}
+            if row not in rows:
+                rows.append(row)
             continue
         dates = list(re.finditer(DATE_RE, line))
         skip = -1
@@ -539,7 +574,7 @@ def tokyo_notice_rows(n, now):
     title, body = n.get("title") or "", n.get("body") or ""
     text = unicodedata.normalize("NFKC", title + "。" + body)
     if n.get("posted_iso"):
-        text = re.sub(r"\(\d{1,2}[/月]\d{1,2}日?\s*\d{1,2}:\d{2}発表\)", "", text)
+        text = notice_without_clock(text)
     if TOKYO_UNCERTAIN.search(text) or watch.PENDING.search(watch.compact(text)):
         return []
     if len(dates) == 1:
@@ -645,11 +680,11 @@ def merge_persisted_overrides(existing, new_override, today_str):
 
 # Only dates in a change-related clause count as candidates, never the fetch date.
 # An undated or ambiguous report is NOT classified as expired or confirmed.
-CHANGE_RE = r"欠航|運休|変更|遅延|繰り上げ|繰り下げ|未定|条件付|延発|抜港|中止|代船|臨時"
+CHANGE_RE = r"欠航|運休|変更|遅延|繰り?上げ|繰り?下げ|未定|条件付|延発|抜港|中止|代船|臨時|早発|延期"
 
 # A closed date range has a calendar endpoint, unlike a sailing time range.
 RANGE_END_RE = re.compile(r"\s*(?:[〜～~–—−-]|から)\s*(?:(?:(\d{4})年\s*)?(\d{1,2})[/月]\s*)?(\d{1,2})(?:日)?(?![\d:時分/])(?:\s*[（(][^）)]{1,4}[）)])?")
-SHIP_RE = r"おがさわら丸|おが丸|ははじま丸|はは丸|父島|母島|東京|出港|入港|出発|到着|発便|着便|運航|便"
+SHIP_RE = r"おがさわら丸|おが丸|ははじま丸|はは丸|父島|母島|東京|竹芝|出港|入港|出発|到着|発便|着便|運航|便"
 
 def notice_target_dates(clause, anchor, published):
     clause = unicodedata.normalize("NFKC", clause)
@@ -699,7 +734,9 @@ def classify_notices(items, now_jst):
         title = item.get("title") or ""
         if item.get("posted_iso"):
             # The clock in parentheses dates the announcement, not the voyage.
-            title = re.sub(r"\(\d{1,2}[/月]\d{1,2}日?\s*\d{1,2}:\d{2}発表\)", "", unicodedata.normalize("NFKC",title))
+            title = notice_without_clock(title)
+            if item.get("body"):
+                item["body"] = notice_without_clock(item["body"])
         # A dated sailing headline provides context even if it says only "について".
         title_context = bool(re.search(SHIP_RE, title))
         for i, clause in enumerate(re.split(r"[。！？\n]", title + "。" + (item.get("body") or ""))):
@@ -1346,6 +1383,16 @@ def main() -> int:
         cancellation_map = {(c["target_date"],c["type"]): c for c in existing_cancellations if isinstance(c,dict) and c.get("target_date") and c.get("type")}
         for u in updates: cancellation_map.pop((u["target_date"],u["type"]),None)
         cancellations = extract_cancellations(next_summary, now_jst) if source_status["ogamaru_next"] == "ok" else []
+        for notice in alerts:
+            if notice_vessels(notice) != {"oga"} or tokyo_conflict:
+                continue
+            pair = joint_cancel_days((notice.get("title") or "")+"。"+(notice.get("body") or ""), now_jst)
+            if (pair and set(pair) <= set(notice["target_dates"]) and
+                    any(r["target_date"] == pair[0] and r.get("cancelled") for r in tokyo)
+                    and not any(r["target_date"] == pair[1] and r["type"] == "dep" for r in updates)):
+                row = {"target_date":pair[1], "type":"dep"}
+                if row not in cancellations:
+                    cancellations.append(row)
         for c in cancellations:
             cancellation_map[(c["target_date"],c["type"])] = c
         persisted_overrides = merge_persisted_overrides(existing_overrides, updates, now_jst.strftime("%Y-%m-%d"))
@@ -1435,7 +1482,13 @@ def main() -> int:
             dates = {d for u in fresh for d in (u["target_date"], u.get("original_date")) if d}
             # Use only dated notices, never the ship's clock or the time of our poll.
             if dates:
-                watch.learn_delay(state, now_jst, [a for a in alerts if "oga" in notice_vessels(a)], dates)
+                ports = {"tokyo":set(), "chichi":set()}
+                for row in fresh:
+                    port = "chichi" if row.get("type") == "dep" else "tokyo" if not row.get("type") else None
+                    if port:
+                        ports[port].update(d for d in (row["target_date"], row.get("original_date")) if d)
+                watch.learn_delay(state, now_jst, [a for a in alerts if "oga" in notice_vessels(a)],
+                                  dates, port_dates=ports)
             watch.observe(state, now_jst, next_summary, info_items, confirmed)
         if "oga" in checked and source_status["ogamaru_info"] == "ok":
             standalone = [a for a in alerts if notice_vessels(a) == {"haha"}

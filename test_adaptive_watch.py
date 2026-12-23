@@ -17,6 +17,47 @@ NORMAL = "次のおがさわら丸の運航は、12/20(日) 父島 15時00分発
 EARLY = NORMAL.replace("20(日)", "19(土)")
 
 
+class PortNoticeTests(unittest.TestCase):
+    def train(self, text, target="2026-12-22"):
+        state = {}
+        note = dict(title=text, target_dates=[target], posted_iso="2026-12-18T09:40:00+09:00")
+        dates = {"tokyo":{"2026-12-22"}, "chichi":{"2026-12-20"}}
+        for _ in range(2):
+            watch.learn_delay(state, NOW, [note,note], set.union(*dates.values()), port_dates=dates)
+        return state
+
+    def test_omitted_ship_and_port_matching(self):
+        for label in ("東京発", "東京（竹芝）１１：００発", "竹芝桟橋出港", "東京港出航", "11:00東京発"):
+            state = self.train("12/22 "+label+"の出港時刻変更")
+            self.assertEqual(state.get("learned"),"2026-12-18T09:40:00+09:00",label)
+            self.assertEqual(sum(watch.distribution(state)),16)
+        self.assertIn("timing", self.train("父島15時00分発の早発","2026-12-20"))
+        self.assertIn("timing", self.train("父島出港の延期","2026-12-20"))
+        for label in ("東京着の変更","東京11:00発表 運航変更","父島発の変更",
+                      "ははじま丸の東京発変更","東京発は変更なし","東京発は運休の可能性",
+                      "東京発変更を正午に発表予定","東京発は欠航しません"):
+            self.assertFalse(self.train(label),label)
+
+    def test_shared_cancellation_with_posting_date(self):
+        title = "【欠航のお知らせ（12/18（金）9:40発表）】12/22東京11:00発・12/26父島15:00発は欠航となります。"
+        n = dict(title=title,body=title,is_alert=True,published_date="2026-12-18",
+                 posted_iso=updater.notice_clock("",title,"2026-12-18"))
+        notices, unknown, _ = updater.classify_notices([n],NOW)
+        self.assertFalse(unknown)
+        self.assertEqual(notices[0]["target_dates"],["2026-12-22","2026-12-26"])
+        self.assertTrue(updater.confirmed_notice(notices[0],"oga",NOW))
+        self.assertEqual(updater.tokyo_notice_rows(notices[0],NOW),[dict(target_date="2026-12-22",cancelled=True)])
+        self.assertEqual(updater.extract_cancellations(title,NOW),[dict(target_date="2026-12-26",type="dep")])
+        self.assertEqual(sum(watch.distribution(self.train(title))),16)
+        for phrase in ("欠航の可能性があります","欠航しません","欠航を検討中"):
+            self.assertIsNone(updater.joint_cancel_days(title.replace("欠航となります",phrase),NOW))
+
+    def test_same_access_budget(self):
+        state = self.train("東京発の時刻変更")
+        for day in range(17,22):
+            self.assertLessEqual(len(WatchTests().replay(day, state.copy())),len(WatchTests().replay(day, {})))
+
+
 class WatchTests(unittest.TestCase):
     def replay(self, day, state):
         start = NOW.replace(day=day, hour=0, minute=0)

@@ -337,16 +337,41 @@ def probe_reason(snapshot, state, now):
     return None
 
 
-def learn_delay(state, now, notices, dates, ship="oga"):
+# A port-only notice must describe a departure, not a destination, arrival or publication.
+_PORT_CLOCK = r"(?:(?:午前|午後)?\d{1,2}(?::\d{2}|時(?:\d{1,2}分|半)?))?"
+_PORT_OUT = r"(?:出港|出航|出発|発(?!表))"
+_TOKYO_OUT = re.compile(_PORT_CLOCK + r"(?:東京(?:港)?(?:\(竹芝(?:桟橋|客船ターミナル)?\)|竹芝(?:桟橋)?)?|竹芝(?:桟橋|客船ターミナル)?)" + _PORT_CLOCK + _PORT_OUT)
+_CHICHI_OUT = re.compile(_PORT_CLOCK + "父島" + _PORT_CLOCK + _PORT_OUT)
+
+
+def departure_ports(text):
+    return {port for port, pattern in (("tokyo", _TOKYO_OUT), ("chichi", _CHICHI_OUT))
+            if pattern.search(compact(text))}
+
+
+def matches_sailing(text, ship, targets, port_dates):
+    if ship == "haha":
+        return bool(re.search(r"ははじま丸|はは丸|父島発|母島発|父島\d{1,2}:\d{2}発", text))
+    named = re.search(r"おがさわら丸|おが丸", text)
+    if not named and re.search(r"ははじま丸|はは丸|母島|伊豆大島行|貨物船|貨物便|客船以外", text):
+        return False
+    ports = departure_ports(text)
+    if ports and port_dates is not None:
+        return any(targets & port_dates.get(port, set()) for port in ports)
+    return bool(named or ports)
+
+
+def learn_delay(state, now, notices, dates, ship="oga", port_dates=None):
     """Count each new confirmed incident once. Never add checks for late detection."""
     times = []
     for n in notices:
         if not dates.intersection(n.get("target_dates") or []):
             continue
         text = compact((n.get("title") or "") + "。" + (n.get("body") or ""))
-        if (not re.search(r"おがさわら丸|おが丸|ははじま丸|はは丸|父島発|母島発|父島\d{1,2}:\d{2}発", text)
-                or not re.search(r"欠航|運休|早発|延発|変更|繰り?上げ|繰り?下げ|遅延", text)
-                or PENDING.search(text) or re.search(r"発表予定|変更(?:は)?(?:なし|ありません)", text)):
+        targets = dates.intersection(n.get("target_dates") or [])
+        if (not matches_sailing(text, ship, targets, port_dates)
+                or not re.search(r"欠航|運休|早発|延発|変更|繰り?上げ|繰り?下げ|遅延|延期", text)
+                or PENDING.search(text) or re.search(r"発表予定|可能性|検討|未確定|(?:欠航|運休|変更)(?:は|が|し)?(?:なし|無し|ありません|ません)", text)):
             continue
         posted = timestamp(n.get("posted_iso"))
         if posted and timedelta(0) <= now-posted < timedelta(hours=24):
