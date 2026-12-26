@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "updated_at": "2026-12-26 11:18 JST",
-  "updated_iso": "2026-12-26T11:18:19.379688+09:00",
+  "updated_at": "2026-12-26 14:15 JST",
+  "updated_iso": "2026-12-26T14:15:32.161453+09:00",
   "check_minutes": [
     675,
     840
@@ -10,8 +10,8 @@
     675,
     840
   ],
-  "oga_checked_iso": "2026-12-26T11:18:19.379688+09:00",
-  "haha_checked_iso": "2026-12-26T11:18:19.379688+09:00",
+  "oga_checked_iso": "2026-12-26T14:15:32.161453+09:00",
+  "haha_checked_iso": "2026-12-26T14:15:32.161453+09:00",
   "notice_schema": 2,
   "next_warning": false,
   "alerts": [],
@@ -36,9 +36,9 @@
   "confirmed_view": {
     "confirmation_schema": 1,
     "pending_ships": [],
-    "confirmed_updated_iso": "2026-12-26T11:18:19.379688+09:00",
-    "oga_confirmed_iso": "2026-12-26T11:18:19.379688+09:00",
-    "haha_confirmed_iso": "2026-12-26T11:18:19.379688+09:00",
+    "confirmed_updated_iso": "2026-12-26T14:15:32.161453+09:00",
+    "oga_confirmed_iso": "2026-12-26T14:15:32.161453+09:00",
+    "haha_confirmed_iso": "2026-12-26T14:15:32.161453+09:00",
     "notice_schema": 2,
     "next_warning": false,
     "alerts": [],
