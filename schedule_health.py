@@ -47,15 +47,20 @@ def inspect_snapshot(data, now, prefix="公開"):
             err("future_timestamp", "最終更新日時が未来になっています。")
         else:
             local = now.astimezone(JST)
+            overdue, waiting = [], []
             for ship in SHIPS:
                 stamp = checked_at(data, ship)
                 name = "おが丸" if ship == "oga" else "はは丸"
                 if not stamp or stamp > updated:
                     err("timestamp", name + "の取得日時が不正です。")
                 elif stamp < latest_slot(local - timedelta(minutes=STALE_MINUTES), data, ship):
-                    err("stale", name + "の予定更新時刻から60分以上、更新を確認できません。")
+                    overdue.append(name)
                 elif stamp < latest_slot(local, data, ship):
-                    warn("delayed", name + "の予定された更新を待っています。")
+                    waiting.append(name)
+            if overdue:
+                err("stale", "・".join(overdue) + "の予定更新時刻から60分以上、更新を確認できません。")
+            if waiting:
+                warn("delayed", "・".join(waiting) + "の予定された更新を待っています。")
     sources = data.get("source_status")
     rows = data.get("hahajima_live_rows")
     h = data.get("hahajima_status")
