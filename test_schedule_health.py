@@ -154,6 +154,25 @@ class HealthTests(unittest.TestCase):
         data["hahajima_status"]["status"] = "父島発 欠航・運休"
         self.assertEqual(inspect_snapshot(data, NOW), ({}, {}))
 
+    def test_issue_149_recovery_and_ship_names(self):
+        now = datetime(2026, 12, 27, 14, 41, tzinfo=JST)
+        data = normal()
+        data["hahajima_status"]["target_date"] = "2026-12-27"
+        for row in data["hahajima_live_rows"]:
+            row["target_date"] = "2026-12-27"
+        old = now.replace(hour=7, minute=43).isoformat()
+        data.update(updated_iso=old, oga_checked_iso=old, haha_checked_iso=old)
+        self.assertEqual(due_ships(data, now), {"oga", "haha"})
+        self.assertIn("おが丸・はは丸", inspect_snapshot(data, now)[0]["公開:stale"])
+        data.update(updated_iso=now.isoformat(), haha_checked_iso=now.isoformat())
+        self.assertEqual(due_ships(data, now), {"oga"})
+        message = inspect_snapshot(data, now)[0]["公開:stale"]
+        self.assertIn("おが丸", message)
+        self.assertNotIn("はは丸", message)
+        data["oga_checked_iso"] = now.isoformat()
+        self.assertFalse(update_needed(data, now))
+        self.assertNotIn("公開:stale", inspect_snapshot(data, now)[0])
+
     def test_delayed_and_stale(self):
         data = normal()
         data["updated_iso"] = (NOW - timedelta(minutes=80)).isoformat()
