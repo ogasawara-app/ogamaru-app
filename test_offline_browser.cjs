@@ -22,6 +22,11 @@ const stamp = new Date(now-60000).toISOString();
 const newer = new Date(now-30000).toISOString();
 const good = JSON.parse(fs.readFileSync(path.join(root,'schedule_data.json')));
 good.updated_iso=stamp;
+// Use deterministic changes around the simulated Dec 17 clock, independent of the live feed.
+good.haha_calendar_changes=[
+  {target_date:'2026-12-16',direction:'back',departure:'10:30',cancelled:false},
+  {target_date:'2026-12-19',direction:'back',departure:'12:00',cancelled:false}
+];
 const confirmed = {...(good.confirmed_view || good),confirmation_schema:1,
   pending_ships:[],confirmed_updated_iso:stamp,oga_confirmed_iso:stamp,haha_confirmed_iso:stamp,
   source_status:good.source_status,alerts:[],unresolved_notices:[],parsed_override:null,
@@ -158,6 +163,8 @@ async function main(){
   assert.equal(await page.evaluate(()=>getMemo('2027-01-01')),'再起動後に編集したメモ');
   await page.evaluate(()=>switchTab('hahajima'));
   assert.ok(await page.locator('#view-hahajima').isVisible());
+  assert.match(await page.locator('[data-haha-day="2026-12-16"] .ha-past-change').innerText(),/10:30/);
+  assert.match(await page.locator('[data-haha-day="2026-12-19"] .ha-change-time').innerText(),/12:00/);
   // A newer unresolved observation must retain the confirmed time and timestamp.
   snapshot={...good,updated_iso:newer,confirmed_view:{...confirmed,pending_ships:['oga']}};
   await context.setOffline(false);
@@ -254,7 +261,9 @@ async function main(){
     console.log('SKIP: worker upgrade test; sw.js is unchanged (offline and restart checks still ran)');
   }
   // Compare the original external resources with their exact vendored counterparts.
-  snapshot=good;browser=await chromium.launch(options);
+  // Compare normal sailing days pixel for pixel. The new badges are asserted
+  // separately above after an offline restart and in the calendar layout tests.
+  snapshot={...good,haha_calendar_changes:[]};browser=await chromium.launch(options);
   const visual=await browser.newContext({...settings,serviceWorkers:'block',reducedMotion:'reduce'});
   await visual.route('**/cdn.tailwindcss.com/**',r=>r.fulfill({path:path.join(root,'assets/vendor/tailwind-3.4.17.js'),contentType:'text/javascript'}));
   await visual.route('**/unpkg.com/lucide@*/**',r=>r.fulfill({path:path.join(root,'assets/vendor/lucide-0.460.0.min.js'),contentType:'text/javascript'}));

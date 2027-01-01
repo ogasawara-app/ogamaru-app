@@ -32,7 +32,7 @@ from urllib.error import URLError, HTTPError
 from bs4 import BeautifulSoup
 from schedule_timing import SHIPS, checked_at, daytime, due_ships, morning_retry_due, morning_window, timestamp
 import adaptive_watch as watch
-from hahajima_rules import complete_hahajima_report
+from hahajima_rules import complete_hahajima_report, planned_hahajima_times
 
 JST = timezone(timedelta(hours=9))
 
@@ -286,7 +286,46 @@ def today_operator_remarks(remarks, now):
     return "。".join(keep).strip("。 ")
 
 
-def parse_hahajima_operator(html, now):
+def dated_haha_change(clause, direction, now):
+    """Accept only explicit lists of sailing days and one definite departure."""
+    text = re.sub(r"\s+", "", unicodedata.normalize("NFKC", clause)).lstrip("※")
+    token = r"(?:(?:\d{4}年)?\d{1,2}[月/])?\d{1,2}日?(?:\([月火水木金土日]\))?"
+    match = re.fullmatch(
+        rf"({token}(?:[・、,]{token})*|明日|明後日|あす|あさって)(?:は|の)?"
+        r"([^0-9:～~〜]*?)(?:(\d{1,2})(?::|時)(\d{2})分?(?:発|出港)?[にへ](?:変更|繰り上げ|繰り下げ)|"
+        r"(欠航|運休))(?:と)?(?:いたします|します|になります|となります|です|しました)?[!！]?", text)
+    if not match:
+        return []
+    dates, context, hour, minute, cancel = match.groups()
+    if re.search(r"未定|場合|可能性|予定|検討|調整|判断|条件|かも|から|まで|本日|今日|明日|当日|着|欠航|運休|[〜~-]", context):
+        return []
+    if ("母島" if direction == "out" else "父島") in context or "行" in context:
+        return []
+    if not cancel and (int(hour) > 23 or int(minute) > 59):
+        return []
+    targets = []
+    if dates in ("明日", "明後日", "あす", "あさって"):
+        targets.append((now.date() + timedelta(days=1 if dates in ("明日", "あす") else 2)).isoformat())
+    else:
+        for item in re.split("[・、,]", dates):
+            full = re.fullmatch(DATE_RE, item)
+            short = re.fullmatch(r"(\d{1,2})日(?:\([月火水木金土日]\))?", item)
+            if full:
+                target = resolve_date(*full.groups(), now)
+            elif targets and short:
+                target = resolve_date(*targets[-1].split("-")[:2], short[1], now)
+            else:
+                return []
+            if not target or targets and target <= targets[-1]:
+                return []
+            targets.append(target)
+    if any(day < now.date().isoformat() or direction not in (planned_hahajima_times(day) or {}) for day in targets):
+        return []
+    return [{"target_date": day, "direction": direction, "cancelled": bool(cancel),
+             "departure": None if cancel else f"{int(hour):02d}:{minute}"} for day in targets]
+
+
+def parse_hahajima_operator(html, now, advance=None):
     soup = BeautifulSoup(html, "html.parser")
     records = {}
     for row in soup.select("tr"):
@@ -306,7 +345,15 @@ def parse_hahajima_operator(html, now):
                 break
         if not published: continue
         raw_status = cells[4]
-        remarks = today_operator_remarks(" ".join(cells[5:]).strip(), now)
+        remaining = []
+        for clause in re.split(r"[。\n;]", " ".join(cells[5:])):
+            changes = dated_haha_change(clause, direction, now)
+            if advance is not None:
+                advance.extend(dict(c, published_at=published) for c in changes
+                               if c["target_date"] > now.date().isoformat())
+            if not changes or any(c["target_date"] == now.date().isoformat() for c in changes):
+                remaining.append(clause)
+        remarks = today_operator_remarks("。".join(remaining), now)
         # Strip only a complete decorative wrapper; keep cancellation/change text.
         rest_status = re.sub(r"^(?:【\s*(運休日)\s*】|\[\s*(運休日)\s*\])$", "運休日", raw_status)
         rest_remarks = re.sub(r"^(?:【\s*(運休日)\s*】|\[\s*(運休日)\s*\])$", "運休日", remarks)
@@ -1094,6 +1141,57 @@ def public_notice(n, now):
     return v
 
 
+def haha_calendar_changes(previous, view, advance, now):
+    """One final timetable exception per leg, never a log of observations."""
+    today = now.date().isoformat()
+    changes = {}
+    plans = {}
+
+    def put(row):
+        day, direction = row.get("target_date"), row.get("direction")
+        if not isinstance(day, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) or direction not in ("out", "back"):
+            return
+        if day not in plans:
+            plans[day] = planned_hahajima_times(day) or {}
+        planned = plans[day].get(direction)
+        if not planned:
+            return
+        key = day, direction
+        cancelled = row.get("cancelled") is True
+        departure = None if cancelled else row.get("departure")
+        if not cancelled and (not isinstance(departure, str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", departure)):
+            return
+        if departure == planned:
+            changes.pop(key, None)
+        else:
+            changes[key] = dict(target_date=day, direction=direction, departure=departure, cancelled=cancelled)
+
+    for row in previous.get("haha_calendar_changes", []):
+        put(row)
+    # Only the newest, unambiguous report for a future leg can replace it.
+    for key in {(r["target_date"], r["direction"]) for r in advance}:
+        candidates = [r for r in advance if (r["target_date"], r["direction"]) == key]
+        latest = max(r["published_at"] for r in candidates)
+        rows = [r for r in candidates if r["published_at"] == latest]
+        if all(r == rows[0] for r in rows):
+            put(rows[0])
+        else:
+            changes.pop(key, None)
+    # Keep explicitly confirmed notices even if a later fetch drops the article.
+    for n in view.get("alerts", []):
+        dates = n.get("target_dates", [])
+        if (n.get("vessel") == "haha" and n.get("kind") == "time_change" and len(dates) == 1
+                and dates[0] >= today and "haha" in n.get("confirmed_ships", [])
+                and not any(r["target_date"] == dates[0] and r["direction"] == n.get("direction") for r in advance)):
+            put(dict(target_date=dates[0], direction=n.get("direction"), departure=n.get("new_departure")))
+    # Today's confirmed table supersedes advance announcements, including
+    # reinstatements. Missing legs and unrelated updates do not clear changes.
+    for row in view.get("hahajima_live_rows", []):
+        if row.get("target_date") == today and not row.get("scheduled_rest"):
+            put(row)
+    return [changes[k] for k in sorted(changes)]
+
+
 def public_snapshot(data, now):
     # Allowlist the public contract: parser text and future internal fields must
     # never leak merely because a caller included them in the observation.
@@ -1111,6 +1209,8 @@ def public_snapshot(data, now):
     if data.get("morning_retry") is True:
         result["morning_retry"] = True
     today = now.date().isoformat()
+    if "haha_calendar_changes" in data:
+        result["haha_calendar_changes"] = haha_calendar_changes(data, {}, [], now)
     result["notice_schema"] = 2
     result["next_warning"] = data.get("next_warning",bool(re.search(CHANGE_RE,data.get("next_summary") or "")))
     for key in ("alerts","unresolved_notices"):
@@ -1404,6 +1504,7 @@ def main() -> int:
         persisted_overrides = existing_overrides
         merged_cancellations = existing_cancellations
 
+    advance = []
     if "haha" in checked:
         metro_current = False
         try:
@@ -1418,9 +1519,10 @@ def main() -> int:
             source_status["hahajima_status"] = f"error: {e}"
 
         try:
-            operator_rows = parse_hahajima_operator(fetch_html(SOURCES["hahajima_operator"]),now_jst)
+            operator_rows = parse_hahajima_operator(fetch_html(SOURCES["hahajima_operator"]), now_jst, advance)
             source_status["hahajima_operator"] = "ok" if operator_rows else "stale_or_uncertain"
         except Exception as e:
+            advance.clear()
             operator_rows = []
             source_status["hahajima_operator"] = f"error: {e}"
         haha_status = summarize_hahajima(operator_rows,haha_status,metro_current,previous_haha,now_jst,
@@ -1498,6 +1600,7 @@ def main() -> int:
         if "haha" in checked:
             watch.learn_operator(state, now_jst, new_data, prev_data)
         state_path.write_text(json.dumps(state))
+    new_data["haha_calendar_changes"] = haha_calendar_changes(prev_data, new_data["confirmed_view"], advance, now_jst)
     new_data = public_snapshot(new_data, now_jst)
     new_fingerprint = compute_fingerprint(new_data)
     new_data["fingerprint"] = new_fingerprint

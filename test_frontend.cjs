@@ -704,6 +704,21 @@ assert.ok(returnDay[0].includes('7:30') && returnDay[0].includes('text-sky-800')
 assert.ok(returnDay[1].includes('母島発 12:00') && returnDay[1].includes('bg-rose-600 text-white rounded ha-change-time'));
 assert.ok(!run("hahaDepartures(getDayInfo('2026-12-20').haha).map(hahaLegCompactHtml).join('')").includes('ha-change-time'));
 
+// Advance changes remain actionable until the day ends. Past legs are quiet.
+run(`state.liveData={confirmation_schema:1,notice_schema:2,alerts:[],haha_calendar_changes:[
+ {target_date:'2027-01-01',direction:'back',departure:'10:30',cancelled:false},
+ {target_date:'2027-01-02',direction:'back',departure:'10:30',cancelled:false}]};
+ getTodayStr=()=> '2027-01-01'`);
+assert.match(run("hahaChangeLines(null).join()"),/1\/2 母島発10:30に変更/);
+assert.equal(run("getDayInfo('2027-01-02').haha.liveChanged"),true);
+run("getTodayStr=()=> '2027-01-02'");
+const pastLegs=run("hahaDepartures(getDayInfo('2027-01-01').haha)");
+assert.equal(pastLegs[0].time,'7:30');
+assert.equal(pastLegs[1].time,'10:30');
+assert.equal(pastLegs[1].pastChange,'14:00');
+assert.equal(run("hahaChangeLines(null).length"),1);
+run("getTodayStr=()=> '2026-12-18'");
+
 assert.doesNotMatch(html,/blog\.livedoor\.jp|workers\.dev\/sailing|readBulletin|sailingFlash/);
 
 run(`state.liveData={schema_version:2,persisted_overrides:[],tokyo_departures:[

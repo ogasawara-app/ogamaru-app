@@ -188,6 +188,40 @@ class HahajimaOperatorTests(unittest.TestCase):
                 self.assertTrue(parse(note)[0]["is_alert"])
         self.assertTrue(parse(future, "欠航")[0]["cancelled"])
         self.assertEqual(parse(future, clock="13:00")[0]["departure"],"13:00")
+    def test_haha_calendar_across_new_year(self):
+        now = datetime(2026, 12, 31, 19, tzinfo=JST)
+        note = "1月1日・2日は海上模様悪化が見込まれるため10:30発に変更いたします。"
+        html = self.fixture(time="14:00", remarks=note).replace("父島発", "父島行").replace(
+            "2026年11月30日（月）6:38", "2026年12月31日（木）18:10")
+        advance = []
+        rows = parse_hahajima_operator(html, now, advance)
+        self.assertFalse(rows[0]["is_alert"])
+        self.assertEqual(rows[0]["departure"], "14:00")
+        changes = haha_calendar_changes({}, {"hahajima_live_rows":rows}, advance, now)
+        self.assertEqual(changes, [dict(target_date=d, direction="back", departure="10:30", cancelled=False)
+                                  for d in ("2027-01-01", "2027-01-02")])
+        changes[0]["remarks"] = "非公開"
+        previous = public_snapshot({"haha_calendar_changes":changes}, now)
+        self.assertNotIn("非公開", str(previous))
+        first = now + timedelta(days=1)
+        second = first + timedelta(days=1)
+        saved = haha_calendar_changes(previous, {}, [], first)
+        self.assertEqual(saved, previous["haha_calendar_changes"])
+        changed = dict(saved[1], departure="11:00")
+        def update(row):
+            return haha_calendar_changes(previous, {"hahajima_live_rows":[row]}, [], second)
+        self.assertEqual(update(changed), [saved[0], changed])
+        self.assertEqual(update(dict(changed, departure="12:00")), [saved[0]])
+        self.assertTrue(update(dict(changed, cancelled=True))[1]["cancelled"])
+        conflict = dict(advance[0], departure="11:30")
+        self.assertEqual(haha_calendar_changes({}, {}, advance+[conflict], now), saved[1:])
+        self.assertTrue(dated_haha_change("明日は欠航です", "back", now)[0]["cancelled"])
+        self.assertEqual(dated_haha_change("１月１日（金）母島１０：３０発に変更になります", "back", now)[0]["departure"], "10:30")
+        for text in ("1月1日〜2日は10:30発に変更", "1月1日父島発は10:30に変更", "1月1日10:30発に変更の可能性",
+                     "1月1日は欠航の場合10:30発に変更", "1月1日は25:30発に変更", "1月3日は10:30発に変更",
+                     "1月1日11:00または12:00発に変更", "1月1日10:30に判断", "1月1日帰港後に変更"):
+            self.assertFalse(dated_haha_change(text, "back", now), text)
+
     def test_old_page_not_current(self):
         self.assertEqual(parse_hahajima_operator(self.fixture(day=29),self.now),[])
         self.assertEqual(summarize_hahajima([],{'status':'通常運航'},False,{},self.now)['status'],'確認不能')
