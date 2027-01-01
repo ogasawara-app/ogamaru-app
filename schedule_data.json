@@ -139,5 +139,31 @@
     "is_alert": "true",
     "status": "母島発 10:30（変更情報あり）"
   },
-  "fingerprint": "d5edb0fb38c8297af70ec1176dafaef3552ee35f100f30fcae186b3082693aef"
+  "fingerprint": "d5edb0fb38c8297af70ec1176dafaef3552ee35f100f30fcae186b3082693aef",
+  "haha_calendar_changes": [
+    {
+      "target_date": "2026-11-30",
+      "direction": "out",
+      "departure": "11:00",
+      "cancelled": false
+    },
+    {
+      "target_date": "2026-12-19",
+      "direction": "back",
+      "departure": "12:00",
+      "cancelled": false
+    },
+    {
+      "target_date": "2027-01-01",
+      "direction": "back",
+      "departure": "10:30",
+      "cancelled": false
+    },
+    {
+      "target_date": "2027-01-02",
+      "direction": "back",
+      "departure": "10:30",
+      "cancelled": false
+    }
+  ]
 }

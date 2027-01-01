@@ -85,6 +85,19 @@ const channel=process.env.OGACALE_BROWSER_CHANNEL ?? 'chrome';
       },tab);
       assert.deepEqual(counts,{calendar:[1,0,0,1],hahajima:[1,0,0,1],home:[0,1,1,1]}[tab]);
     }
+    await mp.clock.setFixedTime(new Date('2027-01-02T08:00:00+09:00'));
+    await mp.evaluate(()=>{
+      state.liveData={confirmation_schema:1,notice_schema:2,alerts:[],haha_calendar_changes:
+        ['2027-01-01','2027-01-02'].map(target_date=>({target_date,direction:'back',departure:'10:30',cancelled:false}))};
+      state.hahaMonth='2027-01';
+      switchTab('hahajima');
+    });
+    const yesterday=mp.locator('[data-haha-day="2027-01-01"]');
+    assert.equal(await yesterday.locator('.ha-change-time').count(),0);
+    assert.match(await yesterday.locator('.ha-past-change').innerText(),/10:30/);
+    assert.match(await mp.locator('[data-haha-day="2027-01-02"] .ha-change-time').innerText(),/10:30/);
+    await yesterday.click();
+    assert.match(await mp.locator('#hahaDetailCard').innerText(),/母島発 14:00 → 10:30/);
     await mc.close();
     // Long dates must leave visible space on both sides, even before web fonts load.
     const dc=await browser.newContext({viewport:{width:390,height:844},isMobile:true,serviceWorkers:'block'});

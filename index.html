@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://ogasawara-app.github.io/ogamaru-app/icon-512.png?v=12" />
   <!-- Keep this manifest URL and app identity stable for installed PWAs. -->
   <link rel="manifest" href="./manifest.json?v=13" />
-  <meta name="ogacale-release" content="126" />
+  <meta name="ogacale-release" content="127" />
   <meta name="application-name" content="おがカレ" />
   <meta name="apple-mobile-web-app-title" content="おがカレ" />
   <meta name="theme-color" content="#0369a1" />
@@ -340,6 +340,11 @@
     }
 
     .haha-origin { color: #007d61; }
+    #hahaCalendar .ha-past-change {
+      color: #675965;
+      text-decoration: underline dotted;
+      text-underline-offset: 2px;
+    }
     #hahaCalendar [data-ha-change] { padding-inline: 0; }
     #hahaCalendar .ha-change-time {
       flex: none;
@@ -1066,8 +1071,8 @@
     // A leg always retains its origin, irrespective of the departure order.
     function hahaDepartures(haha) {
       return [
-        {origin:'父島', short:'父', value:haha.out, color:'text-sky-800', changed:haha.changedDirections?.includes('out')===true},
-        {origin:'母島', short:'母', value:haha.back, color:'haha-origin', changed:haha.changedDirections?.includes('back')===true}
+        {origin:'父島', short:'父', pastChange:haha.pastChanges?.out, value:haha.out, color:'text-sky-800', changed:haha.changedDirections?.includes('out')===true},
+        {origin:'母島', short:'母', pastChange:haha.pastChanges?.back, value:haha.back, color:'haha-origin', changed:haha.changedDirections?.includes('back')===true}
       ].filter(leg=>leg.value).map(leg=>{
         const match=String(leg.value).match(/^(\d{1,2}):(\d{2})(?!\d)/);
         const valid=match && Number(match[1])<24 && Number(match[2])<60;
@@ -1082,11 +1087,12 @@
     }
     function hahaLegCompactHtml(leg) {
       const value=leg.time || (/欠航|運休/.test(leg.value)?'欠航':'要確認');
-      return '<div class="flex items-center justify-center gap-0.5 w-full whitespace-nowrap text-[10px] leading-tight font-bold '+(leg.changed?'bg-rose-600 text-white rounded ha-change-time':leg.color)+'" aria-label="'+leg.origin+'発 '+escapeHtml(leg.value)+(leg.changed?' 変更':'')+'"><span class="shrink-0">'+leg.short+'</span><span>'+escapeHtml(value)+'</span></div>';
+      return '<div class="flex items-center justify-center gap-0.5 w-full whitespace-nowrap text-[10px] leading-tight font-bold '+(leg.changed?'bg-rose-600 text-white rounded ha-change-time':leg.pastChange?'ha-past-change':leg.color)+'" aria-label="'+leg.origin+'発 '+escapeHtml(leg.value)+(leg.changed||leg.pastChange?' 変更':'')+'"><span class="shrink-0">'+leg.short+'</span><span>'+escapeHtml(value)+'</span></div>';
     }
     function hahaLegDetailHtml(leg) {
       const color=leg.changed?'text-rose-700':leg.color;
       const value=leg.time || leg.value;
+      if(leg.pastChange) return '<span class="text-slate-600">'+leg.origin+'発 '+escapeHtml(leg.pastChange+' → '+value)+'</span>';
       const suffix=leg.changed && leg.time?'に変更':'';
       return '<span class="font-bold '+color+'">'+leg.origin+'発</span> <span class="'+(leg.changed?'font-bold text-rose-700':'text-slate-800')+'">'+escapeHtml(value+suffix)+'</span>';
     }
@@ -1272,14 +1278,31 @@
       return (state.liveData?.hahajima_live_rows || []).filter(r=>r.target_date===date && ['out','back'].includes(r.direction));
     }
     function applyHahaLive(date,haha) {
-      const rows=hahaLiveRows(date), status=activeHahaStatus(hahaLiveStatus());
+      const today=getTodayStr();
+      const changes=(state.liveData?.haha_calendar_changes||[]).filter(r=>r.target_date===date);
+      if(date<today){
+        if(!changes.length)return haha;
+        const past={...haha,pastChanges:{}};
+        for(const row of changes){
+          const original=haha[row.direction]?.split('→')[0].trim();
+          if(!original)continue;
+          past.pastChanges[row.direction]=original;
+          past[row.direction]=row.cancelled?'欠航':row.departure+'発（着時刻未確認）';
+        }
+        return past;
+      }
+      const rows=hahaLiveRows(date), status=date===today?activeHahaStatus(hahaLiveStatus()):null;
       // An explicitly dated, confirmed notice can precede the same-day report.
       for(const direction of ['out','back']){
-        if(date<getTodayStr() || rows.some(r=>r.direction===direction))continue;
+        if(rows.some(r=>r.direction===direction))continue;
         const notices=hahaNotices(currentNotices()).filter(n=>n.vessel==='haha' &&
           n.confirmed_ships?.includes('haha') && n.target_dates?.length===1 && n.target_dates[0]===date &&
           n.direction===direction && n.kind==='time_change' && hahaTimeMinutes(n.new_departure)!==null);
         if(notices.length===1)rows.push({direction,departure:notices[0].new_departure,is_alert:true});
+        else if(!notices.length){
+          const change=changes.find(r=>r.direction===direction);
+          if(change)rows.push({...change,is_alert:true});
+        }
       }
       const done=date===getTodayStr()?completedHahaLegs():[];
       if(!rows.length && !(date===getTodayStr() && status?.is_alert==='true')) return haha;
@@ -1564,6 +1587,13 @@
       const lines=[];
       const text=datedHahaAlert(h,today);
       if(text)lines.push({date:h.target_date||'',text});
+      for(const row of state.liveData?.haha_calendar_changes||[]){
+        const date=row.target_date;
+        if(date<today || (date===today && hahaLiveRows(date).some(r=>r.direction===row.direction)) ||
+           notices.some(n=>n.direction===row.direction && n.target_dates?.includes(date)))continue;
+        const summary=(row.direction==='out'?'父島発':'母島発')+(row.cancelled?'欠航':row.departure+'に変更');
+        lines.push({date,text:withOperationDate([date],today,summary)});
+      }
       for(const n of notices){
         const dates=(n.target_dates||[]).filter(d=>validOperationDate(d)&&d>=today).sort();
         if(!dates.length||completedHahaNotice(n,state.liveData,today)||coveredHahaNotice(n,h,today))continue;
@@ -2103,7 +2133,8 @@
         const dateColor=today?'text-teal-800':parseDate(date).getDay()===0?'text-rose-500':parseDate(date).getDay()===6?'text-sky-600':'text-slate-700';
         const legs=hahaDepartures(h);
         const changes=h.liveChanged?legs.filter(leg=>leg.changed):[];
-        const changeLabel=changes.length?' はは丸変更 '+changes.map(leg=>leg.origin+'発 '+(leg.time||leg.value)).join(' '):'';
+        const labelled=legs.filter(leg=>leg.changed||leg.pastChange);
+        const changeLabel=labelled.length?' はは丸変更 '+labelled.map(leg=>leg.origin+'発 '+(leg.time||leg.value)).join(' '):'';
         html += '<button type="button" data-haha-day="'+date+'" '+(changes.length?'data-ha-change="true" ':'')+'aria-label="'+date+(today?' 今日':'')+escapeHtml(changeLabel)+'" aria-pressed="'+selected+'" class="relative min-w-0 overflow-hidden rounded-lg border h-[76px] flex flex-col items-center justify-start pt-1 px-0.5 text-center '+(h.liveChanged?'border-rose-500 bg-rose-50 ':today?'border-teal-600 bg-teal-100 ':'border-slate-100 ')+(selected?'ring-2 ring-teal-600 ':'')+(today?'border-2 ':'')+(outside?'opacity-40 ':'')+'"><div class="font-bold text-xs leading-none '+dateColor+'">'+day+'</div>'+(today?'<span class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-emerald-500" title="今日"></span>':'');
         if(h.status==='rest'||h.status==='unknown') html+='<div class="text-[10px] text-slate-500 mt-1">'+(h.status==='rest'?'運休':'未収録')+'</div>';
         else html+=legs.map(hahaLegCompactHtml).join('') || '<div class="text-[10px] text-slate-500">便なし</div>';
@@ -2685,6 +2716,10 @@
           }
         }
       }
+      if (data.haha_calendar_changes!=null && (!Array.isArray(data.haha_calendar_changes) ||
+          !data.haha_calendar_changes.every(r=>object(r) && validOperationDate(r.target_date) &&
+            ['out','back'].includes(r.direction) && (r.cancelled===true ? r.departure===null :
+              r.cancelled===false && typeof r.departure==='string' && hahaTimeMinutes(r.departure)!==null)))) return false;
       if (data.tokyo_departures!=null && (!Array.isArray(data.tokyo_departures) ||
           !data.tokyo_departures.every(validTokyoDeparture))) return false;
       if (data.affected_arrivals!=null && (!Array.isArray(data.affected_arrivals) ||
