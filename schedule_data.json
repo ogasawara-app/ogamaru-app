@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "updated_at": "2027-01-02 07:06 JST",
-  "updated_iso": "2027-01-02T07:06:19.869117+09:00",
+  "updated_at": "2027-01-02 11:38 JST",
+  "updated_iso": "2027-01-02T11:38:37.202034+09:00",
   "check_minutes": [
     675,
     840
@@ -10,8 +10,34 @@
     675,
     840
   ],
-  "oga_checked_iso": "2027-01-02T07:06:19.869117+09:00",
-  "haha_checked_iso": "2027-01-02T07:06:19.869117+09:00",
+  "oga_checked_iso": "2027-01-02T11:38:37.202034+09:00",
+  "haha_checked_iso": "2027-01-02T11:38:37.202034+09:00",
+  "haha_calendar_changes": [
+    {
+      "target_date": "2026-11-30",
+      "direction": "out",
+      "departure": "11:00",
+      "cancelled": false
+    },
+    {
+      "target_date": "2026-12-19",
+      "direction": "back",
+      "departure": "12:00",
+      "cancelled": false
+    },
+    {
+      "target_date": "2027-01-01",
+      "direction": "back",
+      "departure": "10:30",
+      "cancelled": false
+    },
+    {
+      "target_date": "2027-01-02",
+      "direction": "back",
+      "departure": "10:30",
+      "cancelled": false
+    }
+  ],
   "notice_schema": 2,
   "next_warning": false,
   "alerts": [],
@@ -36,9 +62,9 @@
   "confirmed_view": {
     "confirmation_schema": 1,
     "pending_ships": [],
-    "confirmed_updated_iso": "2027-01-02T07:06:19.869117+09:00",
-    "oga_confirmed_iso": "2027-01-02T07:06:19.869117+09:00",
-    "haha_confirmed_iso": "2027-01-02T07:06:19.869117+09:00",
+    "confirmed_updated_iso": "2027-01-02T11:38:37.202034+09:00",
+    "oga_confirmed_iso": "2027-01-02T11:38:37.202034+09:00",
+    "haha_confirmed_iso": "2027-01-02T11:38:37.202034+09:00",
     "notice_schema": 2,
     "next_warning": false,
     "alerts": [],
@@ -74,7 +100,7 @@
         "cancelled": false,
         "is_alert": false,
         "scheduled_rest": false,
-        "published_at": "2027-01-02T06:07:00+09:00",
+        "published_at": "2027-01-02T11:28:00+09:00",
         "source_url": "https://www.tokaikisen.co.jp/schedule/",
         "status": "就航",
         "remarks": ""
@@ -86,7 +112,7 @@
         "cancelled": false,
         "is_alert": true,
         "scheduled_rest": false,
-        "published_at": "2027-01-02T06:07:00+09:00",
+        "published_at": "2027-01-02T11:28:00+09:00",
         "source_url": "https://www.tokaikisen.co.jp/schedule/",
         "status": "就航",
         "remarks": ""
@@ -95,7 +121,7 @@
     "hahajima_status": {
       "target_date": "2027-01-02",
       "source_url": "https://www.tokaikisen.co.jp/schedule/",
-      "published_at": "2027-01-02T06:07:00+09:00",
+      "published_at": "2027-01-02T11:28:00+09:00",
       "is_alert": "true",
       "status": "母島発 10:30（変更情報あり）"
     }
@@ -114,7 +140,7 @@
       "cancelled": false,
       "is_alert": false,
       "scheduled_rest": false,
-      "published_at": "2027-01-02T06:07:00+09:00",
+      "published_at": "2027-01-02T11:28:00+09:00",
       "source_url": "https://www.tokaikisen.co.jp/schedule/",
       "status": "就航",
       "remarks": ""
@@ -126,7 +152,7 @@
       "cancelled": false,
       "is_alert": true,
       "scheduled_rest": false,
-      "published_at": "2027-01-02T06:07:00+09:00",
+      "published_at": "2027-01-02T11:28:00+09:00",
       "source_url": "https://www.tokaikisen.co.jp/schedule/",
       "status": "就航",
       "remarks": ""
@@ -135,35 +161,9 @@
   "hahajima_status": {
     "target_date": "2027-01-02",
     "source_url": "https://www.tokaikisen.co.jp/schedule/",
-    "published_at": "2027-01-02T06:07:00+09:00",
+    "published_at": "2027-01-02T11:28:00+09:00",
     "is_alert": "true",
     "status": "母島発 10:30（変更情報あり）"
   },
-  "fingerprint": "d5edb0fb38c8297af70ec1176dafaef3552ee35f100f30fcae186b3082693aef",
-  "haha_calendar_changes": [
-    {
-      "target_date": "2026-11-30",
-      "direction": "out",
-      "departure": "11:00",
-      "cancelled": false
-    },
-    {
-      "target_date": "2026-12-19",
-      "direction": "back",
-      "departure": "12:00",
-      "cancelled": false
-    },
-    {
-      "target_date": "2027-01-01",
-      "direction": "back",
-      "departure": "10:30",
-      "cancelled": false
-    },
-    {
-      "target_date": "2027-01-02",
-      "direction": "back",
-      "departure": "10:30",
-      "cancelled": false
-    }
-  ]
+  "fingerprint": "3969291336e980e62849a52a673b74e3e4a142119b879597eddc5a991dcc0a21"
 }
